@@ -1,3 +1,7 @@
+---
+description: Run, jump with coyote time, one-way platforms, enemies to stomp
+---
+
 # Platformer player
 
 A player that runs, jumps on platforms from below, and lands on enemies.
@@ -38,13 +42,16 @@ Run this system before `player`. To let the player drop down through a platform,
 A contact tells you that two nodes touch. To know who wins, compare their positions and check that the player falls:
 
 ```ts
+const { y } = engine.get(Transform).data
+const { speedY } = engine.get(Player).data
+
 forEachContactStarted(engine, Player, Enemy, (player, enemy) => {
   if (speedY[player] > 0 && y[player] < y[enemy] - 8) {
     destroyNode(engine, enemy)
     speedY[player] = -380 // Bounce
   }
   else {
-    void restartScene(engine)
+    void restartScene(engine) // In a scene. The game above moves the player back.
   }
 })
 ```

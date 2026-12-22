@@ -1,3 +1,7 @@
+---
+description: Follow a node, stay in the level, zoom, shake, switch between cameras
+---
+
 # Camera
 
 `@ineka/camera` shows a part of a world that is bigger than the screen. Your camera can follow a node, stay in the level, zoom and shake.

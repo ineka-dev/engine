@@ -1,3 +1,7 @@
+---
+description: Find what is slow, what each thing costs in milliseconds, and how to make a system faster
+---
+
 # Performance
 
 Most 2D games in a browser are slow because of what they draw, or because of one heavy system. Measure first, then change the slowest thing.

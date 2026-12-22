@@ -1,3 +1,7 @@
+---
+description: Select and change nodes in the running game, console, your own commands and debug layers
+---
+
 # Editor
 
 `@ineka/editor` opens over your running game. You select nodes, change their values, slow time down and run your own cheats, while the game goes on.

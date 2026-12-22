@@ -1,3 +1,7 @@
+---
+description: How the engine stores nodes and keeps queries up to date, and what one frame does
+---
+
 # How it works inside
 
 You can make games without this page. Read it if you are curious, if you want to contribute, or if a system is too slow and you want to know why.

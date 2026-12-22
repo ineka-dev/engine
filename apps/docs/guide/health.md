@@ -1,3 +1,7 @@
+---
+description: Life points, a moment of safety after each hit, life bars
+---
+
 # Health and damage
 
 Life points, a moment of safety after each hit, and a bar above the head.

@@ -1,3 +1,7 @@
+---
+description: Let a coding agent play the running game, with MCP tools, commands and a chat
+---
+
 # AI agents
 
 `@ineka/agent` lets a coding agent such as Claude Code, Codex or Cursor play your running game. The agent reads your nodes, changes their values, holds keys for an exact number of steps, and checks that the code it wrote works. The package also adds a chat to the [editor](./editor).
@@ -86,6 +90,19 @@ The page has to be open in a browser. After a change of the code, it loads again
 ::: tip The game stands still?
 An agent that advances the game takes it off the clock, and nothing moves between two calls. The page shows a badge, "An agent holds the game. Play". Click it to play again.
 :::
+
+## Give these guides to an AI
+
+This site follows [llms.txt](https://llmstxt.org), so any assistant can read it, with or without the package:
+
+| Address | |
+| --- | --- |
+| [`llms.txt`](https://ineka-dev.github.io/engine/llms.txt) | The place to start: a short introduction, and a link to each page |
+| [`llms-full.txt`](https://ineka-dev.github.io/engine/llms-full.txt) | All the guides in one file |
+| `guide/physics.md` | A page as Markdown: write `.md` in place of `.html` |
+| `api/physics.md` | Everything that one package exports |
+
+"Copy as Markdown", at the top of each page, puts the page in your clipboard. In a project, prefer `ineka_docs`: it reads the guides of the version that you have installed.
 
 ## Help your agent
 

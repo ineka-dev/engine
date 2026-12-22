@@ -1,3 +1,7 @@
+---
+description: Speed, gravity, bounces, pushes, and when to use moveAndSlide in its place
+---
+
 # Physics
 
 `@ineka/physics` gives nodes a speed, and makes them fall, push each other and bounce.
@@ -71,6 +75,26 @@ engine.get(Velocity).data.y[lift] = -Math.sin(time * 2) * 120
 ::: warning Drive a lift with its speed
 If you write the position of a lift, or move it with a [tween](./tween), the physics sees a speed of 0. The crates on it stay behind when it moves to the side. Change its `Velocity`.
 :::
+
+### Let something fall without blocking the player
+
+A coin with a `Body` lands on the floor, and also stops a player who walks into it. Put the coins in a [layer](./collision#choose-what-touches-what) of their own that only meets the floor, then look for them around the player:
+
+```ts
+const COIN = 1 << 2
+
+createNode(engine, [
+  Coin(),
+  Transform({ x: 140, y: 20 }),
+  Collider({ radius: 9, layer: COIN, mask: 1 }), // The floor is in layer 1.
+  Body({ bounce: 0.3 }),
+])
+
+// In a system. The player is a box of 24 by 34, in a layer other than 1.
+const { x, y } = engine.get(Transform).data
+for (const coin of queryArea(engine, { x: x[player], y: y[player], width: 24, height: 34 }, { mask: COIN }))
+  destroyNode(engine, coin)
+```
 
 ## Tune how it feels
 

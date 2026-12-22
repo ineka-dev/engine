@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { NavGroup } from '../nav'
-import { PhArrowLeft, PhArrowRight } from '@phosphor-icons/vue'
+import { PhArrowLeft, PhArrowRight, PhCheck, PhCopy } from '@phosphor-icons/vue'
 import { Content, onContentUpdated, useData, useRoute, withBase } from 'vitepress'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { Button } from './ui/button'
 
 const { theme, page } = useData<{ guides: NavGroup[] }>()
 const route = useRoute()
@@ -17,6 +18,18 @@ const position = computed(() => {
   return { group: all[index]?.group, previous: index > 0 ? all[index - 1] : undefined, next: index < 0 ? undefined : all[index + 1] }
 })
 const href = (link: string): string => withBase(link.endsWith('/') ? link : `${link}.html`)
+
+/** The page for an AI tool, at the same address with `.md`. */
+const markdown = computed(() => withBase(`/${page.value.relativePath}`))
+const isCopied = ref(false)
+async function copyPage(): Promise<void> {
+  const response = await fetch(markdown.value)
+  if (!response.ok)
+    return
+  await navigator.clipboard.writeText(await response.text())
+  isCopied.value = true
+  setTimeout(() => isCopied.value = false, 2000)
+}
 
 interface Title { id: string, text: string, isSub: boolean }
 const titles = shallowRef<Title[]>([])
@@ -47,9 +60,16 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
 <template>
   <main class="min-w-0 xl:pe-64">
     <div class="mx-auto max-w-[50rem] px-4 pt-8 pb-20 md:px-8 md:pt-10">
-      <p v-if="position.group" class="mb-1.5 text-sm text-ink-2">
-        {{ position.group }}
-      </p>
+      <div class="mb-1.5 flex min-h-7 items-center justify-between gap-4 text-sm text-ink-2">
+        <span>{{ position.group }}</span>
+        <Button variant="ghost" size="sm" muted :swapped="isCopied" @click="copyPage">
+          <template #icon>
+            <PhCheck v-if="isCopied" weight="bold" aria-hidden="true" />
+            <PhCopy v-else aria-hidden="true" />
+          </template>
+          {{ isCopied ? 'Copied' : 'Copy as Markdown' }}
+        </Button>
+      </div>
       <article ref="article" class="prose">
         <Content :key="route.path" />
       </article>
@@ -75,6 +95,9 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
           Something wrong or unclear? <a :href="source" class="font-medium text-ink underline decoration-line-strong underline-offset-4">Edit this page</a>
         </p>
       </template>
+      <p class="mt-2 text-sm text-ink-2" :class="{ 'mt-10': !isGuide }">
+        For AI tools: <a :href="markdown" class="font-medium text-ink underline decoration-line-strong underline-offset-4">this page as Markdown</a>, and <a :href="withBase('/llms.txt')" class="font-medium text-ink underline decoration-line-strong underline-offset-4">llms.txt</a>
+      </p>
     </div>
 
     <nav v-if="titles.length > 1" aria-label="On this page" class="fixed end-0 top-12 bottom-0 hidden w-64 overflow-y-auto overscroll-contain px-6 pt-10 pb-10 xl:block">

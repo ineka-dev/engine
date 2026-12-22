@@ -1,3 +1,7 @@
+---
+description: Your own loops, finding one node, creating and destroying in a loop, the order of systems and phases
+---
+
 # Queries and systems
 
 A query is the list of nodes that have the traits you ask for. [Nodes, traits and systems](./concepts) shows how `defineSystem` goes through that list for you. This page is for the day you need the list itself: to compare nodes, to find one of them, or to create and destroy them on the way.

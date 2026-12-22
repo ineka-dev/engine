@@ -1,3 +1,7 @@
+---
+description: Load images, sounds and levels by name, show the progress, free a level, handle errors
+---
+
 # Assets
 
 `@ineka/assets` loads the images, sounds and levels of your game, and gives them to you by **name**. It frees them when a level is over.

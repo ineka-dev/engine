@@ -1,3 +1,7 @@
+---
+description: Fields and their types, traits that need other traits, hooks, references to nodes, saved fields
+---
+
 # Traits
 
 A trait is a list of fields that you can give to a node. You define it once, and each node that has it gets its own values.
@@ -17,7 +21,7 @@ The default value decides the type:
 | `speed: 100` | a number | Stored on 32 bits: about 7 digits |
 | `points: i32()` | a whole number | Exact up to 2 billion |
 | `startedAt: f64()` | a number | Stored on 64 bits, for dates and big sums |
-| `isOpen: false` | `0` or `1` | |
+| `isOpen: false` | `0` or `1` | Write `isOpen[id] = 1`, and `true` only in `Door({ isOpen: true })` |
 | `label: 'Door'` | a string | |
 | `items: [] as string[]` | an array | Each node gets its own copy |
 | `target: nodeRef()` | a reference | See [References to nodes](#references-to-nodes) |

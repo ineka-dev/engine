@@ -2,7 +2,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", "../../apps/docs/guide/**", "../../apps/docs/examples/**"],
+      "inputs": ["$TURBO_DEFAULT$", "../../apps/docs/guide/**", "../../apps/docs/examples/**", "../../apps/docs/.vitepress/llms/markdown.ts"],
       "outputs": ["dist/**", "docs/**"]
     }
   }

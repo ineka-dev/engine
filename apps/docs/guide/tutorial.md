@@ -1,3 +1,7 @@
+---
+description: "Build a Breakout in six steps: input, collision, physics, scenes, score and lives"
+---
+
 # Your first game
 
 You will build a Breakout in six short steps. You can play the game at the end of each one.

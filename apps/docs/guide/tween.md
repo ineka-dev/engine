@@ -1,3 +1,7 @@
+---
+description: Animate a number over time, with easings and sequences
+---
+
 # Tween
 
 A tween changes a number over time. Use one to open a door, make a button grow or count up a score.

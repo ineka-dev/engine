@@ -1,3 +1,7 @@
+---
+description: Keyboard, gamepad, mouse and touch, and named actions that players can change
+---
+
 # Input
 
 Input is what the player does with a keyboard, a gamepad, a mouse or a finger. You read each device from your systems, or you name your actions once and let the player choose the controls.

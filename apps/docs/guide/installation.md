@@ -1,3 +1,7 @@
+---
+description: Create a project with Vite, the two files of a game, and which package to install for what
+---
+
 # Installation
 
 You need [Node.js](https://nodejs.org) 22 or newer and a code editor. At the end of this page, a blue square turns in your browser.

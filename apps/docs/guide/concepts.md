@@ -1,3 +1,7 @@
+---
+description: "The model of the engine: create nodes, define traits, write systems, attach children. Read it first"
+---
+
 # Nodes, traits and systems
 
 You build an Ineka game from three pieces: a **node** is a thing in your game, a **trait** is data on that thing, and a **system** is a function that changes the data.
@@ -95,7 +99,7 @@ You can now put `Lifetime` on bullets, sparks and floating damage numbers. The o
 After `destroyNode(engine, 12)`, the engine can give 12 to a new node. If you keep a node for later, keep a reference with `getNodeRef` and read it with `resolveNodeRef`, which returns `-1` once the node is gone. See [References to nodes](./advanced-traits#references-to-nodes).
 :::
 
-- **Booleans come back as `0` and `1`.** Write `if (data.isOpen[door])` and avoid `=== true`.
+- **Booleans come back as `0` and `1`.** Write `data.isOpen[door] = 1` and `if (data.isOpen[door])`. TypeScript refuses `= true`.
 - **A new node joins the queries when the current system ends.** You can create and destroy nodes inside a loop without breaking it.
 - **Two engines share trait definitions, but no data.** That is how the tests on this site run next to each other.
 

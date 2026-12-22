@@ -1,3 +1,7 @@
+---
+description: A title screen, buttons and a pause menu
+---
+
 # Menus and pause
 
 A title screen, buttons, and a pause menu over the game.

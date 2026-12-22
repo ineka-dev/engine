@@ -1,3 +1,7 @@
+---
+description: The Ineka words for what you know from KAPLAY, Phaser, Godot or Unity
+---
+
 # Coming from another engine
 
 You know how to make games. This page gives you the Ineka word for the thing you already use.

@@ -1,3 +1,7 @@
+---
+description: What Ineka is, what it costs in kB, and which games it fits
+---
+
 # What is Ineka?
 
 Ineka is a small 2D game engine for TypeScript. You write your game in a code editor, run it in a browser, and open the engine's own editor on top of the running game.

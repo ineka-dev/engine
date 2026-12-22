@@ -2,21 +2,9 @@
 import { PhArrowRight } from '@phosphor-icons/vue'
 import { Content, withBase } from 'vitepress'
 import { onMounted, ref } from 'vue'
+import { PACKAGES } from '../nav'
 
-const PACKAGES = [
-  { name: 'engine', guide: 'concepts', size: '8.5', text: 'Nodes, traits, systems and the game loop' },
-  { name: 'pixi', guide: 'rendering', size: '5.0', text: 'Shapes, sprites, texts and animations, with PixiJS' },
-  { name: 'collision', guide: 'collision', size: '7.6', text: 'What touches what, rays, and characters that slide along walls' },
-  { name: 'scene', guide: 'scenes', size: '4.2', text: 'Levels, prefabs and saved games' },
-  { name: 'physics', guide: 'physics', size: '3.5', text: 'Speed, gravity, pushes and bounces' },
-  { name: 'tween', guide: 'tween', size: '3.1', text: 'Any number, animated over time' },
-  { name: 'actions', guide: 'input#actions', size: '2.5', text: 'Jump instead of Space, on keys that players can change' },
-  { name: 'pointer', guide: 'input', size: '2.4', text: 'Mouse, touch and pens' },
-  { name: 'assets', guide: 'assets', size: '2.3', text: 'Images and sounds, loaded by name' },
-  { name: 'gamepad', guide: 'input', size: '1.8', text: 'Controllers, sticks and rumble' },
-  { name: 'camera', guide: 'camera', size: '1.7', text: 'Follow, zoom and shake' },
-  { name: 'keyboard', guide: 'input', size: '1.6', text: 'Keys, on any layout' },
-]
+const packages = PACKAGES.filter(({ size }) => size)
 
 const game = ref('')
 const hasEditor = ref(false)
@@ -72,7 +60,7 @@ const guideLink = (guide: string): string => {
         Sizes are in kB, compressed. PixiJS comes on top: 148 kB in the game above.
       </p>
       <ul class="mt-6 grid border-t border-line md:grid-cols-2 md:gap-x-12">
-        <li v-for="item in PACKAGES" :key="item.name" class="border-b border-line">
+        <li v-for="item in packages" :key="item.name" class="border-b border-line">
           <a :href="guideLink(item.guide)" class="grid grid-cols-[6rem_1fr_2.5rem] items-baseline gap-3 py-3 text-sm no-underline hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
             <span class="font-medium text-ink">{{ item.name }}</span>
             <span class="text-ink-2">{{ item.text }}</span>

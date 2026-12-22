@@ -1,3 +1,7 @@
+---
+description: Build the game and put it on itch.io, GitHub Pages or another host
+---
+
 # Publish your game
 
 Your game is a folder of static files. You can put it on itch.io, on GitHub Pages or on any web host.

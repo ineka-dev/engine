@@ -1,3 +1,7 @@
+---
+description: Shapes, contacts, layers, rays and areas, and moveAndSlide for characters
+---
+
 # Collision
 
 `@ineka/collision` tells you which nodes touch, what is around a point, and how far a character can move before a wall stops it.

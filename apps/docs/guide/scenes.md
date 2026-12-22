@@ -1,3 +1,7 @@
+---
+description: Menus and levels, what a scene cleans up, saving nodes as JSON, prefabs
+---
+
 # Scenes
 
 A scene is one part of your game: a menu, a level, a game over screen. `@ineka/scene` switches between them and cleans up after each one. It also saves nodes as JSON, and makes many copies of a node with prefabs.
@@ -15,15 +19,16 @@ You have no plugin to install.
 A scene has a name and an `enter` function that creates it:
 
 ```ts
+import type { Engine } from '@ineka/engine'
 import { createNode, Transform } from '@ineka/engine'
-import { isKeyPressed } from '@ineka/keyboard'
+import { isKeyPressed, keyboardPlugin } from '@ineka/keyboard'
 import { Text } from '@ineka/pixi'
 import { defineScene, switchScene } from '@ineka/scene'
 
 export const menu = defineScene({
   name: 'menu',
   enter(engine) {
-    createNode(engine, [Transform({ x: 400, y: 200 }), Text({ text: 'Press Enter' })])
+    createNode(engine, [Transform({ x: 320, y: 180 }), Text({ text: 'Press Enter' })])
 
     engine.addSystem('step', () => {
       if (isKeyPressed(engine, 'ENTER'))
@@ -32,13 +37,19 @@ export const menu = defineScene({
   },
 })
 
-switchScene(engine, menu)
-engine.run()
+export function setup(engine: Engine): void {
+  engine.use(keyboardPlugin())
+  switchScene(engine, menu)
+}
 ```
 
 You can call `switchScene` from anywhere, also from a system. The switch happens between two frames. If several calls come before that, the last one wins.
 
-`restartScene(engine)` starts the current scene again with the same data.
+`restartScene(engine)` starts the current scene again with the same data. If the player touches two enemies in one step, both calls ask for the same restart, and the scene starts once.
+
+::: tip Two scenes that open each other
+When the menu opens the level and the level opens the menu, TypeScript can say that one of them "implicitly has type 'any'". Move one of the calls to a function with a return type: `function openMenu(engine: Engine): void`.
+:::
 
 ### What the engine cleans up
 
@@ -74,7 +85,7 @@ The second parameter of `enter` is the data of the scene. Write its type, and Ty
 const gameOver = defineScene({
   name: 'game over',
   enter(engine, { score }: { score: number }) {
-    createNode(engine, [Transform({ x: 400, y: 200 }), Text({ text: `Score: ${score}` })])
+    createNode(engine, [Transform({ x: 320, y: 180 }), Text({ text: `Score: ${score}` })])
   },
 })
 

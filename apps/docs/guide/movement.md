@@ -1,3 +1,7 @@
+---
+description: "Four players to copy: eight directions, a ship, go to the pointer, one tile at a time"
+---
+
 # Move a player
 
 Pick the movement that fits your game and copy its system. Each version below is complete and playable.

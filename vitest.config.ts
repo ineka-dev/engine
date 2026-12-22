@@ -10,6 +10,6 @@ export default defineConfig({
       [`@ineka/${name}`, fileURLToPath(new URL(`packages/${name}/src/index.ts`, import.meta.url))])),
   },
   test: {
-    include: ['packages/*/test/**/*.test.ts', 'apps/docs/examples/**/*.test.ts'],
+    include: ['packages/*/test/**/*.test.ts', 'apps/docs/examples/**/*.test.ts', 'apps/docs/.vitepress/llms/**/*.test.ts'],
   },
 })

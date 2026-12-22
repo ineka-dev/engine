@@ -1,3 +1,7 @@
+---
+description: Keep a best score or a whole level in the browser, and load older saves
+---
+
 # Save the progress
 
 Keep a best score in one line, or save a whole level with all its nodes.

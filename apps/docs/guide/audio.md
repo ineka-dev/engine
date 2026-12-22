@@ -1,3 +1,7 @@
+---
+description: Sounds, music and volume, a sound at a place in the world, the first click that browsers ask for
+---
+
 # Audio
 
 `@ineka/howler` plays sounds and music with [howler](https://howlerjs.com). You can play a sound on its own, or attach it to a node that moves.

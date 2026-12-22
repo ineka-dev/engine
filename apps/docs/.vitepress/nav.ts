@@ -61,14 +61,39 @@ export const GUIDES: NavGroup[] = [
   },
 ]
 
-const PACKAGES = ['engine', 'pixi', 'camera', 'keyboard', 'gamepad', 'pointer', 'actions', 'collision', 'physics', 'scene', 'tween', 'assets', 'howler', 'editor', 'test', 'agent']
+export interface Package {
+  name: string
+  guide: string
+  text: string
+  /** In kB, compressed. The tools have none: players do not download them. */
+  size?: string
+}
+
+export const PACKAGES: Package[] = [
+  { name: 'engine', guide: 'concepts', size: '8.5', text: 'Nodes, traits, systems and the game loop' },
+  { name: 'pixi', guide: 'rendering', size: '5.0', text: 'Shapes, sprites, texts and animations, with PixiJS' },
+  { name: 'collision', guide: 'collision', size: '7.6', text: 'What touches what, rays, and characters that slide along walls' },
+  { name: 'scene', guide: 'scenes', size: '4.2', text: 'Levels, prefabs and saved games' },
+  { name: 'physics', guide: 'physics', size: '3.5', text: 'Speed, gravity, pushes and bounces' },
+  { name: 'tween', guide: 'tween', size: '3.1', text: 'Any number, animated over time' },
+  { name: 'actions', guide: 'input#actions', size: '2.5', text: 'Jump instead of Space, on keys that players can change' },
+  { name: 'pointer', guide: 'input', size: '2.4', text: 'Mouse, touch and pens' },
+  { name: 'assets', guide: 'assets', size: '2.3', text: 'Images and sounds, loaded by name' },
+  { name: 'gamepad', guide: 'input', size: '1.8', text: 'Controllers, sticks and rumble' },
+  { name: 'camera', guide: 'camera', size: '1.7', text: 'Follow, zoom and shake' },
+  { name: 'keyboard', guide: 'input', size: '1.6', text: 'Keys, on any layout' },
+  { name: 'howler', guide: 'audio', text: 'Sounds and music, with howler' },
+  { name: 'editor', guide: 'editor', text: 'The editor over the running game, commands and debug layers' },
+  { name: 'test', guide: 'testing', text: 'Tests that play the game without a browser' },
+  { name: 'agent', guide: 'agents', text: 'Tools for coding agents: MCP server, command line and chat' },
+]
 
 export const API: NavGroup[] = [
   {
     text: 'API reference',
     items: [
       { text: 'Overview', link: '/api/' },
-      ...PACKAGES.map(name => ({ text: `@ineka/${name}`, link: `/api/${name}/src/` })),
+      ...PACKAGES.map(({ name }) => ({ text: `@ineka/${name}`, link: `/api/${name}/src/` })),
     ],
   },
 ]

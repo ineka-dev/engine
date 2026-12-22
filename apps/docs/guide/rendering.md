@@ -1,3 +1,7 @@
+---
+description: Draw shapes, texts, sprites and animations with PixiJS, choose what is on top, fit the screen
+---
+
 # Rendering
 
 `@ineka/pixi` draws your nodes with [PixiJS](https://pixijs.com) v8. You say what to draw with traits, and the plugin creates and updates the PixiJS objects for you.

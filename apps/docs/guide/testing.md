@@ -1,3 +1,7 @@
+---
+description: "Play a game from a test: hold keys, advance steps, read values, wait for a condition"
+---
+
 # Testing
 
 `@ineka/test` plays your game from a test. It needs no browser, runs one minute of play in less than a second for a small game, and gives the same result each time.

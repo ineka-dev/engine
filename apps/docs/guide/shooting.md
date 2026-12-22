@@ -1,3 +1,7 @@
+---
+description: A gun that repeats, waves of enemies, and what happens on a hit
+---
+
 # Shooting and enemies
 
 A gun that repeats, enemies that keep coming, and a rule that removes both.

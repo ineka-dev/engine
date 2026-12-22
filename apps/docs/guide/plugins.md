@@ -1,3 +1,7 @@
+---
+description: Group systems, traits and shared data in a plugin, with typed context, dependencies and clean-up
+---
+
 # Writing a plugin
 
 A plugin is an object with a name and an `install` function. It groups systems, traits and shared data, so that one line adds them to a game and another one takes them away. The official packages are plugins, and yours work the same way.
