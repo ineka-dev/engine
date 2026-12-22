@@ -22,9 +22,15 @@ const entries = shallowRef<Entry[]>([])
 watch(isPaletteOpen, (isOpen) => {
   if (isOpen) {
     session.refresh()
-    entries.value = [...getGameEntries(), ...getEditorEntries(), ...getNodeEntries()]
+    entries.value = sortEntries([...getGameEntries(), ...getEditorEntries(), ...getNodeEntries()])
   }
 }, { flush: 'sync' })
+
+/** The commands of the console come after the actions of the editor: "console" is first a window. */
+function sortEntries(list: Entry[]): Entry[] {
+  const isLast = ({ value, group }: Entry): boolean => group === 'Editor' && value.startsWith('command:')
+  return [...list.filter(({ group }) => group !== 'Editor' && group !== 'Nodes'), ...list.filter(entry => entry.group === 'Editor' && !isLast(entry)), ...list.filter(isLast), ...list.filter(({ group }) => group === 'Nodes')]
+}
 
 function getGameEntries(): Entry[] {
   // The palette is already the list of the commands.

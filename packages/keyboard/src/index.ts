@@ -1,6 +1,6 @@
 import type { Engine, Plugin } from '@ineka/engine'
 import type { KeyName } from './keys'
-import { InputState } from '@ineka/engine'
+import { findSimilarName, InputState } from '@ineka/engine'
 import { KEYS } from './keys'
 
 export { KEYS } from './keys'
@@ -45,7 +45,7 @@ export function keyboardPlugin({ preventDefault = false }: KeyboardPluginOptions
       /** What is held according to the events, which the systems only see on the next frame. */
       const held = new Set<string>()
       const seen = new Set<string>()
-      const misnamed = new Set<string>()
+      const checked = new Set<string>()
 
       const preventedKeys = Array.isArray(preventDefault) ? preventDefault as readonly KeyName[] : preventDefault ? SCROLL_KEYS : []
       const prevented = new Set<string>(preventedKeys.map(key => KEYS[key]))
@@ -107,10 +107,14 @@ export function keyboardPlugin({ preventDefault = false }: KeyboardPluginOptions
       }
 
       function check(code: string): string {
-        if (code in KEYS && KEYS[code as KeyName] !== code && !misnamed.has(code)) {
-          misnamed.add(code)
-          console.warn(`The keyboard has no control "${code}": use "${KEYS[code as KeyName]}"`)
-        }
+        if (checked.has(code))
+          return code
+        checked.add(code)
+        const codes: string[] = Object.values(KEYS)
+        // Some keyboards have keys that are not in the list.
+        const meant = codes.includes(code) ? undefined : code in KEYS ? KEYS[code as KeyName] : findSimilarName(code, codes)
+        if (meant)
+          console.warn(`The keyboard has no control "${code}": use "${meant}"`)
         return code
       }
 

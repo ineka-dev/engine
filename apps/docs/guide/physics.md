@@ -61,7 +61,7 @@ A `Body` adds a `Velocity` when there is none. Walls and floors do not need a `B
 | `friction` | `0.4` | From 0 (ice) to 1 and more. With 0 on one side, there is none |
 | `gravityScale` | `1` | How much gravity it feels |
 | `damping` | `0` | How fast it slows down by itself |
-| `lockRotation` | `false` | Never turns: for characters |
+| `lockRotation` | `false` | Never turns |
 
 ---
 

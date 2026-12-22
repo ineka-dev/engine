@@ -25,6 +25,8 @@ interface ActiveScene {
 
 interface SceneState {
   active: ActiveScene | null
+  /** The switch that is waiting for its scene to load. */
+  pending: { scene: Scene, data: unknown, promise: Promise<boolean> } | null
   /** Counts the switches, so that only the last one is applied. */
   lastRequest: number
   isClosed: boolean
@@ -36,7 +38,7 @@ function getState(engine: Engine): SceneState {
   const known = states.get(engine)
   if (known)
     return known
-  const state: SceneState = { active: null, lastRequest: 0, isClosed: false }
+  const state: SceneState = { active: null, pending: null, lastRequest: 0, isClosed: false }
   states.set(engine, state)
   // As a plugin, to hear about the end of the engine even when another plugin makes the first switch.
   engine.use({
@@ -74,7 +76,8 @@ export function defineScene<Data = void, Loaded = void>(scene: Scene<Data, Loade
  * Ends the current scene and starts another one. Call it from anywhere, also from a system:
  * the switch is made between two frames, once the new scene has loaded.
  *
- * When it is called again before that, only the last call counts.
+ * When it is called again before that, only the last call counts. The same scene with the same data
+ * goes on loading: a system can call this on every step while the player touches a door.
  *
  * @example
  * ```ts
@@ -86,15 +89,42 @@ export function defineScene<Data = void, Loaded = void>(scene: Scene<Data, Loade
  */
 export async function switchScene<Data, Loaded>(engine: Engine, scene: Scene<Data, Loaded>, ...[data]: undefined extends Data ? [data?: Data] : [data: Data]): Promise<boolean> {
   const state = getState(engine)
+  const { pending } = state
+  if (pending && pending.scene === scene && isSameData(pending.data, data))
+    return pending.promise
+  const promise = loadAndStart(engine, state, scene, data)
+  state.pending = { scene, data, promise }
+  return promise
+}
+
+async function loadAndStart(engine: Engine, state: SceneState, scene: Scene, data: unknown): Promise<boolean> {
   const request = ++state.lastRequest
-  // Even without anything to load, this waits for the end of the running frame.
-  const loaded = await scene.load?.(engine, data as Data)
+  let loaded: unknown
+  try {
+    // Even without anything to load, this waits for the end of the running frame.
+    await null
+    loaded = await scene.load?.(engine, data)
+  }
+  finally {
+    if (request === state.lastRequest)
+      state.pending = null
+  }
   if (state.isClosed || request !== state.lastRequest)
     return false
 
   endScene(engine, state)
   startScene(engine, state, scene, data, loaded)
   return true
+}
+
+/** Data is often written in the call, and is then a new object each time. */
+function isSameData(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b))
+    return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || Object.getPrototypeOf(a) !== Object.getPrototypeOf(b))
+    return false
+  const [entries, others] = [Object.entries(a), b as Record<string, unknown>]
+  return entries.length === Object.keys(b).length && entries.every(([key, value]) => Object.hasOwn(b, key) && Object.is(value, others[key]))
 }
 
 /**
@@ -118,6 +148,11 @@ export async function restartScene(engine: Engine): Promise<boolean> {
 /** The current scene, or null before the first one. */
 export function getScene(engine: Engine): Scene | null {
   return states.get(engine)?.active?.scene ?? null
+}
+
+/** The scene that is loading and will replace the current one, or null. */
+export function getPendingScene(engine: Engine): Scene | null {
+  return states.get(engine)?.pending?.scene ?? null
 }
 
 function startScene(engine: Engine, state: SceneState, scene: Scene, data: unknown, loaded: unknown): void {

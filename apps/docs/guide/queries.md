@@ -42,25 +42,24 @@ export const movementSystem = defineSystem(
 
 ## 3. Manual Queries (Low Level)
 
-Sometimes, `defineSystem` is not enough. The most common scenario is **Collision Detection**, where you need to check every node in Query A against every node in Query B (an `N * M` loop).
+Sometimes, `defineSystem` is not enough. It happens when you compare nodes with each other: the closest enemy, or neighbors that push each other. (For collisions, use [`@ineka/collision`](./collision): it does not have to check every pair.)
 
 In these cases, you can use `engine.query()` manually to access the raw reactive query object.
 
 ```ts
 import { Transform } from '@ineka/engine'
-import { Collider } from '../traits/Collider'
+import { Enemy } from '../traits'
 
-export function collisionSystem(engine, delta) {
+export function enemySystem(engine, delta) {
   // 1. Get the cached reactive query object
-  const colliders = engine.query(Transform, Collider)
+  const enemies = engine.query(Transform, Enemy)
 
   // 2. Iterate using the dense activeNodes array
-  for (let i = 0; i < colliders.activeNodeCount; i++) {
-    const nodeId = colliders.activeNodes[i]
+  for (let i = 0; i < enemies.activeNodeCount; i++) {
+    const nodeId = enemies.activeNodes[i]
 
     // 3. Access the raw memory arrays through the 'traits' tuple
-    const transform = colliders.traits[0]
-    const collider = colliders.traits[1]
+    const transform = enemies.traits[0]
 
     console.log(`Node ${nodeId} is at X: ${transform.data.x[nodeId]}`)
   }

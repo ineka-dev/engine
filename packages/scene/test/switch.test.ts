@@ -1,6 +1,6 @@
 import { addChild, createNode, Engine, Transform } from '@ineka/engine'
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { defineScene, getScene, restartScene, switchScene } from '../src'
+import { defineScene, getPendingScene, getScene, restartScene, switchScene } from '../src'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -93,6 +93,36 @@ describe('switchScene', () => {
     loads.reverse().forEach(load => load())
     expect(await Promise.all(results)).toEqual([false, false, true])
     expect(log).toEqual(['enter level 1'])
+  })
+
+  it('can be asked for on every step while it loads', async () => {
+    const { engine } = setup()
+    const load = vi.fn(() => new Promise<number>(resolve => setTimeout(resolve, 20, 1)))
+    const slow = defineScene<{ number: number }, number>({ name: 'slow', load, enter: () => {} })
+    const first = switchScene(engine, slow, { number: 1 })
+    expect(getPendingScene(engine)).toBe(slow)
+    const second = switchScene(engine, slow, { number: 1 })
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true])
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(getPendingScene(engine)).toBeNull()
+
+    // Other data is another request, and so is the same one once it has started.
+    const third = switchScene(engine, slow, { number: 1 })
+    const fourth = switchScene(engine, slow, { number: 2 })
+    await expect(Promise.all([third, fourth])).resolves.toEqual([false, true])
+    expect(load).toHaveBeenCalledTimes(3)
+  })
+
+  it('can be asked for again after it failed to load', async () => {
+    const { engine } = setup()
+    const load = vi.fn(() => {
+      throw new Error('offline')
+    })
+    const broken = defineScene({ name: 'broken', load, enter: () => {} })
+    await expect(switchScene(engine, broken)).rejects.toThrow('offline')
+    expect(getPendingScene(engine)).toBeNull()
+    await expect(switchScene(engine, broken)).rejects.toThrow('offline')
+    expect(load).toHaveBeenCalledTimes(2)
   })
 
   it('restarts with the same data', async () => {

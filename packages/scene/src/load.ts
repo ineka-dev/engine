@@ -10,7 +10,7 @@ export interface LoadOptions {
 /**
  * Creates the nodes of a saved scene, next to the ones that are already there.
  *
- * Fields that no longer exist are ignored, and the ones that are missing get their default value,
+ * Fields that no longer exist are ignored with a warning, and the ones that are missing get their default value,
  * so that an old save still loads. When something fails, no node is created: the error lists
  * everything that is wrong with the data, such as traits that no imported file defines.
  *

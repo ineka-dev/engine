@@ -225,7 +225,7 @@ export class TraitInstance<T extends TraitDataSchema = any> {
 
     for (const required of this.def.requires) {
       if (!this._engine.has(nodeId, required) && !this.def.autoAdd.includes(required))
-        throw new EngineError(this._engine, 'NODE:FAILURE', `Cannot add ${this.def.name}: node ${nodeId} is missing the required trait ${required.name}`)
+        throw new EngineError(this._engine, 'NODE:FAILURE', `Cannot add ${this.def.name}: node ${nodeId} is missing the required trait ${required.name}. Give it to the node first, or add it to the autoAdd of ${this.def.name}`)
     }
 
     this._adding = nodeId

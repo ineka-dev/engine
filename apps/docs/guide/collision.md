@@ -169,7 +169,7 @@ const playerSystem = defineSystem([Player], (engine, delta, id, player) => {
 engine.addSystem('fixed-step', playerSystem, { name: 'player', before: 'collision' })
 ```
 
-The result also has `onWall`, the distance really moved in `x` and `y`, and what was hit in `hits`. Always apply a little gravity, even on the floor: a character that does not move down does not feel the floor.
+The result also has `onWall`, the distance really moved in `x` and `y`, and what was hit in `hits`. It is the right tool for the player of a platformer or a top-down game. Always apply a little gravity, even on the floor: a character that does not move down does not feel the floor.
 
 Do not give a `Velocity` to this node: `@ineka/physics` would move it as well.
 
@@ -181,6 +181,6 @@ A platform that moves into the character pushes it, but does not carry it along.
 
 - The system is named `collision` and runs in `fixed-step`. It finds contacts where the nodes are at that moment.
 - Nodes that do not move cost almost nothing: thousands of walls are fine.
-- Two shapes side by side do not touch. They touch once they are a little in each other.
+- Two shapes side by side do not touch. They touch once they are a little in each other, which is where `moveAndSlide` leaves a character: it does touch the wall that stops it.
 - A node that moves more than its own size in one step can jump over a contact. Use a `Body` from `@ineka/physics`, `moveAndSlide`, or a `raycast` between the two positions.
 - Shapes are boxes and circles. A circle with a different scale in `x` and `y` uses the largest one.

@@ -22,3 +22,5 @@ Moved to a data-oriented graph: nodes are integer IDs, and traits are arrays ind
 - `Velocity` moved to `@ineka/physics`.
 - `engine.inputs` and `engine.debugLayers` let packages work together without importing each other.
 - `pixiPlugin` draws at the end of each frame of the engine in place of the ticker of the application, which showed each frame one frame late.
+
+Mistakes in the names used to order systems are now reported, with the name that was probably meant.

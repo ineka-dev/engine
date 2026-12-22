@@ -1,6 +1,6 @@
 import type { Engine, NodeId, TraitDefinition, TraitInitializer } from '@ineka/engine'
 import type { NodeData, SceneData, TraitData } from './data'
-import { EngineError, findTrait, getNodeRef, removeTrait } from '@ineka/engine'
+import { EngineError, findSimilarName, findTrait, getNodeRef, removeTrait } from '@ineka/engine'
 import { copy, failure, VERSION } from './data'
 
 /** A trait to give to a node. */
@@ -36,6 +36,7 @@ export function readScene(data: SceneData): NodeTemplate[] {
     throw failure(`Cannot read a scene saved with version ${data.version} of the format, only version ${VERSION}: ${data.version > VERSION ? 'update @ineka/scene' : 'the data is not valid'}`)
 
   const problems = new Set<string>()
+  const ignored = new Set<string>()
   const templates: NodeTemplate[] = []
   const indexById = new Map<number, number>()
   const readNode = (node: NodeData, parent: number): void => {
@@ -44,7 +45,7 @@ export function readScene(data: SceneData): NodeTemplate[] {
       return
     }
     const index = templates.length
-    const traits = Object.entries(node.traits ?? {}).map(([name, values]) => readTrait(name, values, problems)).filter(trait => trait !== null)
+    const traits = Object.entries(node.traits ?? {}).map(([name, values]) => readTrait(name, values, problems, ignored)).filter(trait => trait !== null)
     templates.push({ parent, traits: sortTraits(traits), factories: [] })
     if (node.id !== undefined) {
       if (indexById.has(node.id))
@@ -58,6 +59,8 @@ export function readScene(data: SceneData): NodeTemplate[] {
     readNode(node, -1)
   if (problems.size > 0)
     throw failure('Cannot load the scene:', problems)
+  if (ignored.size > 0)
+    console.warn(['The scene was loaded, except for these fields that do not exist:', ...ignored].join('\n- '))
 
   // From the IDs of the file to places in the list. A node that is not there gives an empty reference.
   for (const { traits } of templates) {
@@ -74,7 +77,7 @@ export function readScene(data: SceneData): NodeTemplate[] {
   return templates
 }
 
-function readTrait(name: string, data: TraitData | null, problems: Set<string>): TraitTemplate | null {
+function readTrait(name: string, data: TraitData | null, problems: Set<string>, ignored: Set<string>): TraitTemplate | null {
   const def = findTrait(name)
   if (!def) {
     // A removed trait that no longer exists is not missed.
@@ -86,6 +89,14 @@ function readTrait(name: string, data: TraitData | null, problems: Set<string>):
     return null
   if (data === null)
     return { def, values: null, refs: {}, copies: [] }
+
+  const keys = def.columns.map(({ key }) => key)
+  for (const key of Object.keys(data)) {
+    if (keys.includes(key))
+      continue
+    const meant = findSimilarName(key, keys)
+    ignored.add(`${name}.${key}${meant ? `: did you mean ${meant}?` : ''}`)
+  }
 
   const template = { def, values: {} as TraitData, refs: {} as Record<string, number>, copies: [] as string[] }
   for (const { key, kind, isNodeRef } of def.columns) {

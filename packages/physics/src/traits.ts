@@ -55,7 +55,7 @@ export const Body = defineTrait({
   gravityScale: 1,
   /** How fast it slows down by itself, moving and turning, like in water. */
   damping: 0,
-  /** Never turns. For characters. */
+  /** Never turns. */
   lockRotation: false,
 }, {
   name: 'Body',

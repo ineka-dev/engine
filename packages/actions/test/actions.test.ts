@@ -422,3 +422,18 @@ it('leaves nothing behind when it is uninstalled', () => {
   expect(engine.systems.some(({ name }) => name.includes('actions'))).toBe(false)
   expect(() => saveBindings(engine)).toThrow('install actionsPlugin first')
 })
+
+it('tells about a misspelled device or key, once', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const engine = new Engine()
+  const set = defineActions('misspelled', { jump: ['keybord:KeyA', 'keyboard:Spcae', 'gamepad:A'] })
+  engine.use(keyboardPlugin())
+  engine.use(actionsPlugin([set]))
+  for (let i = 1; i < 5; i++)
+    engine.step(i * 20)
+  // The gamepad is only not installed, which is fine.
+  expect(warn.mock.calls.flat()).toEqual([
+    expect.stringContaining('did you mean "keyboard"?'),
+    expect.stringContaining('use "Space"'),
+  ])
+})

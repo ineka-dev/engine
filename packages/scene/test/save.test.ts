@@ -254,3 +254,11 @@ describe('loading', () => {
     expect((engine.get(Stats).data.bag[node] as any).admin).toBeUndefined()
   })
 })
+
+it('tells which fields of the data do not exist', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  loadScene(new Engine(), { version: 1, nodes: [{ traits: { Transform: { x: 1, rotatoin: 2, other: 3 } } }] })
+  expect(warn).toHaveBeenCalledTimes(1)
+  expect(warn.mock.calls[0][0]).toContain('Transform.rotatoin: did you mean rotation?')
+  expect(warn.mock.calls[0][0]).toContain('- Transform.other')
+})

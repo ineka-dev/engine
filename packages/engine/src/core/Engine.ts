@@ -11,7 +11,7 @@ import { EventEmitter } from './EventEmitter'
 import { Graph } from './Graph'
 import { Interpolation } from './Interpolation'
 import { Query } from './Query'
-import { sortSystems, SYSTEM_PHASES } from './System'
+import { findOrderMistakes, sortSystems, SYSTEM_PHASES } from './System'
 import { Time } from './Time'
 import { TraitInstance } from './Trait'
 import { WorldTransforms } from './WorldTransforms'
@@ -120,6 +120,8 @@ export class Engine extends EventEmitter<EngineEvents> {
   private _systems: Record<SystemPhase, readonly System[]> = { 'input': [], 'fixed-step': [], 'step': [], 'transform': [], 'render': [] }
   /** In the order they were added, which is not always the one they run in. */
   private _addedSystems: readonly System[] = []
+  private _isOrderChecked = false
+  private readonly _orderMistakes: Set<string> = new Set()
   private _plugins: Map<string, InstalledPlugin> = new Map()
   /** Where to record what has to be undone, while a plugin is being installed. */
   private _cleanups: (() => void)[] | null = null
@@ -299,6 +301,7 @@ export class Engine extends EventEmitter<EngineEvents> {
       throw new EngineError(this, 'ENGINE:FAILURE', `Cannot add system ${entry.name}: nothing can run first among ${cycle.join(', ')}`)
     this._addedSystems = added
     this._systems[phase] = sorted
+    this._isOrderChecked = false
     this.onUninstall(() => this.removeSystem(entry))
     return entry
   }
@@ -474,6 +477,7 @@ export class Engine extends EventEmitter<EngineEvents> {
    * @param now The current time in milliseconds.
    */
   public step(now: number = performance.now()): void {
+    this._checkOrder()
     this._runHook('beforeStep')
     this.emit('beforeStep', undefined)
     this.time.update(now, this._isPaused)
@@ -497,6 +501,19 @@ export class Engine extends EventEmitter<EngineEvents> {
 
     this._runHook('afterStep')
     this.emit('afterStep', undefined)
+  }
+
+  /** Once the game runs, all its systems are there: a name that is still unknown is worth a word. */
+  private _checkOrder(): void {
+    if (this._isOrderChecked)
+      return
+    this._isOrderChecked = true
+    for (const mistake of findOrderMistakes(this._addedSystems)) {
+      if (!this._orderMistakes.has(mistake)) {
+        this._orderMistakes.add(mistake)
+        console.warn(mistake)
+      }
+    }
   }
 
   /**

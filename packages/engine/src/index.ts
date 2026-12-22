@@ -24,11 +24,13 @@ export type { Column, NumberField } from './core/fields'
 export { Graph } from './core/Graph'
 export { InputState } from './core/InputState'
 export type { InputStateOptions } from './core/InputState'
+export { findSimilarName } from './core/names'
 export { Query } from './core/Query'
 export type { TraitInstances } from './core/Query'
 export type { System, SystemFunction, SystemOptions, SystemPhase, SystemProfiler } from './core/System'
 export { Time } from './core/Time'
 export { defineTrait, findTrait, TraitInstance } from './core/Trait'
+
 export type {
   FieldEditorHint,
   TraitArrays,

@@ -70,6 +70,7 @@ For a loading screen, make it a scene that switches to the next one in `enter`.
 ### Good to Know
 
 - **You can call `switchScene` from anywhere**, also from a system. The switch is made between two frames.
+- **Calling it on every step is fine.** While a scene loads, asking for the same one with the same data changes nothing. `getPendingScene(engine)` tells what is loading.
 - **The last call wins.** If the player leaves while a level is loading, the level does not come back later.
 - `switchScene` returns a promise: `true` once the scene has started, `false` when a newer switch has replaced it. It rejects when `load` or `enter` fails. When `load` fails, the current scene goes on.
 - `restartScene(engine)` starts the current scene again with the same data.

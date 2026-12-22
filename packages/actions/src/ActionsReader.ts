@@ -1,6 +1,6 @@
 import type { Engine, InputDevice, Point } from '@ineka/engine'
 import type { Action, ActionBindings, ActionSet, Control, VectorBindings } from './definition'
-import { EngineError, InputState } from '@ineka/engine'
+import { EngineError, findSimilarName, InputState } from '@ineka/engine'
 import { DIRECTIONS } from './definition'
 
 /** A control, split once so that it is not done on each frame. */
@@ -66,6 +66,8 @@ function getControls(list: readonly Binding[]): Control[] {
 export class ActionsReader {
   private readonly _states = new Map<Action, ActionState>()
   private readonly _input: InputState<Action>
+  /** The devices that were looked for and not found. */
+  private readonly _checkedDevices = new Set<string>()
   private _listener: Listener | null = null
 
   constructor(private readonly _engine: Engine, sets: readonly ActionSet[]) {
@@ -201,7 +203,15 @@ export class ActionsReader {
   }
 
   private _getDevice(binding: Binding): InputDevice | undefined {
-    return this._engine.inputs.get(binding.device)
+    const device = this._engine.inputs.get(binding.device)
+    if (!device && !this._checkedDevices.has(binding.device)) {
+      this._checkedDevices.add(binding.device)
+      // A device that is not installed is not a problem, but a mistake in its name is.
+      const meant = findSimilarName(binding.device, this._engine.inputs.keys())
+      if (meant)
+        console.warn(`No device is called "${binding.device}", used by the control "${binding.control}": did you mean "${meant}"?`)
+    }
+    return device
   }
 
   private _getListValue({ lists, ignored }: ActionState, index: number): number {

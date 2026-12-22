@@ -1,4 +1,5 @@
 import type { Engine } from './Engine'
+import { findSimilarName } from './names'
 
 /**
  * A functional system that hooks into the engine's step cycle.
@@ -72,6 +73,31 @@ export function sortSystems(systems: readonly System[]): { sorted: System[], cyc
     waiting = waiting.filter(system => system !== next)
   }
   return { sorted, cycle: [] }
+}
+
+/**
+ * What is probably wrong in the names that systems use to order themselves.
+ * A name that looks like nothing known is fine: it can be the one of an optional package.
+ * @internal
+ */
+export function findOrderMistakes(systems: readonly System[]): string[] {
+  const mistakes = new Set<string>()
+  for (const { name, phase, before, after } of systems) {
+    const peers = systems.filter(other => other.phase === phase).map(other => other.name)
+    for (const [word, names] of [['before', before], ['after', after]] as const) {
+      for (const wanted of names) {
+        if (peers.includes(wanted))
+          continue
+        const elsewhere = systems.find(other => other.name === wanted)
+        const similar = findSimilarName(wanted, peers)
+        if (elsewhere)
+          mistakes.add(`System ${name} cannot run ${word} ${wanted}: it is in the ${phase} phase, and ${wanted} in the ${elsewhere.phase} phase`)
+        else if (similar)
+          mistakes.add(`System ${name} runs ${word} "${wanted}", which does not exist: did you mean "${similar}"?`)
+      }
+    }
+  }
+  return [...mistakes]
 }
 
 /** Receives how long each system took, in milliseconds. */
