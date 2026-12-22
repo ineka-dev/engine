@@ -170,10 +170,7 @@ export function cleanApi(source: string): string {
     .replace(/^Defined in: .*\n/gm, '')
     .replace(/<a id="[^"]*"><\/a> /g, '')
     // TypeDoc writes a signature as a quote, with each name in its own code: here it is only code.
-    .replace(/^> .*\*\*.*$/gm, line => `\`\`\`ts\n${line.slice(2)
-      .replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1')
-      .replace(/\*\*|`/g, '')
-      .replace(/\\([<>{}[\]|_*])/g, '$1')}\n\`\`\``)
+    .replace(/^> .*/gm, line => line.includes('**') ? getSignature(line) : line)
     .replace(/\\([<>{}])/g, '$1')
     .replaceAll('`Int32Array`<`ArrayBufferLike`>', '`Int32Array`')
     // The class that a member comes from.
@@ -181,4 +178,12 @@ export function cleanApi(source: string): string {
     .replace(/^\*{3}\n/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()}\n`
+}
+
+function getSignature(line: string): string {
+  const code = line.slice(2)
+    .replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1')
+    .replace(/\*\*|`/g, '')
+    .replace(/\\([<>{}[\]|_*])/g, '$1')
+  return `\`\`\`ts\n${code}\n\`\`\``
 }
