@@ -1,132 +1,127 @@
-# Advanced Traits
+# Traits
 
-While the basic use of Traits is straightforward, Ineka provides several advanced features to help you write high-performance logic and elegant code.
-
----
-
-## 1. Marker Traits (Zero-Data Traits)
-
-A **Marker Trait** is a special kind of trait that contains no data. It acts purely as a tag or label for a Node. You define them by passing an empty object:
+A trait is a list of fields that you can give to a node. You define it once, and each node that has it gets its own values.
 
 ```ts
-import { defineTrait } from '@ineka/engine'
-
-// Marker Traits
-export const Paddle = defineTrait({})
-export const Enemy = defineTrait({})
-export const Poisoned = defineTrait({})
+export const Health = defineTrait({ value: 100, max: 100 }, { name: 'Health' })
 ```
 
-### Why use Marker Traits?
-In a Data-Oriented ECS, performance comes from querying flat arrays of data. If you add an arbitrary "type" string to your data (like `type: "enemy"`), it degrades performance. 
+Give each trait a name. You will see it in errors and in the [editor](./editor), and [saved games](./saving) need it.
 
-Instead, use Marker Traits to:
-1. **Filter instantly:** `engine.query(Transform, Enemy)` instantly provides all enemies.
-2. **Toggle states at runtime:** Add the `Poisoned` trait to apply a damage-over-time effect. A `poisonSystem` queries for `engine.query(Health, Poisoned)`. Healthy entities cost zero CPU overhead because they aren't even queried!
+## Choose the fields
 
----
+The default value decides the type:
 
-## 2. Trait API Helpers
+| You write | You read | Notes |
+| --- | --- | --- |
+| `speed: 100` | a number | Stored on 32 bits: about 7 digits |
+| `points: i32()` | a whole number | Exact up to 2 billion |
+| `startedAt: f64()` | a number | Stored on 64 bits, for dates and big sums |
+| `isOpen: false` | `0` or `1` | |
+| `label: 'Door'` | a string | |
+| `items: [] as string[]` | an array | Each node gets its own copy |
+| `target: nodeRef()` | a reference | See [References to nodes](#references-to-nodes) |
 
-You often need to check or modify traits dynamically during gameplay. Ineka provides a clean helper API:
+A field can hold any object, including one from another library. Give it `null` as a default and say what it can be: `graphics: null as Graphics | null`.
+
+::: warning 0.1 + 0.2, with fewer digits
+A plain number comes back rounded: after `speed: 0.1`, you read `0.10000000149`. Compare with a margin, or use `f64()` when you need the exact value.
+:::
+
+## Label a node
+
+A trait without fields says what a node is, or what state it is in. Press Space to freeze some of these enemies:
+
+<Example name="traits-frozen" keys="Space freezes and frees" touch="Space" lines="26-34" />
+
+`Frozen` carries no data. You add it, you test it, and you remove it. You could write `isFrozen: false` in `Enemy` instead, and for one rule that is fine. A separate trait pays off when several systems care about it, or when you want to freeze a door as well.
 
 ```ts
-import { addTrait, hasTrait, removeTrait } from '@ineka/engine'
-
-// Check if a node has a trait
-if (hasTrait(engine, nodeId, Render)) {
-  // do something...
-}
-
-// Add a trait dynamically
-addTrait(engine, nodeId, Velocity, { x: 10, y: 0 })
-
-// Remove a trait dynamically
-removeTrait(engine, nodeId, Collider)
+addTrait(engine, enemy, Frozen)
+hasTrait(engine, enemy, Frozen) // true
+removeTrait(engine, enemy, Frozen)
 ```
 
----
+## Ask for other traits
 
-## 3. High-Performance Hot Loops
-
-> [!WARNING]
-> The `hasTrait` helper performs a Map lookup (`engine.get(def)`) under the hood. While fast, the overhead can add up if called thousands of times per frame in a tight inner loop (like physics or collision checking).
-
-For maximum performance inside a `System`'s inner loops, cache the `TraitInstance` outside the loop and use `.hasNode(nodeId)` directly in **O(1)** time:
+Some traits make no sense alone. `autoAdd` brings the missing ones with their default values:
 
 ```ts
-import type { SystemFunction } from '@ineka/engine'
-import { Transform } from '@ineka/engine'
-import { Velocity } from '@ineka/physics'
-import { Frozen } from '../traits/Tag'
-
-export const movementSystem: SystemFunction = (engine, delta) => {
-  // 1. Get the trait instance ONCE, outside the loop
-  const frozen = engine.get(Frozen)
-
-  const query = engine.query(Transform, Velocity)
-  const [transform, velocity] = query.traits
-  for (let i = 0; i < query.activeNodeCount; i++) {
-    const nodeId = query.activeNodes[i]
-
-    // 2. Use the direct O(1) check in the hot path
-    if (frozen.hasNode(nodeId))
-      continue
-    transform.data.x[nodeId] += velocity.data.x[nodeId] * delta
-  }
-}
+export const Thruster = defineTrait({ power: 200 }, {
+  name: 'Thruster',
+  autoAdd: [Transform, Velocity],
+})
 ```
 
-**Rule of Thumb:** Use `hasTrait` for readability in generic game logic, and `TraitInstance.hasNode` for raw performance in global hot-loops.
+Use `requires` when a default value would hide a mistake. If the trait is missing, you get an error that says what to do:
 
----
+```txt
+Cannot add Turret: node 12 is missing the required trait Ammo.
+Give it to the node first, or add it to the autoAdd of Turret (code: NODE:FAILURE)
+```
 
-## 4. Names and Typed Fields
+## React when a trait comes or goes
 
-Give your traits a name: it is shown in errors and in the [editor](./editor).
-
-Numbers are stored as 32-bit floats. Use a typed field when that is not enough:
+`onAdd` runs once the values are set. `onRemove` runs while you can still read them, and also when you destroy the node:
 
 ```ts
-import { defineTrait, f64, i32, nodeRef } from '@ineka/engine'
-
-export const Score = defineTrait({
-  points: i32(), // Exact integers
-  startedAt: f64(), // More than 7 significant digits
-}, { name: 'Score' })
+engine.get(Enemy).onAdd(() => remaining++)
+engine.get(Enemy).onRemove(() => {
+  remaining--
+  if (remaining === 0)
+    openDoor()
+})
 ```
 
----
+Both return a function that stops them. Use them to create and release what lives outside of the engine, such as a sound or an element of the page.
 
-## 5. Remembering a Node
+## References to nodes
 
-A node ID can be given to another node once the first one is destroyed. To keep a node in mind from one frame to the next, store a **reference**:
+A node is a number, and the engine gives the number of a destroyed node to a new one. If a missile remembers "node 12" and node 12 dies, the missile could chase a coin.
 
-```ts
-import { defineTrait, getNodeRef, NO_NODE, nodeRef, resolveNodeRef } from '@ineka/engine'
+Keep a **reference** instead. These four missiles chase the same target, and the slower ones explode when a faster one wins:
 
-export const Homing = defineTrait({ target: nodeRef() }, { name: 'Homing' })
+<Example name="traits-homing" region="missile" keys="The first missile to arrive destroys the target" />
 
-homing.data.target[missile] = getNodeRef(engine, enemy)
+Make a reference with `getNodeRef(engine, node)`, and store it in a `nodeRef()` field. `resolveNodeRef` gives the node back, or `-1` once it is gone. You can also write `NO_NODE` in place of `-1`.
 
-// Later: NO_NODE (-1) once the enemy is destroyed.
-const target = resolveNodeRef(engine, homing.data.target[missile])
-if (target !== NO_NODE) {
-  // ...
-}
-```
+You need this for what you keep from one step to the next. Inside one system, plain numbers are safe: the engine does not reuse a number before the system ends.
 
----
+## Keep some fields out of saved games
 
-## 6. Saved Data
-
-[`@ineka/scene`](./scenes) saves traits by name, so a trait that you want to save needs one. Leave out what makes no sense in a file with `transient`:
+[`saveScene`](./scenes) writes all the named traits. Mark what it should leave out:
 
 ```ts
 export const Turret = defineTrait({
   range: 100,
-  aim: 0, // Computed again on each step
+  aim: 0, // Computed again at each step
 }, { name: 'Turret', transient: ['aim'] })
 ```
 
-Use `transient: true` for a trait that only holds live objects.
+`transient: true` leaves out the whole trait.
+
+## Help the editor
+
+You can tell the editor how to show a field. This has no cost in the released game:
+
+```ts
+export const Lamp = defineTrait({ power: 0.5, timer: 0 }, {
+  name: 'Lamp',
+  editor: {
+    fields: {
+      power: { type: 'slider', min: 0, max: 1 },
+      timer: { readonly: true },
+    },
+  },
+})
+```
+
+## One trait or two?
+
+| You have | Do |
+| --- | --- |
+| Fields that the same system reads together | One trait: `Health({ value, max })` |
+| A behaviour that something else could use | Its own trait: `Lifetime`, `Patrol` |
+| A value for the whole game, such as the score | A variable in your [scene](./scenes), or `engine.context` |
+
+Now that you have the data, [Queries and systems](./queries) shows how to read a lot of it.

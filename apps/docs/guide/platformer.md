@@ -1,99 +1,47 @@
-# Recipe: Platformer Player
+# Platformer player
 
-A player that runs, jumps and stands on platforms. It moves with [`moveAndSlide`](./collision) and not with a `Body`: a character has to stop, turn and jump at once, and the physics would make it slide and bounce.
+A player that runs, jumps on platforms from below, and lands on enemies.
 
-```ts
-// src/traits.ts
-import { defineTrait } from '@ineka/engine'
+<Example name="platformer" region="player" keys="Arrows run, Space jumps. Hold it to jump higher" touch="ArrowLeft ArrowRight Space" />
 
-export const Player = defineTrait({ speedY: 0, isGrounded: false }, { name: 'Player' })
-/** Solid only for a player whose feet are above it. */
-export const OneWay = defineTrait({}, { name: 'OneWay' })
-```
+The player moves with [`moveAndSlide`](./collision) and has no `Body`. The physics would make it slide, bounce and turn over, and a platformer character should stop the moment you release the key.
 
-```ts
-// src/systems/player.ts
-import { getActionVector, isActionDown, isActionPressed } from '@ineka/actions'
-import { moveAndSlide } from '@ineka/collision'
-import { defineSystem } from '@ineka/engine'
-import { Gameplay } from '../actions'
-import { Player } from '../traits'
-
-const RUN = 220
-const GRAVITY = 1600
-const JUMP = 620
-/** A short press gives a small jump. */
-const JUMP_CUT = 200
-const MAX_FALL = 900
-
-export const playerSystem = defineSystem([Player], (engine, delta, id, player) => {
-  const { speedY, isGrounded } = player.data
-  if (isGrounded[id] && isActionPressed(engine, Gameplay.jump))
-    speedY[id] = -JUMP
-  else if (speedY[id] < -JUMP_CUT && !isActionDown(engine, Gameplay.jump))
-    speedY[id] = -JUMP_CUT
-  speedY[id] = Math.min(MAX_FALL, speedY[id] + GRAVITY * delta)
-
-  const speedX = getActionVector(engine, Gameplay.move).x * RUN
-  const move = moveAndSlide(engine, id, speedX * delta, speedY[id] * delta)
-  isGrounded[id] = move.onFloor ? 1 : 0
-  if (move.onFloor || move.onCeiling)
-    speedY[id] = 0
-})
-```
+Add the system before the collisions:
 
 ```ts
 engine.addSystem('fixed-step', playerSystem, { name: 'player', before: 'collision' })
 ```
 
-The player has a `Transform`, a `Collider` and the `Player` trait. The ground and the walls have a `Transform` and a `Collider`.
+## Make the jump feel right
 
-The jump rises by `JUMP² / (2 × GRAVITY)`: 120 pixels here. Leave some room when you place the platforms.
+Four details separate a stiff jump from a good one, and the code above has them all:
 
----
+- **A short press gives a small jump.** When you release Space on the way up, the speed drops to `JUMP_CUT`.
+- **You can jump a little too late.** For 0.1 s after you walk off a ledge, you can still jump. Players believe that they pressed in time, and blame the game. Developers call this coyote time.
+- **You can jump a little too early.** If you press Space before you land, the game remembers it for 0.1 s.
+- **The fall has a maximum speed.** You can still steer after a long drop.
 
-## One-Way Platforms
+Set `COYOTE` and `BUFFER` to 0 and play again to feel the difference.
 
-The player jumps through them from below, and lands on them. A platform is a sensor until the feet of the player are above it:
+The jump rises by `JUMP² / (2 × GRAVITY)`: 98 pixels here. Place your platforms a bit lower than that. The tallest step in this level is 76 pixels.
 
-```ts
-import type { Engine } from '@ineka/engine'
-import { Collider } from '@ineka/collision'
-import { Transform } from '@ineka/engine'
+## Jump through platforms
 
-export function oneWaySystem(engine: Engine): void {
-  const players = engine.query(Transform, Collider, Player)
-  if (players.activeNodeCount === 0)
-    return
-  const player = players.activeNodes[0]
-  const { data: transform } = engine.get(Transform)
-  const { data: collider } = engine.get(Collider)
-  const feet = transform.y[player] + collider.height[player] / 2
+The blue platforms let you pass from below and hold you from above. A platform is a sensor, which stops nothing, until the feet of the player are over it:
 
-  const platforms = engine.query(Transform, Collider, OneWay)
-  for (let i = 0; i < platforms.activeNodeCount; i++) {
-    const id = platforms.activeNodes[i]
-    collider.isSensor[id] = feet <= transform.y[id] - collider.height[id] / 2 + 0.5 ? 0 : 1
-  }
-}
+<Example name="platformer" region="one-way" game="false" />
 
-engine.addSystem('fixed-step', oneWaySystem, { name: 'one-way', before: 'player' })
-```
+Run this system before `player`. To let the player drop down through a platform, skip the test while they hold the down key.
 
----
+## Land on an enemy
 
-## Jump on an Enemy
-
-The contact does not say where the player came from: compare the positions, and check that the player falls.
+A contact tells you that two nodes touch. To know who wins, compare their positions and check that the player falls:
 
 ```ts
 forEachContactStarted(engine, Player, Enemy, (player, enemy) => {
-  const { y } = engine.get(Transform).data
-  const { speedY } = engine.get(Player).data
-  const isAbove = y[player] < y[enemy] - engine.get(Collider).data.height[enemy] / 2
-  if (speedY[player] > 0 && isAbove) {
+  if (speedY[player] > 0 && y[player] < y[enemy] - 8) {
     destroyNode(engine, enemy)
-    speedY[player] = -350
+    speedY[player] = -380 // Bounce
   }
   else {
     void restartScene(engine)
@@ -101,19 +49,26 @@ forEachContactStarted(engine, Player, Enemy, (player, enemy) => {
 })
 ```
 
-The enemy is a sensor (`Collider({ isSensor: true })`), or the player would land on it as on the ground, with a `speedY` of 0.
+::: warning Make the enemy a sensor
+Give it `Collider({ isSensor: true })`. If the enemy is solid, the player lands on it as on the floor, and `speedY` is already 0 when your rule reads it.
+:::
 
----
+## Test the jump
 
-## Check It
+You will change these numbers often. A [test](./testing) tells you when a level becomes impossible:
 
 ```ts
-it('jumps on the platform from below', async () => {
+it('reaches the first platform', async () => {
   using game = await createTestGame(setup)
-  await game.until('Player.Player.isGrounded')
-  await game.advance({ steps: 60, hold: ['gameplay.jump'] })
-  expect(game.get('Player.Transform.y')).toBeCloseTo(384, 0)
+  game.set('Player.Transform.x', 180)
+  await game.advance({ steps: 60 })
+  await game.advance({ steps: 60, hold: ['keyboard:Space'] })
+  expect(game.get('Player.Transform.y')).toBeCloseTo(227, 0)
 })
 ```
 
-See [Testing](./testing).
+## Go further
+
+- Draw a character that runs with [`SpriteAnimation`](./rendering).
+- Add a [camera](./camera) with a dead zone, so that small jumps don't move the view.
+- Put each level in a [scene](./scenes).

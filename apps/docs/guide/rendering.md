@@ -1,10 +1,14 @@
 # Rendering
 
-`@ineka/pixi` draws your nodes with [PixiJS](https://pixijs.com) v8. You describe what to draw with traits, and the plugin creates and updates the PixiJS objects.
+`@ineka/pixi` draws your nodes with [PixiJS](https://pixijs.com) v8. You say what to draw with traits, and the plugin creates and updates the PixiJS objects for you.
+
+<Example name="rendering-robot" keys="Three nodes. A system changes their data, and the drawing follows" />
 
 ```bash
 npm install @ineka/pixi pixi.js
 ```
+
+Create the PixiJS application, then give it to the plugin:
 
 ```ts
 import { createNode, Engine, Transform } from '@ineka/engine'
@@ -25,37 +29,44 @@ createNode(engine, [
 engine.run()
 ```
 
-The position, rotation and scale come from `Transform`, and the children of a node move with it.
+The position, rotation and scale come from `Transform`. Without a [camera](./camera), (0, 0) is the top left of the view, and `y` goes down. The children of a node move with it.
 
----
+## Draw a shape, a text or an image
 
-## 1. Shapes, Texts and Images
+| You want | Use |
+| --- | --- |
+| A rectangle or a circle | `Shape` |
+| A score, a label | `Text` |
+| An image | `Sprite` |
+| An animated character | [`SpriteAnimation`](#animate-a-character) |
+| Lines, a tiled background, your own PixiJS object | [`Render`](#use-pixijs-directly) |
 
 ```ts
 import { Shape, Sprite, Text } from '@ineka/pixi'
 
 const button = createNode(engine, [
   Transform({ x: 400, y: 300 }),
-  Shape({ width: 200, height: 60, color: '#ff8800', outlineWidth: 3, outlineColor: 'white' }),
+  Shape({ width: 200, height: 60, color: '#ff8800', outlineWidth: 3 }),
   Text({ text: 'Play', size: 28 }),
 ])
 const hero = createNode(engine, [Transform(), Sprite({ texture: 'hero.png' })])
 ```
 
-A node can have several of them. The shape is drawn first, then the image, then the text.
+One node can have several of them, like this button. The plugin draws the shape first, then the image, then the text.
 
-They are all centered on their node. `anchorX` and `anchorY` change that: `0` is the left or the top, `1` is the right or the bottom.
+They are centered on their node. `anchorX` and `anchorY` change that: `0` is the left or the top, `1` is the right or the bottom. A character with `anchorY: 1` has its feet at the position of the node, which makes it easy to put on the ground.
 
-To change what is drawn, change the data. Nothing is drawn again as long as it stays the same:
+To change what is on screen, change the data:
 
 ```ts
 engine.get(Text).data.text[button] = 'Again'
 engine.get(Sprite).data.flipX[hero] = 1 // Looks the other way
+engine.get(Sprite).data.tint[hero] = '#ff8080' // Red for a hit
 ```
 
-These traits only hold numbers and strings, so [scenes](./scenes) can save them.
+The plugin builds a shape or a text again only if its data has changed. These traits hold numbers and strings, so [scenes](./scenes) can save them.
 
-### Loading textures
+## Load textures
 
 `Sprite` finds its texture by name. It looks in [`@ineka/assets`](./assets) first:
 
@@ -69,7 +80,7 @@ await loadAssets(engine, { hero: 'images/hero.png' })
 createNode(engine, [Transform(), Sprite({ texture: 'hero' })])
 ```
 
-Then in what PixiJS has loaded, by URL, alias or name of a frame in a spritesheet:
+Then it looks in what PixiJS has loaded, by URL, alias or name of a frame in a spritesheet:
 
 ```ts
 await PIXI.Assets.load('images/hero.png')
@@ -77,47 +88,63 @@ await PIXI.Assets.load('images/hero.png')
 createNode(engine, [Transform(), Sprite({ texture: 'images/hero.png' })])
 ```
 
-The plugin does not load anything by itself. A sprite whose texture is not loaded yet is not drawn: you get one warning in the console, and it appears once the texture is there.
+::: warning A sprite does not load its file
+You see nothing until the texture is there, and the console says it once: `No texture is loaded as "hero": nothing is drawn until it is.` The sprite appears as soon as you load it.
+:::
 
----
+### Pixel art
 
-## 2. Animations
-
-`SpriteAnimation` plays the frames of a spritesheet: a JSON file with its image, as made by TexturePacker and other tools.
+PixiJS smooths the images that you make bigger. For sharp pixels, add this line before you load them:
 
 ```ts
-import { SpriteAnimation } from '@ineka/pixi'
+PIXI.TextureStyle.defaultOptions.scaleMode = 'nearest'
+```
 
-await loadAssets(engine, { heroSheet: 'images/hero.json' })
+## Animate a character
+
+`SpriteAnimation` plays the frames of a spritesheet: an image that holds all the frames, and a JSON file that says where each one is. TexturePacker and other tools make both.
+
+<Example name="rendering-hero" region="animation" keys="Left and Right run, Space jumps" touch="ArrowLeft ArrowRight Space" />
+
+A spritesheet is a JSON file, like any other data, so name its loader:
+
+```ts
+import { loadAssets } from '@ineka/assets'
+import { SpriteAnimation, spritesheetLoader } from '@ineka/pixi'
+
+await loadAssets(engine, {
+  hero: { src: 'images/hero.json', loader: spritesheetLoader },
+})
 
 const hero = createNode(engine, [
   Transform({ x: 100 }),
-  SpriteAnimation({ sheet: 'heroSheet', animation: 'run', fps: 12 }),
+  SpriteAnimation({ sheet: 'hero', animation: 'run', fps: 12 }),
 ])
 ```
 
-`animation` is one of the `animations` of the file. Leave it empty to play all the frames.
+`animation` is one of the `animations` of the file. Leave it empty to play all the frames. You can write the same name at each frame, as the game above does: the animation restarts when the name changes.
 
-The images are shown by a `Sprite`, which is added for you. Add it yourself to set its anchor or its tint.
+`SpriteAnimation` shows its frames in a `Sprite`, and adds one to the node for you. Add it yourself to set its anchor or its tint.
+
+For a jump or an attack, turn `loop` off and wait for `finished`:
 
 ```ts
 const { data } = engine.get(SpriteAnimation)
 
-data.animation[hero] = 'jump' // Starts from its first frame
+data.animation[hero] = 'attack' // Starts from its first frame
 data.loop[hero] = 0
+
 if (data.finished[hero]) {
-  // The jump is over. Its last frame stays on screen.
+  // The attack is over. Its last frame stays on screen.
 }
 data.frame[hero] = 0 // Plays it again
 ```
 
-Animations stop while the engine is paused.
+`fps: 0` holds the current frame. Animations stop while the engine is paused, and follow `engine.time.scale`.
 
----
+## Choose what is on top
 
-## 3. What Is Drawn on Top
-
-A child is drawn over its parent, and a new node over the older ones. `Display` changes this order with `z`: what is higher is drawn over what is lower.
+A child is drawn over its parent, and a new node over the older ones. `Display` changes this order with `z`: a node with a higher `z` is drawn over the others. Without `Display`, `z` is `0`.
 
 ```ts
 import { Display } from '@ineka/pixi'
@@ -125,7 +152,13 @@ import { Display } from '@ineka/pixi'
 createNode(engine, [Transform(), Sprite({ texture: 'cloud' }), Display({ z: 10 })])
 ```
 
-`z` only orders the children of the same node, so a node and its children stay together. A parent that draws nothing and has no `Display` does not count: its children are ordered with the nodes around it. To make layers, group nodes under a `Display`:
+In a game seen from above, copy `y` into `z`. The character then walks behind a tree and in front of the next one:
+
+<Example name="rendering-layers" region="depth" keys="Arrows walk around the trees" touch="ArrowLeft ArrowUp ArrowDown ArrowRight" />
+
+`z` orders the children of the same node, so a node and its children stay together. The leaves of these trees follow the `z` of their trunk. A parent that draws nothing and has no `Display` does not count: its children are ordered with the nodes around it.
+
+To make layers, group nodes under a `Display`:
 
 ```ts
 const background = createNode(engine, [Display({ z: -10 })])
@@ -133,17 +166,18 @@ const actors = createNode(engine, [Display()])
 addChild(engine, actors, hero)
 ```
 
-A child with a negative `z` is drawn behind its parent, which is handy for a shadow.
+A child with a negative `z` is drawn behind its parent. Use it for a shadow.
 
-`Display` also has `alpha` and `visible`. They apply to the node with all its children:
+### Hide or fade a group
+
+`alpha` and `visible` apply to the node with all its children:
 
 ```ts
 engine.get(Display).data.alpha[actors] = 0.5
+engine.get(Display).data.visible[background] = 0
 ```
 
----
-
-## 4. Scores and Menus
+## Keep a score on screen
 
 With a [camera](./camera), the world moves. A node with `fixed` stays on screen, with its children. Its position is then a position in the view, where (0, 0) is the top left:
 
@@ -156,19 +190,22 @@ const score = createNode(engine, [
 addChild(engine, hud, score)
 ```
 
-Fixed nodes are drawn over all the others.
+Fixed nodes are drawn over all the others. See [Menus and pause](./menus) for buttons.
 
----
+## Fit the game to the screen
 
-## 5. The Size of the Game
+| You want | Use |
+| --- | --- |
+| The same game on a phone and on a big screen (start here) | `fitTo` |
+| A bigger screen that shows more of the world | `resizeTo` |
 
-With `fitTo`, the canvas takes all the room it can in the window, with the same proportions:
+With `fitTo`, the canvas takes all the room it can and keeps its proportions:
 
 ```ts
 engine.use(pixiPlugin({ app, fitTo: window }))
 ```
 
-The game does not change: the view is still 800 by 600, on a phone and on a big screen. Images and texts use all the pixels of the screen. This CSS puts the canvas in the middle:
+The view is still 800 by 600 for your code. Shapes and texts use all the pixels of the screen, so they stay sharp. This CSS puts the canvas in the middle:
 
 ```css
 body {
@@ -181,18 +218,18 @@ body {
 }
 ```
 
-Give an element instead of `window` to stay inside of it. It needs a size of its own.
+Give an element in place of `window` to stay inside of it. That element needs a size of its own, which does not come from the canvas.
 
-To show more of the world on a bigger screen instead, use the `resizeTo` option of PixiJS. The size of the view then changes: read it in `engine.context.view`.
+`resizeTo` is an option of PixiJS. The size of the view changes with the window, so read it in `engine.context.view` each time you need it:
 
 ```ts
 await app.init({ resizeTo: window })
 engine.use(pixiPlugin({ app }))
+
+const { width, height } = engine.context.view!
 ```
 
----
-
-## 6. Using PixiJS Directly
+## Use PixiJS directly
 
 `getContainer` gives the PixiJS container of a node, to add filters, masks or blend modes:
 
@@ -204,7 +241,7 @@ getContainer(engine, ghost)!.filters = [new PIXI.BlurFilter()]
 
 The plugin sets its position, rotation and scale, and what `Display` controls. The rest is yours.
 
-To draw a node with any other PixiJS object, put it in `Render`:
+To draw a node with another PixiJS object, put it in `Render`. `graphics` is a shortcut for lines and free shapes:
 
 ```ts
 import { graphics, Render } from '@ineka/pixi'
@@ -220,11 +257,11 @@ createNode(engine, [
 ])
 ```
 
-- The object is destroyed with its node.
-- `Render` holds a live object, so it is not saved in scenes.
+- The plugin destroys the object with its node.
+- `Render` holds a live object, so scenes do not save it.
 - In PixiJS, sprites, graphics and texts cannot have children. The children of such a node still follow it and are drawn over it, but its alpha and filters do not apply to them. Put the object in a `PIXI.Container` when you need that.
 
-For objects that are not nodes, such as particles, use the containers of the plugin. `world` moves with the camera, and `overlay` does not:
+For objects that are not nodes, such as particles, use the containers of the plugin. `world` moves with the camera, and `overlay` stays on screen:
 
 ```ts
 engine.context.pixi!.world.addChild(particles)

@@ -2,7 +2,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", "../../apps/docs/guide/**"],
+      "inputs": ["$TURBO_DEFAULT$", "../../apps/docs/guide/**", "../../apps/docs/examples/**"],
       "outputs": ["dist/**", "docs/**"]
     }
   }

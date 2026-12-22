@@ -1,32 +1,29 @@
 # Scenes
 
-`@ineka/scene` does three things. Use only the ones you need:
+A scene is one part of your game: a menu, a level, a game over screen. `@ineka/scene` switches between them and cleans up after each one. It also saves nodes as JSON, and makes many copies of a node with prefabs.
 
-- switch between the parts of a game: a menu, a level, a game over screen;
-- save nodes as JSON and load them, for levels and saved games;
-- create many copies of a node, with prefabs.
+<Example name="scenes-switch" keys="Enter starts, then hit Space as fast as you can" touch="Space Enter" />
 
-```sh
+```bash
 npm install @ineka/scene
 ```
 
-There is no plugin to install.
+You have no plugin to install.
 
----
+## Switch between scenes
 
-## 1. Switching Scenes
-
-A scene has a name and an `enter` function that creates it.
+A scene has a name and an `enter` function that creates it:
 
 ```ts
-import { addChild, createNode, Transform } from '@ineka/engine'
+import { createNode, Transform } from '@ineka/engine'
 import { isKeyPressed } from '@ineka/keyboard'
+import { Text } from '@ineka/pixi'
 import { defineScene, switchScene } from '@ineka/scene'
 
 export const menu = defineScene({
   name: 'menu',
   enter(engine) {
-    addChild(engine, engine.rootNode, createNode(engine, [Transform({ x: 400 }), title()]))
+    createNode(engine, [Transform({ x: 400, y: 200 }), Text({ text: 'Press Enter' })])
 
     engine.addSystem('step', () => {
       if (isKeyPressed(engine, 'ENTER'))
@@ -39,65 +36,92 @@ switchScene(engine, menu)
 engine.run()
 ```
 
-There is nothing to clean up. When the scene ends:
+You can call `switchScene` from anywhere, also from a system. The switch happens between two frames. If several calls come before that, the last one wins.
 
-1. the function returned by `enter` is called, if there is one: use it to stop a sound or remove an element of the page;
-2. the systems, `engine.on` listeners and trait hooks added in `enter` are removed;
-3. every node created since the start of the scene is destroyed.
+`restartScene(engine)` starts the current scene again with the same data.
 
-What was there before the scene stays: install your plugins, and create the nodes that live through the whole game, before the first `switchScene`. What `enter` adds later, for example after an `await` or in a callback, is not removed with the scene, except for nodes.
+### What the engine cleans up
 
-### Loading and Data
+When a scene ends, the engine:
 
-`load` runs first and can be async. The current scene goes on until it is done.
+1. calls the function that `enter` returned, if there is one;
+2. removes the systems, the `engine.on` listeners and the trait hooks added in `enter`;
+3. destroys each node created since the start of the scene.
+
+Return a function to stop what the engine does not know, such as a sound or an element of the page:
 
 ```ts
-export const level = defineScene({
+const level = defineScene({
   name: 'level',
-  load: async (engine, { number }: { number: number }) => (await fetch(`/levels/${number}.json`)).json(),
-  enter(engine, { number }, data) {
-    loadScene(engine, data)
-    engine.addSystem('fixed-step', enemySystem, { name: 'enemies' })
-
-    const music = playMusic(number)
+  enter(engine) {
+    const music = playMusic()
     return () => music.stop()
   },
 })
 ```
 
-For a loading screen, make it a scene that switches to the next one in `enter`.
+What was there before the scene stays. Install your plugins, and create the nodes that live through the whole game, before the first `switchScene`.
 
-### Good to Know
+::: warning A system from the last scene still runs
+The engine only removes the systems and listeners that `enter` adds while it runs. After an `await` or in a callback, it is too late: get your data in `load`, then add everything in `enter`. Nodes are the exception, and the engine destroys them whenever you created them.
+:::
 
-- **You can call `switchScene` from anywhere**, also from a system. The switch is made between two frames.
-- **Calling it on every step is fine.** While a scene loads, asking for the same one with the same data changes nothing. `getPendingScene(engine)` tells what is loading.
-- **The last call wins.** If the player leaves while a level is loading, the level does not come back later.
-- `switchScene` returns a promise: `true` once the scene has started, `false` when a newer switch has replaced it. It rejects when `load` or `enter` fails. When `load` fails, the current scene goes on.
-- `restartScene(engine)` starts the current scene again with the same data.
-- A paused engine stays paused: call `engine.resume()` in `enter` if you switch from a pause menu.
-- In a test that calls `engine.step()` itself, `await` the switch first.
+### Give data to a scene
 
----
+The second parameter of `enter` is the data of the scene. Write its type, and TypeScript checks each `switchScene`:
 
-## 2. Saving and Loading
+```ts
+const gameOver = defineScene({
+  name: 'game over',
+  enter(engine, { score }: { score: number }) {
+    createNode(engine, [Transform({ x: 400, y: 200 }), Text({ text: `Score: ${score}` })])
+  },
+})
+
+switchScene(engine, gameOver, { score: 12 })
+```
+
+### Load something first
+
+`load` runs before `enter`, which receives what it returns. The current scene goes on in the meantime.
+
+```ts
+export const level = defineScene({
+  name: 'level',
+  async load(engine, { number }: { number: number }) {
+    const response = await fetch(`/levels/${number}.json`)
+    return response.json()
+  },
+  enter(engine, { number }, data) {
+    loadScene(engine, data)
+    engine.addSystem('fixed-step', enemySystem, { name: 'enemies' })
+  },
+})
+```
+
+- **For a loading screen**, make it a scene that switches to the next one in `enter`.
+- **A system can call `switchScene` at each step**, for example while the player stands on a door. As long as the same scene loads with the same data, the other calls change nothing. `getPendingScene(engine)` tells you what is loading.
+- **If the player leaves while a level loads**, the level does not come back later.
+
+`switchScene` returns a promise. It gives `true` once the scene has started, or `false` if a newer switch has replaced it. It rejects when `load` or `enter` fails. After an error in `load`, the current scene goes on.
+
+::: tip The new scene does not move
+A paused engine stays paused. If you switch from a [pause menu](./menus), call `engine.resume()` in `enter`.
+:::
+
+In a [test](./testing) that calls `engine.step()` itself, `await` the switch first.
+
+## Save and load nodes
 
 `saveScene` copies nodes as plain JSON, and `loadScene` creates them again.
 
-```ts
-import { loadScene, saveScene } from '@ineka/scene'
+<Example name="scenes-save" region="save" keys="Click to plant flowers. S saves the garden, L goes back to the save" touch="KeyS KeyL" />
 
-localStorage.setItem('save', JSON.stringify(saveScene(engine)))
+`saveScene(engine, garden)` saves this node and its descendants. Without a node, it saves the whole game.
 
-const save = localStorage.getItem('save')
-if (save)
-  loadScene(engine, JSON.parse(save))
-```
+`loadScene` adds nodes to the game and leaves the current ones, so this garden destroys the old one first. In a level, call it in the `enter` of a scene. It returns the nodes at the top. They are attached to the root node, or to the one you choose with `{ parent }`.
 
-Give a node to save only this node and its descendants: `saveScene(engine, castle)`. Without one, all the nodes are saved.
-
-`loadScene` adds nodes to the game, it does not remove the current ones: call it in the `enter` of a scene. It returns the nodes at the top, attached to the root node, or to a node that you choose with `{ parent }`.
-
-A file looks like this. Only the values that differ from the defaults are there:
+A file only holds the values that differ from the defaults, so you can read it and write one by hand:
 
 ```json
 {
@@ -113,17 +137,21 @@ A file looks like this. Only the values that differ from the defaults are there:
 }
 ```
 
-### What Is Saved
+To keep the score, the level reached and the options of the player, see [Save the progress](./saving).
+
+### Know what is saved
 
 | | |
 | --- | --- |
 | Traits with a `name` | Yes. The name finds the trait again: keep it when you rename a variable |
-| Numbers, booleans, strings, arrays, plain objects | Yes, exactly |
-| `nodeRef()` fields | Yes. They point to the new nodes, or to nothing if the node was not saved |
+| Numbers, booleans, strings, arrays, plain objects | Yes |
+| `nodeRef()` fields | Yes. They point to the new nodes, or to nothing if you did not save the node |
 | `transient` traits and fields | No |
 | Class instances, such as a PixiJS object | No |
 
-What cannot be saved is reported in the console, or to the `onWarnings` option. Mark these fields as `transient` and make them again when the trait is added:
+The console lists what could not be saved, after `The scene was saved, except for:`. Use the `onWarnings` option to receive the list yourself.
+
+`Sprite`, `Shape` and `Text` from [`@ineka/pixi`](./rendering) only hold numbers and strings, so you can save them. If a trait of yours holds an object, mark the field as `transient` and make the object again when the engine adds the trait:
 
 ```ts
 export const Skin = defineTrait({
@@ -137,61 +165,53 @@ engine.get(Skin).onAdd((id) => {
 })
 ```
 
-Keep references to nodes in `nodeRef()` fields. In an array or an object, they are only numbers, and point to the wrong node once loaded.
+::: warning A turret aims at the wrong node after loading
+Nodes get new numbers when you load them. Keep a node in a [`nodeRef()` field](./advanced-traits#references-to-nodes), which follows the change. In an array or an object, it is a plain number and points to something else.
+:::
 
-### When the Game Changes
+### Load files from an older version
 
-Old files still load after you add or remove fields: unknown fields are ignored, and missing ones get their default value.
+You can add and remove fields. A missing field gets its default value. An unknown one is ignored, with a warning in the console.
 
-A trait that nothing defines is an error. Most of the time, the file that defines it is not imported. The error lists all the problems of the data, and no node is created.
+A trait that nothing defines is an error: `Unknown trait Turret: import the package or the file that defines it`. Most of the time, your game does not import that file yet. The error lists all the problems of the data, and `loadScene` creates no node.
 
----
+## Make many copies with a prefab
 
-## 3. Prefabs
+A prefab describes a node once. `spawnPrefab` creates a copy, with its children.
 
-A prefab describes a node once, to create it many times.
+<Example name="scenes-prefabs" region="prefabs" keys="The red boss is a variant of the blue tank" />
 
 ```ts
-import { Transform } from '@ineka/engine'
+spawnPrefab(engine, Tank, [Transform({ y: 60 })])
+```
+
+The last argument changes this copy, field by field: the tank gets its own `y`, and keeps the `x` of the prefab. Add `{ parent }` after it to attach the copy to a node.
+
+| Option of `definePrefab` | |
+| --- | --- |
+| `traits` | A function that makes the traits. `spawnPrefab` calls it for each copy, so two tanks never share an object. It receives the engine |
+| `children` | Prefabs to attach to the node |
+| `from` | What to start from: another prefab, or a node saved with `saveScene(engine, node)` |
+
+With `from`, the fields in `traits` replace the ones of the original, and `children` come after its children. This is how the boss gets three guns.
+
+From a file, add in `traits` what JSON cannot hold:
+
+```ts
 import { sprite } from '@ineka/pixi'
-import { definePrefab, spawnPrefab } from '@ineka/scene'
 
-const Bullet = definePrefab({
-  traits: () => [Transform({ scaleX: 2 }), Velocity({ y: -500 }), sprite(bulletTexture)],
-})
-
-spawnPrefab(engine, Bullet, [Transform({ x, y })])
-```
-
-The last argument changes this copy. Fields are merged: this bullet has its own `x` and `y`, and keeps `scaleX`.
-
-`traits` is a function, called for each copy, so that two bullets never share a sprite. It receives the engine.
-
-`children` puts prefabs in a prefab, and `from` makes a variant:
-
-```ts
-const Gun = definePrefab({ traits: () => [Transform(), sprite(gunTexture)] })
-
-const Tank = definePrefab({
-  traits: () => [Transform(), Health({ value: 100 }), sprite(tankTexture)],
-  children: [
-    definePrefab({ from: Gun, traits: () => [Transform({ x: -10 })] }),
-    definePrefab({ from: Gun, traits: () => [Transform({ x: 10 })] }),
-  ],
-})
-
-const Boss = definePrefab({ from: Tank, traits: () => [Health({ value: 900 })] })
-```
-
-`from` also accepts a node saved with `saveScene(engine, node)`. Add in `traits` what the file cannot hold:
-
-```ts
 const Tree = definePrefab({
   from: await (await fetch('/prefabs/tree.json')).json(),
   traits: () => [sprite(treeTexture)],
 })
 ```
 
-A plain function that calls `createNode` is fine too. A prefab is useful for variants, changes field by field, and saved nodes.
+A saved scene holds full copies of the nodes made from a prefab. If you change the prefab later, they stay as they were.
 
-A saved scene holds full copies of the nodes made from a prefab. Changing the prefab later does not change them.
+### Prefab or function?
+
+| You want | Use |
+| --- | --- |
+| One kind of bullet | A function that calls `createNode` |
+| Variants, or changes to a few fields of a copy | A prefab |
+| Copies of a node that you saved | A prefab with `from` |

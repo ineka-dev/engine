@@ -1,109 +1,96 @@
 # Installation
 
-Ineka Engine is designed to be modular and minimal. You can install only the packages you need for your game.
+You need [Node.js](https://nodejs.org) 22 or newer and a code editor. At the end of this page, a blue square turns in your browser.
 
-## Prerequisites
+::: warning These packages are not on npm yet
+npm has an old `@ineka/engine` (2.3.0) that does not match this site. Until the release, [clone the repository](https://github.com/ineka-dev/engine), run `pnpm install` and `pnpm build`, and copy `apps/example` to start your game.
+:::
 
-- [Node.js](https://nodejs.org/) (v18 or newer)
-- A package manager like npm, pnpm, or yarn.
+## Create the project
 
-## Quick Start (Vite)
+[Vite](https://vite.dev) serves your game and reloads it when you save a file.
 
-The easiest way to get started with Ineka Engine is to create a new project using Vite with TypeScript:
+::: code-group
+```bash [npm]
+npm create vite@latest my-game -- --template vanilla-ts
+cd my-game
+npm install @ineka/engine @ineka/pixi pixi.js
+```
+```bash [pnpm]
+pnpm create vite my-game --template vanilla-ts
+cd my-game
+pnpm add @ineka/engine @ineka/pixi pixi.js
+```
+:::
 
-```bash
-npm create vite@latest my-ineka-game -- --template vanilla-ts
-cd my-ineka-game
-npm install
+## Write two files
+
+Replace `src/main.ts`. This file opens a screen for the game:
+
+```ts
+// src/main.ts
+import { Engine } from '@ineka/engine'
+import { pixiPlugin } from '@ineka/pixi'
+import { Application } from 'pixi.js'
+import { setup } from './game'
+
+const app = new Application()
+await app.init({ width: 640, height: 360, backgroundColor: '#10141c', antialias: true })
+document.body.appendChild(app.canvas)
+
+const engine = new Engine()
+engine.use(pixiPlugin({ app }))
+await setup(engine)
+engine.run()
 ```
 
-## Installing the Core Engine
+Your game goes in `src/game.ts`:
 
-Install the core engine package. This provides the ECS data structures, Traits, and Systems.
+<Example name="hello" keys="This is what you should see" />
 
-```bash
-npm install @ineka/engine
-```
+The examples on this site all have this shape. Copy one into `src/game.ts` and it runs.
 
-## Installing Plugins
-
-Ineka Engine is headless by default. To render graphics or play audio, you'll want to install our official plugins:
-
-### Graphics & Rendering (PixiJS)
-
-If you are building a 2D game, the official PixiJS plugin connects Ineka's `Transform` traits directly to a high-performance WebGL/WebGPU renderer.
+## Run it
 
 ```bash
-npm install @ineka/pixi pixi.js
+npm run dev
 ```
 
-### Audio (Howler)
+Open the address that Vite prints. Then change `speed: 2` to `speed: 8`, save, and look at the square.
 
-For spatial and regular audio:
+::: tip You see nothing?
+Open the console of the browser (F12). Ineka prints an error once for each system that fails and keeps the game running, so a black screen often has an explanation there.
+:::
 
-```bash
-npm install @ineka/howler howler
-```
-
-### Input
-
-Install the devices your game uses, and [actions](./input) to give them one name ("jump") and let players change the keys:
-
-```bash
-npm install @ineka/keyboard @ineka/gamepad @ineka/pointer @ineka/actions
-```
-
-### Gameplay
-
-Each one works without the others, except physics, which needs collision:
-
-```bash
-npm install @ineka/collision @ineka/physics # Contacts, gravity and bounces
-npm install @ineka/camera                   # Follow, zoom, shake
-npm install @ineka/tween                    # Animate any number
-npm install @ineka/scene                    # Levels, saves and prefabs
-npm install @ineka/assets                   # Load files by name
-```
-
-### Editor
-
-To inspect and debug your game while it runs, see [Editor](./editor):
+## Add the editor
 
 ```bash
 npm install @ineka/editor
-npm install -D @ineka/test @ineka/agent     # Tests, and AI agents
 ```
 
-## Basic Setup Example
+Add it to `src/main.ts`, before `setup`:
 
-After installing the packages, you can set up your entry file (e.g. `src/main.ts`) like this:
+```ts
+import { editorPlugin } from '@ineka/editor'
 
-```typescript
-import { Engine } from '@ineka/engine'
-import { howlerPlugin } from '@ineka/howler'
-import { keyboardPlugin } from '@ineka/keyboard'
-import { pixiPlugin } from '@ineka/pixi'
-import * as PIXI from 'pixi.js'
-
-async function main() {
-  // Initialize PixiJS
-  const app = new PIXI.Application()
-  await app.init({ width: 800, height: 600, backgroundColor: 0x1099BB })
-  document.body.appendChild(app.canvas)
-
-  // Initialize Ineka
-  const engine = new Engine({ container: 'body' })
-
-  // Use Plugins
-  engine.use(pixiPlugin({ app }))
-  engine.use(howlerPlugin())
-  engine.use(keyboardPlugin())
-
-  // Start the Game Loop
-  engine.run()
-}
-
-main()
+engine.use(editorPlugin())
 ```
 
-That's it! You are now ready to start building. Check out the [Tutorial](./tutorial) to learn how to create your first traits and systems.
+Press <kbd>F2</kbd> in the game to open it. When you build for release, your bundler picks an empty version of this package. [The editor guide](./editor) shows what it can do.
+
+## Add packages as you need them
+
+| You need | Install |
+| --- | --- |
+| Keys, gamepads, mouse and touch | [`@ineka/keyboard`, `@ineka/gamepad`, `@ineka/pointer`](./input) |
+| Named actions that players can change | [`@ineka/actions`](./input#actions) |
+| To know what touches what | [`@ineka/collision`](./collision) |
+| Gravity, bounces and pushes | [`@ineka/physics`](./physics), with `@ineka/collision` |
+| A world bigger than the screen | [`@ineka/camera`](./camera) |
+| Levels, saves and prefabs | [`@ineka/scene`](./scenes) |
+| Movement over time | [`@ineka/tween`](./tween) |
+| Images and sounds, loaded by name | [`@ineka/assets`](./assets) |
+| Sound | [`@ineka/howler` and `howler`](./audio) |
+| Tests | [`@ineka/test`](./testing), as a dev dependency |
+
+Next: [build a complete game](./tutorial).

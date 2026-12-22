@@ -1,6 +1,12 @@
 # Collision
 
-`@ineka/collision` finds which nodes touch. It moves nothing by itself: your systems react to it, or [`@ineka/physics`](./physics) does.
+`@ineka/collision` tells you which nodes touch, what is around a point, and how far a character can move before a wall stops it.
+
+<Example name="collision-coins" region="player" keys="Arrows move. Walls stop you, mud slows you down" touch="ArrowLeft ArrowUp ArrowDown ArrowRight" />
+
+```bash
+npm install @ineka/collision
+```
 
 ```ts
 import { collisionPlugin } from '@ineka/collision'
@@ -8,11 +14,11 @@ import { collisionPlugin } from '@ineka/collision'
 engine.use(collisionPlugin())
 ```
 
----
+The plugin finds contacts and moves nothing. Your systems react to them, or [`@ineka/physics`](./physics) does for falls and bounces.
 
-## 1. Give Nodes a Shape
+## Give a node a shape
 
-Add a `Collider` to a node. It is a box or a circle, centered on the node:
+Add a `Collider`. It is a box or a circle, centered on the node:
 
 ```ts
 import { Collider } from '@ineka/collision'
@@ -22,20 +28,24 @@ createNode(engine, [Transform({ x: 100, y: 50 }), Collider({ width: 60, height: 
 createNode(engine, [Transform({ x: 100, y: 200 }), Collider({ radius: 8 })])
 ```
 
-The shape follows the node: its position, rotation and scale, and the ones of its parents. Use `offsetX` and `offsetY` when it is not centered.
+The shape follows the position, rotation and scale of the node, and the ones of its parents. Move it away from the center with `offsetX` and `offsetY`. A circle with a different scale in `x` and `y` uses the largest one.
 
-A node never touches the nodes it is attached to, so you can put a second shape on a child.
+For a second shape, add a child node with its own `Collider`. A node never touches its parents or its children.
 
-To see all the shapes, turn on the `Colliders` layer in the [editor](./editor).
+::: tip See the shapes
+Open the [editor](./editor) and turn on the `Colliders` layer. It draws each shape over the game, so a box of the wrong size shows at once.
+:::
 
----
+## React to a contact
 
-## 2. React to Contacts
-
-Read the contacts from a `fixed-step` system. Each side is a trait, or one node:
+Read contacts from a `fixed-step` system. You give two sides, and each one is a trait or a single node:
 
 ```ts
-import { forEachContact, forEachContactEnded, forEachContactStarted } from '@ineka/collision'
+import {
+  forEachContact,
+  forEachContactEnded,
+  forEachContactStarted,
+} from '@ineka/collision'
 import { destroyNode } from '@ineka/engine'
 
 engine.addSystem('fixed-step', (engine, delta) => {
@@ -50,32 +60,28 @@ engine.addSystem('fixed-step', (engine, delta) => {
   })
 
   // They no longer touch.
-  forEachContactEnded(engine, Player, Shop, (player) => {
+  forEachContactEnded(engine, Player, Shop, () => {
     closeShop()
   })
 }, { name: 'reactions', after: ['collision', 'physics'] })
 ```
 
-With [`@ineka/physics`](./physics), always react after `physics`: a brick that is destroyed before it is a brick that the ball goes through. Without it, the name does nothing.
+| You want | Use |
+| --- | --- |
+| Something once: a coin, a hit, a sound | `forEachContactStarted` |
+| Something for as long as it lasts: lava, wind | `forEachContact` |
+| To undo it: close a shop, leave a ladder | `forEachContactEnded` |
+| A yes or a no | `isTouching(engine, player, Ladder)` |
 
-Use `Collider` as a trait to get anything: `forEachContact(engine, player, Collider, ...)`.
+The nodes come in the order of the sides you gave. Use `Collider` as a side to match any node: `forEachContact(engine, player, Collider, …)`.
 
-For a simple question, use `isTouching`:
+::: warning Read contacts in fixed-step
+Each `fixed-step` system sees a new contact one time. A `step` system runs once per frame, so it can see the same contact twice, or miss it.
+:::
 
-```ts
-if (isTouching(engine, player, Ladder)) { /* ... */ }
-```
+### Know where they touch
 
-You can create and destroy any node in these callbacks. When a node is destroyed, its contacts end at the next step. The other node is told with `NO_NODE` (-1) in place of the destroyed one:
-
-```ts
-forEachContactEnded(engine, Player, Platform, (player, platform) => {
-  if (platform === NO_NODE)
-    console.log('The platform is gone')
-})
-```
-
-The callback of the first two also gets the contact:
+The callback of `forEachContact` and `forEachContactStarted` also receives the contact:
 
 | Field | |
 | --- | --- |
@@ -84,21 +90,40 @@ The callback of the first two also gets the contact:
 | `x`, `y` | Where they touch, in the world |
 | `isSensor` | Whether one of the two is a sensor |
 
-Read it inside of the callback: its values change at each step.
+```ts
+forEachContactStarted(engine, Ball, Wall, (ball, wall, contact) => {
+  createSparks(contact.x, contact.y)
+})
+```
 
-**Rule of Thumb:** Read contacts in `fixed-step` systems only. Each one sees a new contact exactly once. A `step` system could see it twice, or not at all.
+Read it inside the callback: its values change at each step.
 
----
+### Destroy a node that touches something
 
-## 3. Choose What Touches What
+You can create and destroy any node in these callbacks. The contacts of a destroyed node end at the next step, and the other node hears about it with `NO_NODE` (-1) in its place:
 
-A **sensor** reports contacts but blocks nothing. Use it for coins and trigger zones:
+```ts
+import { NO_NODE } from '@ineka/engine'
+
+forEachContactEnded(engine, Player, Platform, (player, platform) => {
+  if (platform === NO_NODE)
+    console.log('The platform is gone')
+})
+```
+
+## Choose what touches what
+
+A **sensor** reports contacts but blocks nothing. The coins and the mud of the first game are sensors:
 
 ```ts
 Collider({ radius: 8, isSensor: true })
 ```
 
-**Layers** say what a node is, and its `mask` what it can touch. Two nodes touch when each one accepts the other. By default, everything touches everything.
+**Layers** decide who meets whom. `layer` says what a node is, and `mask` what it can touch.
+
+<Example name="collision-layers" region="layers" keys="Each ball only touches the ledges and the balls of its color" />
+
+Two nodes touch when each one accepts the other. By default, a node is in layer `1` and accepts all the layers. A layer is one bit, so you combine them with `|` and exclude them with `~`:
 
 ```ts
 const PLAYER = 1 << 1
@@ -108,23 +133,31 @@ const BULLET = 1 << 3
 // Enemies go through each other.
 Collider({ radius: 12, layer: ENEMY, mask: ~ENEMY })
 
-// The bullets of the player only hit enemies.
-Collider({ radius: 3, layer: BULLET, mask: ENEMY })
+// The bullets of the player hit enemies, and the walls in layer 1.
+Collider({ radius: 3, layer: BULLET, mask: ENEMY | 1 })
 ```
 
-A wall without a layer is in layer `1`. A mask of `ENEMY` alone goes through it: write `ENEMY | 1` to hit both.
+::: warning Bullets that go through walls
+A wall without a `layer` is in layer `1`. With `mask: ENEMY` alone, the bullet ignores it. Write `ENEMY | 1`.
+:::
 
----
+## Find what is around
 
-## 4. Find Nodes
+You can also ask about a place, without any node there. This lamp sends 120 rays, and each one stops at the first wall:
+
+<Example name="collision-raycast" region="rays" keys="Move the pointer to carry the lamp" />
+
+| You want | Use |
+| --- | --- |
+| The nodes under the pointer | `queryPoint` |
+| The nodes in a circle or a box: an explosion, a sword | `queryArea` |
+| The first node on a line: a laser, what an enemy sees | `raycast` |
 
 ```ts
 import { queryArea, queryPoint, raycast } from '@ineka/collision'
 
-// What is under the pointer?
 const [clicked] = queryPoint(engine, x, y)
 
-// An explosion.
 for (const enemy of queryArea(engine, { x, y, radius: 80 }, { mask: ENEMY }))
   destroyNode(engine, enemy)
 
@@ -133,56 +166,50 @@ const hit = raycast(engine, enemyX, enemyY, playerX, playerY, { ignore: enemy })
 const canSeePlayer = hit?.node === player
 ```
 
-`raycast` returns the first node on the line, with `x`, `y`, `normalX`, `normalY` and `distance`, or `null`. A shape that contains the start of the line is not hit.
+`raycast` returns `node`, `x`, `y`, `normalX`, `normalY` and `distance`, or `null`. It skips a shape that contains the start of the line. A box for `queryArea` has a `width`, a `height` and, if you want, a `rotation`.
 
-All three take the same options: `mask` for the layers to find, `ignore` to leave out a node, and `includeSensors`, because sensors are left out by default.
+All three take the same options:
 
-They use the positions of the last fixed step. New nodes are found at once.
+| Option | Default | |
+| --- | --- | --- |
+| `mask` | All the layers | The layers to find |
+| `ignore` | | A node to leave out, such as the one that looks |
+| `includeSensors` | `false` | Find sensors too |
 
----
+They use the positions of the last fixed step. A node that you have just created is already there.
 
-## 5. Move a Character
+## Move a character
 
-`moveAndSlide` moves a node, stops it at walls, and makes it slide along them. It does not go through thin walls, even when it is very fast.
+`moveAndSlide` moves a node by a distance, stops it at walls and makes it slide along them. A thin wall stops it at any speed.
 
 ```ts
-import { Collider, collisionPlugin, moveAndSlide } from '@ineka/collision'
-import { defineSystem, defineTrait } from '@ineka/engine'
-import { isKeyDown, isKeyPressed } from '@ineka/keyboard'
-
-const Player = defineTrait({ speedY: 0 }, { name: 'Player' })
-
-const playerSystem = defineSystem([Player], (engine, delta, id, player) => {
-  const { speedY } = player.data
-  let speedX = 0
-  if (isKeyDown(engine, 'LEFT'))
-    speedX -= 200
-  if (isKeyDown(engine, 'RIGHT'))
-    speedX += 200
-  speedY[id] += 1200 * delta
-
-  const move = moveAndSlide(engine, id, speedX * delta, speedY[id] * delta)
-  if (move.onFloor || move.onCeiling)
-    speedY[id] = 0
-  if (move.onFloor && isKeyPressed(engine, 'SPACE'))
-    speedY[id] = -500
-})
-
-engine.addSystem('fixed-step', playerSystem, { name: 'player', before: 'collision' })
+const move = moveAndSlide(engine, player, speedX * delta, speedY * delta)
+if (move.onFloor || move.onCeiling)
+  speedY = 0
 ```
 
-The result also has `onWall`, the distance really moved in `x` and `y`, and what was hit in `hits`. It is the right tool for the player of a platformer or a top-down game. Always apply a little gravity, even on the floor: a character that does not move down does not feel the floor.
+Call it in a `fixed-step` system with `before: 'collision'`. It returns what happened:
 
-Do not give a `Velocity` to this node: `@ineka/physics` would move it as well.
+| Field | |
+| --- | --- |
+| `onFloor`, `onCeiling`, `onWall` | What stopped it. A slope of up to 45 degrees is a floor |
+| `x`, `y` | How far the node has moved |
+| `hits` | Each `node` it ran into, with `normalX` and `normalY` |
 
-A platform that moves into the character pushes it, but does not carry it along. For the bodies of `@ineka/physics`, the character is a wall: to push a crate, call `applyImpulse` on the nodes in `hits`.
+Two rules:
 
----
+- **Keep a little gravity on the floor.** A character that does not move down does not feel the floor, and `onFloor` is false.
+- **Do not give this node a `Velocity`.** `@ineka/physics` would move it as well.
 
-## Good to Know
+A platform that moves into the character pushes it, but does not carry it along. For the bodies of `@ineka/physics`, the character is a wall: to push a crate, call [`applyImpulse`](./physics#push-a-body) on the nodes in `hits`.
 
-- The system is named `collision` and runs in `fixed-step`. It finds contacts where the nodes are at that moment.
-- Nodes that do not move cost almost nothing: thousands of walls are fine.
-- Two shapes side by side do not touch. They touch once they are a little in each other, which is where `moveAndSlide` leaves a character: it does touch the wall that stops it.
-- A node that moves more than its own size in one step can jump over a contact. Use a `Body` from `@ineka/physics`, `moveAndSlide`, or a `raycast` between the two positions.
-- Shapes are boxes and circles. A circle with a different scale in `x` and `y` uses the largest one.
+[Move a player](./movement) and [Platformer player](./platformer) are two complete characters made with it.
+
+## When a contact is missing
+
+- **It moves too fast.** A node that moves more than its own size in one step can jump over a contact. Use `moveAndSlide`, a `Body` from `@ineka/physics`, or a `raycast` between the two positions.
+- **It only stands next to it.** Two shapes side by side do not touch: they have to be a little in each other. `moveAndSlide` leaves a character that deep, so it does touch the wall that stops it.
+- **Your system runs too early.** Contacts are found by the system named `collision`. A system that runs before it sees the contacts of the last step.
+- **A layer refuses it.** Each of the two masks has to accept the other node.
+
+Nodes that stay still cost almost nothing, so a level can have thousands of walls.

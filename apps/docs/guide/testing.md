@@ -1,35 +1,40 @@
 # Testing
 
-`@ineka/test` plays your game from a test: without a browser, without waiting, and with the same result each time.
+`@ineka/test` plays your game from a test. It needs no browser, runs one minute of play in less than a second for a small game, and gives the same result each time.
+
+<Example name="testing-coins" keys="Left and Right move. Take the three coins to open the door" touch="ArrowLeft ArrowRight" />
 
 ```bash
 npm install -D @ineka/test vitest
 ```
 
+This test plays the game above. It holds the right arrow until one coin is left, checks that the door is closed, then goes on:
+
 ```ts
 import { createTestGame } from '@ineka/test'
 import { expect, it } from 'vitest'
-import { setupGame } from '../src/game'
+import { setup } from '../src/game'
 
-it('breaks bricks', async () => {
-  using game = await createTestGame(setupGame, { files: 'public' })
+it('opens the door after the last coin', async () => {
+  using game = await createTestGame(setup)
 
-  await game.advance({ press: ['gameplay.launch'], steps: 1 })
-  await game.until('count(Brick) < 50')
+  await game.until('count(Coin) == 1', { hold: ['keyboard:ArrowRight'] })
+  expect(game.get('Door.isOpen')).toBe(false)
 
-  expect(game.get('Ball.Ball.isHeld')).toBe(false)
+  await game.until('Door.isOpen', { hold: ['keyboard:ArrowRight'] })
+  expect(game.count('Coin')).toBe(0)
 })
 ```
 
----
+Run it with `npx vitest`.
 
-## 1. Split the Setup
+## Split the setup
 
-A test has no screen and no sound. Put everything else in a function that both the game and the tests call:
+A test has no screen and no sound. Put the rest of the game in a function that both the game and the tests call:
 
 ```ts
 // src/game.ts
-export async function setupGame(engine: Engine): Promise<void> {
+export async function setup(engine: Engine): Promise<void> {
   engine.use(keyboardPlugin({ preventDefault: true }))
   engine.use(actionsPlugin([Gameplay]))
   engine.use(collisionPlugin())
@@ -43,62 +48,121 @@ export async function setupGame(engine: Engine): Promise<void> {
 const engine = new Engine()
 engine.use(pixiPlugin({ app }))
 engine.run()
-await setupGame(engine)
+await setup(engine)
 ```
 
-Nodes can keep their `Shape`, `Sprite` and `Text`: without the plugin, they are only data.
+Your nodes keep their `Shape`, `Sprite` and `Text`. Without the renderer they are data that nobody draws.
 
-`files` is the folder that `fetch` reads, for levels in JSON.
-
----
-
-## 2. Play
-
-| | |
-| --- | --- |
-| `await game.advance({ steps })` | Runs exact steps: 60 are one second |
-| `await game.advance({ until, steps })` | Stops when a condition is true, or after `steps` |
-| `await game.until(condition)` | The same, but fails when it never becomes true |
-| `hold: ['gameplay.move.right']` | Held all along. An action, or a control such as `keyboard:ArrowRight` |
-| `press: ['gameplay.jump']` | Pressed on the first step only |
-| `watch: ['Player.Transform.y']` | Values to follow |
-
-`advance` tells what has happened:
+If the game fetches its levels, tell where the files are. `fetch('/level-1.json')` then reads `public/level-1.json`:
 
 ```ts
-const report = await game.advance({ steps: 60, hold: ['gameplay.move.right'], watch: ['Player.Transform.x'] })
+using game = await createTestGame(setup, { files: 'public' })
+```
+
+## Play
+
+| Call | |
+| --- | --- |
+| `await game.advance({ steps: 60 })` | Runs 60 fixed steps, one second of the game |
+| `await game.advance({ until, steps })` | Stops when the condition is true, or after `steps`. `reached` tells which |
+| `await game.until(condition)` | The same, and the test fails if the condition stays false for 600 steps |
+| `await game.restart()` | Starts the current [scene](./scenes) again |
+| `await game.run('win')` | Runs one of [your commands](./editor#your-own-commands) |
+
+`advance` and `until` take these options:
+
+| Option | |
+| --- | --- |
+| `hold: ['gameplay.move.right']` | What to hold all along: an [action](./input), or a control such as `keyboard:ArrowRight` |
+| `press: ['gameplay.jump']` | What to press on the first step and release on the next one |
+| `watch: ['Player.Transform.y']` | Values to follow |
+
+`game.movePointer(x, y)` puts the mouse somewhere in the view.
+
+### Write a condition
+
+A condition is a function, or a short text:
+
+- `Player.Transform.x > 100`
+- `count(Brick) == 0`
+- `scene == "level"`
+- `!Player.isGrounded`
+
+Join several with `&&`.
+
+### Read what has happened
+
+`advance` returns a report. One second to the right in the game above gives:
+
+```ts
+const report = await game.advance({
+  steps: 60,
+  hold: ['keyboard:ArrowRight'],
+  watch: ['Player.Transform.x'],
+})
 // {
 //   steps: 60,
 //   destroyed: { Coin: 1 },
-//   watched: { 'Player.Transform.x': { from: 0, to: 220, min: 0, max: 220, samples: [[5, 18.3], [10, 36.7], …] } },
+//   watched: {
+//     'Player.Transform.x': {
+//       from: 100, to: 300, min: 100, max: 300,
+//       samples: [[5, 116.6667], [10, 133.3333], …],
+//     },
+//   },
 // }
 ```
 
-Conditions are functions, or short texts: `Player.Transform.x > 100`, `count(Brick) == 0`, `scene == "level"`, `!Player.Player.isGrounded`, joined with `&&`.
+It also has `created`, `scene` when the scene has changed, and `errors`. `min` and `max` are good for a jump: compare its height with a number instead of looking at it.
 
----
+## Read and write values
 
-## 3. Read and Write Values
-
-An address is a node, a trait, then a field. The node is found by its `Name`, or else by one of its traits, or by its number. `[Brick]` is only the trait:
+An address is a node, a trait, then a field:
 
 ```ts
 game.get('Player.Transform.x')
 game.set('Ball.Velocity.y', -300)
 game.get('#12.Health.value')
 game.count('Brick')
-game.find('Player') // Its node, for the rest of the engine
+game.find('Player') // The number of the node, for the functions of the engine
 ```
 
-Start from the state to try, instead of playing up to it: put the player next to the door with one coin left.
+| Address | Finds |
+| --- | --- |
+| `Player` | The nodes with this `Name`, or else the ones with this trait |
+| `[Player]` | The nodes with this trait, whatever their name |
+| `#12`, `Ball#12` | One node, by its number |
+| `"Big boss"` | A name with spaces |
 
----
+You can leave out the trait when it is the one that finds the node: `Door.isOpen` is `Door.Door.isOpen`. Booleans are `true` and `false` here, not the `0` and `1` of the arrays.
 
-## 4. What Makes It Reliable
+`set` saves a lot of time. Put the player where the test begins, and do not play up to that point:
 
-- `Math.random` starts from a `seed`, the same for each test. Change it with `createTestGame(setup, { seed: 2 })`.
-- A system that fails makes the test fail. The engine alone would only log it.
-- An address that leads nowhere is an error that gives close names, and not `undefined`.
-- `using` destroys the game at the end of the test. Without it, call `game.destroy()`.
+```ts
+it('stops at the edge of the screen', async () => {
+  using game = await createTestGame(setup)
+  game.set('Player.Transform.x', 600)
+  await game.advance({ steps: 60, hold: ['keyboard:ArrowRight'] })
+  expect(game.get('Player.Transform.x')).toBe(620)
+})
+```
 
-To drive a game that runs in a page, for example with Playwright, use `drive(engine)`: it has the same methods.
+A mistake in an address fails with a hint: `No node or trait is called Playr: did you mean Player?`
+
+## Get the same result each time
+
+- `Math.random` starts from a `seed`, which is `1`. Try other games with `createTestGame(setup, { seed: 2 })`.
+- Game time moves by exact steps, whatever the speed of your computer. Timers of the browser do not follow it: use [`wait`](./tween#animate-something-else) and not `setTimeout`.
+- A system that throws makes the test fail. In a real game, the engine logs the error and goes on. `throwErrors: false` gives you that behaviour.
+- `using` destroys the game at the end of the test. If your tools do not know this keyword, call `game.destroy()`.
+
+::: tip What to test first
+Test the rules that you break without seeing it: the last coin opens the door, the player cannot leave the screen, the level can be won. Colors and the feel of a jump are for your eyes.
+:::
+
+`game.findProblems()` lists mistakes that make no noise, such as a `Velocity` in a game without the physics plugin. One test that expects an empty list is worth having.
+
+## Drive a game in a page
+
+`drive(engine)` gives the same methods for a game that already runs in a browser, for example from Playwright. The first step takes the game off the clock, and `release()` gives it back.
+
+Coding agents play your game with the same steps and the same addresses: see [AI agents](./agents).
