@@ -34,8 +34,8 @@ onMounted(() => {
     </header>
 
     <figure class="mt-10 overflow-hidden rounded-card bg-surface shadow-card">
-      <iframe v-if="game" :src="game" title="A Breakout made with Ineka, with the editor open" :class="hasEditor ? 'aspect-[16/10]' : 'aspect-video'" class="block w-full bg-[#f4f5f7]" />
-      <div v-else class="aspect-video w-full bg-[#f4f5f7] md:pointer-fine:aspect-[16/10]" />
+      <iframe v-if="game" :src="game" title="A Breakout made with Ineka, with the editor open" :class="hasEditor ? 'aspect-[16/10]' : 'aspect-video'" class="block w-full bg-[#1c1f2b]" />
+      <div v-else class="aspect-video w-full bg-[#1c1f2b] md:pointer-fine:aspect-[16/10]" />
       <figcaption class="border-t border-line px-4 py-3 text-sm text-ink-2">
         Arrows move, Space launches<span class="hidden pointer-fine:md:inline">. Click a brick to change it: the editor is part of the running game</span>.
       </figcaption>

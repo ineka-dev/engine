@@ -21,7 +21,7 @@ export async function setup(engine: Engine): Promise<void> {
 
   createNode(engine, [
     Transform({ x: 320, y: 325 }),
-    Shape({ width: 640, height: 70, color: '#2b2f36' }),
+    Shape({ width: 640, height: 70, color: '#454c68' }),
   ])
   const hero = createNode(engine, [
     Transform({ x: 320, y: GROUND, scaleX: 6, scaleY: 6 }),

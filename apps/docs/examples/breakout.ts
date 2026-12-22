@@ -23,7 +23,7 @@ function createPaddle(engine: Engine): void {
   createNode(engine, [
     Paddle(),
     Transform({ x: WIDTH / 2, y: HEIGHT - 25 }),
-    Shape({ width: 90, height: 14, cornerRadius: 7, color: '#2b2f36' }),
+    Shape({ width: 90, height: 14, cornerRadius: 7, color: '#f3f0e8' }),
     Collider({ width: 90, height: 14 }),
   ])
 }
@@ -37,7 +37,7 @@ function createBall(engine: Engine): void {
   createNode(engine, [
     Ball(),
     Transform({ x: WIDTH / 2, y: HEIGHT - 40 }),
-    Shape({ kind: 'circle', width: 14, height: 14, color: '#2b7fff' }),
+    Shape({ kind: 'circle', width: 14, height: 14, color: '#f3f0e8' }),
     Collider({ radius: 7 }),
     Body({ bounce: 1, friction: 0, lockRotation: true }),
   ])
@@ -78,7 +78,7 @@ function createWalls(engine: Engine): void {
 
 // #region bricks
 const Brick = defineTrait({}, { name: 'Brick' })
-const ROWS = ['#e5484d', '#f5a524', '#30a46c', '#2b7fff']
+const ROWS = ['#ff6f61', '#ff9166', '#ffb16e', '#ffd07f']
 
 function createBricks(engine: Engine): void {
   ROWS.forEach((color, row) => {
@@ -102,7 +102,7 @@ const Level = defineScene({
     let lives = 3
     const label = createNode(engine, [
       Transform({ x: 26, y: 22 }),
-      Text({ size: 15, color: '#60646c', anchorX: 0 }),
+      Text({ size: 15, color: '#9aa1ba', anchorX: 0 }),
     ])
     createPaddle(engine)
     createBall(engine)

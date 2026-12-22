@@ -9,7 +9,7 @@ import { getPointer, isPointerPressed, pointerPlugin } from '@ineka/pointer'
 const COUNT = 60
 const BOUNCE = 0.5
 const GRAVITY = 900
-const COLORS = ['#2b7fff', '#f5a524', '#30a46c', '#e5484d']
+const COLORS = ['#ffd07f', '#ff9166', '#ffb16e', '#ff6f61']
 
 export function setup(engine: Engine): void {
   engine.use(collisionPlugin()).use(physicsPlugin({ gravity: GRAVITY }))
@@ -29,7 +29,7 @@ export function setup(engine: Engine): void {
   for (const [x, y, width, height] of [[320, 350, 640, 20], [-10, 0, 20, 4000], [650, 0, 20, 4000]]) {
     createNode(engine, [
       Transform({ x, y }),
-      Shape({ width, height, color: '#2b2f36' }),
+      Shape({ width, height, color: '#454c68' }),
       Collider({ width, height }),
     ])
   }

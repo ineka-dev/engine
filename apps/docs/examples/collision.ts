@@ -23,26 +23,26 @@ const WALLS = [
   { x: 460, y: 240, width: 20, height: 220 },
 ]
 
-interface Box { x: number, y: number, width: number, height: number }
+interface Box { x: number, y: number, width: number, height: number, cornerRadius?: number }
 
 export function setup(engine: Engine): void {
   engine.use(keyboardPlugin({ preventDefault: true })).use(collisionPlugin())
 
-  function createBox({ x, y, width, height }: Box, color: string, isSensor = false): NodeId {
+  function createBox({ x, y, width, height, cornerRadius = 0 }: Box, color: string, isSensor = false): NodeId {
     return createNode(engine, [
       Transform({ x, y }),
-      Shape({ width, height, color }),
+      Shape({ width, height, cornerRadius, color }),
       Collider({ width, height, isSensor }),
     ])
   }
 
-  addTrait(engine, createBox({ x: 320, y: 180, width: 160, height: 120 }, '#d9dce1', true), Mud)
-  WALLS.forEach(wall => createBox(wall, '#2b2f36'))
+  addTrait(engine, createBox({ x: 320, y: 180, width: 160, height: 120, cornerRadius: 10 }, '#30354a', true), Mud)
+  WALLS.forEach(wall => createBox(wall, '#454c68'))
   for (const x of [60, 250, 390, 550]) {
     for (const y of [60, 300])
-      addTrait(engine, createBox({ x, y, width: 16, height: 16 }, '#f5a524', true), Coin)
+      addTrait(engine, createBox({ x, y, width: 16, height: 16, cornerRadius: 8 }, '#ffc857', true), Coin)
   }
-  const player = createBox({ x: 110, y: 180, width: 28, height: 28 }, '#2b7fff')
+  const player = createBox({ x: 110, y: 180, width: 28, height: 28, cornerRadius: 7 }, '#f3f0e8')
   addTrait(engine, player, Player)
 
   // #region player

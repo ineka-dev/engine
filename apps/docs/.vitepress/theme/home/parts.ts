@@ -50,15 +50,15 @@ export function createParts(parts: ReadonlySet<string>): (engine: Engine) => Pro
         addTrait(engine, node, Body, { friction: 0.5, bounce: 0.1 })
       return node
     }
-    createBox(320, 420, 900, 200, '#2b2f36')
-    createBox(-10, 0, 20, 1400, '#2b2f36')
-    createBox(650, 0, 20, 1400, '#2b2f36')
-    createBox(300, 220, 130, 14, '#2b2f36')
+    createBox(320, 420, 900, 200, '#454c68')
+    createBox(-10, 0, 20, 1400, '#454c68')
+    createBox(650, 0, 20, 1400, '#454c68')
+    createBox(300, 220, 130, 14, '#454c68')
     for (const [x, y] of [[440, 302], [440, 266], [440, 230], [500, 302]])
-      createBox(x, y, 36, 36, '#aab1bd', true)
+      createBox(x, y, 36, 36, '#7780a3', true)
 
     for (const x of [260, 300, 340, 560, 590]) {
-      const coin = createNode(engine, [Coin(), Transform({ x, y: x < 400 ? 190 : 296 }), Shape({ kind: 'circle', width: 16, height: 16, color: '#f5a524' })])
+      const coin = createNode(engine, [Coin(), Transform({ x, y: x < 400 ? 190 : 296 }), Shape({ kind: 'circle', width: 16, height: 16, color: '#ffc857' })])
       if (has('collision'))
         addTrait(engine, coin, Collider, { radius: 8, isSensor: true })
     }
@@ -67,7 +67,7 @@ export function createParts(parts: ReadonlySet<string>): (engine: Engine) => Pro
     if (has('collision'))
       addTrait(engine, player, Collider, { width: 28, height: 32 })
     // A child: it can stretch without changing the collider.
-    const look = createNode(engine, [Transform({ y: 16 }), Shape({ width: 28, height: 32, cornerRadius: 7, color: '#2b7fff', anchorY: 1 })])
+    const look = createNode(engine, [Transform({ y: 16 }), Shape({ width: 28, height: 32, cornerRadius: 7, color: '#f3f0e8', anchorY: 1 })])
     addChild(engine, engine.rootNode, player)
     addChild(engine, player, look)
     if (has('camera'))
@@ -130,7 +130,7 @@ export function createParts(parts: ReadonlySet<string>): (engine: Engine) => Pro
       engine.addSystem('step', () => {
         const pointer = getPointer(engine)
         if (pointer && isPointerPressed(engine))
-          stretch(createBox(pointer.world.x, Math.min(pointer.world.y, FLOOR - 18), 36, 36, '#aab1bd', true), 0.6)
+          stretch(createBox(pointer.world.x, Math.min(pointer.world.y, FLOOR - 18), 36, 36, '#7780a3', true), 0.6)
       }, { name: 'boxes' })
     }
   }

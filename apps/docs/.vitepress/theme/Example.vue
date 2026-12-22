@@ -60,7 +60,7 @@ function focusGame(): void {
 <template>
   <figure class="example my-6 overflow-hidden rounded-card bg-surface shadow-card">
     <!-- In a page of its own: its keys, its sounds and its errors stay there. -->
-    <iframe ref="frame" :src="url" :title="`Example: ${name.replaceAll('-', ' ')}`" loading="lazy" class="block aspect-video w-full bg-[#f4f5f7]" @pointerenter="focusGame" />
+    <iframe ref="frame" :src="url" :title="`Example: ${name.replaceAll('-', ' ')}`" loading="lazy" class="block aspect-video w-full bg-[#1c1f2b]" @pointerenter="focusGame" />
     <figcaption class="flex min-h-11 items-center gap-1 border-t border-line px-2 ps-4">
       <span class="min-w-0 flex-1 py-2 text-sm text-ink">{{ keys }}</span>
       <Tooltip content="Restart">

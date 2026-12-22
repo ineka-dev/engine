@@ -19,7 +19,7 @@ import { Application } from 'pixi.js'
 import { setup } from './game'
 
 const app = new Application()
-await app.init({ width: 640, height: 360, backgroundColor: '#f4f5f7', antialias: true })
+await app.init({ width: 640, height: 360, backgroundColor: '#1c1f2b', antialias: true })
 document.body.appendChild(app.canvas)
 
 const engine = new Engine()

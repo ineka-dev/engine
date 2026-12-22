@@ -17,7 +17,7 @@ function createButton(engine: Engine, y: number, text: string, onClick: () => vo
   return createNode(engine, [
     Button({ onClick }),
     Transform({ x: 320, y }),
-    Shape({ width: 180, height: 44, cornerRadius: 8, color: '#2b7fff' }),
+    Shape({ width: 180, height: 44, cornerRadius: 8, color: '#ff9166' }),
     Text({ text, size: 18 }),
     Display({ z: 10 }),
   ])

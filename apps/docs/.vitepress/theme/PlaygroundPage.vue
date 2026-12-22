@@ -121,9 +121,9 @@ const title = computed(() => example.value?.title ?? (isWaiting.value ? 'A game 
       <div class="order-1 flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-3 md:order-2 md:p-5">
         <div class="shrink-0 overflow-hidden rounded-card bg-surface shadow-card">
           <div class="relative">
-            <iframe v-if="url" ref="frame" :src="url" title="The game" class="block aspect-video w-full bg-[#f4f5f7]" />
-            <div v-else class="aspect-video w-full bg-[#f4f5f7]" />
-            <div v-if="isWaiting" class="absolute inset-0 grid place-content-center justify-items-center gap-3 bg-[#f4f5f7] p-4 text-center text-[#2b2f36]">
+            <iframe v-if="url" ref="frame" :src="url" title="The game" class="block aspect-video w-full bg-[#1c1f2b]" />
+            <div v-else class="aspect-video w-full bg-[#1c1f2b]" />
+            <div v-if="isWaiting" class="absolute inset-0 grid place-content-center justify-items-center gap-3 bg-[#1c1f2b] p-4 text-center text-[#f3f0e8]">
               <p class="max-w-xs text-sm">
                 This game comes from a link. Read its code before you run it.
               </p>

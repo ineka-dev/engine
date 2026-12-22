@@ -18,7 +18,7 @@ You describe a thing by listing what it has:
 createNode(engine, [
   Brick(),
   Transform({ x: 320, y: 60 }), // Where it is
-  Shape({ width: 60, height: 18, color: '#e5484d' }), // What it looks like
+  Shape({ width: 60, height: 18, color: '#ff6f61' }), // What it looks like
   Collider({ width: 60, height: 18 }), // What the ball bounces on
 ])
 ```

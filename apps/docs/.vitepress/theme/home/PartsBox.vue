@@ -68,8 +68,8 @@ function getGuide(name: string): string {
   <div>
     <div class="grid overflow-hidden rounded-card bg-surface shadow-card lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div class="flex min-w-0 flex-col max-lg:border-b max-lg:border-line lg:border-e lg:border-line">
-        <iframe v-if="url" ref="frame" :src="url" title="A game that can do more with each package" loading="lazy" class="block aspect-video w-full bg-[#f4f5f7]" />
-        <div v-else class="aspect-video w-full bg-[#f4f5f7]" />
+        <iframe v-if="url" ref="frame" :src="url" title="A game that can do more with each package" loading="lazy" class="block aspect-video w-full bg-[#1c1f2b]" />
+        <div v-else class="aspect-video w-full bg-[#1c1f2b]" />
         <div class="flex flex-1 items-center justify-between gap-4 border-t border-line px-4 py-3 text-sm text-ink-2">
           <span aria-live="polite">{{ error || hint }}</span>
           <span class="shrink-0">Your game downloads <strong class="text-md font-semibold text-ink tabular-nums">{{ total.toFixed(1) }} kB</strong></span>

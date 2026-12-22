@@ -6,7 +6,7 @@ description: Your own loops, finding one node, creating and destroying in a loop
 
 A query is the list of the nodes that have some traits: all the enemies, or everything that has a speed. `defineSystem` goes through this list for you, see [Nodes, traits and systems](./concepts). Use the list yourself to compare nodes with each other, to find one of them, or to stop before the end.
 
-<Example name="crowd" region="spread" keys="The arrows move the blue circle" try="change / 2 to / 40, and the enemies pile up" touch="ArrowLeft ArrowRight ArrowUp ArrowDown" />
+<Example name="crowd" region="spread" keys="The arrows move the white circle" try="change / 2 to / 40, and the enemies pile up" touch="ArrowLeft ArrowRight ArrowUp ArrowDown" />
 
 All the enemies walk to the player. This system keeps them apart: it compares each enemy with each other one. `defineSystem` gives you one node at a time, so the system is a plain function with two loops.
 

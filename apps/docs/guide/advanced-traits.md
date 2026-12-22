@@ -72,7 +72,7 @@ Use hooks when something else has to follow a trait. Here the picture turns blue
 
 ```ts
 engine.get(Frozen).onAdd((id) => {
-  engine.get(Sprite).data.tint[id] = '#2b7fff'
+  engine.get(Sprite).data.tint[id] = '#7aa2ff'
 })
 engine.get(Frozen).onRemove((id) => {
   engine.get(Sprite).data.tint[id] = '#ffffff'

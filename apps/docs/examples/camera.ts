@@ -6,7 +6,7 @@ import { Display, Shape } from '@ineka/pixi'
 import { easeInOutSine, tween } from '@ineka/tween'
 
 const WORLD = { x: 0, y: 0, width: 1920, height: 1080 }
-const COLORS = ['#c9ced6', '#b4bac4', '#d9dce1', '#a3aab6']
+const COLORS = ['#3a4058', '#454c68', '#525a7a', '#5f6889']
 
 export function setup(engine: Engine): void {
   engine.use(keyboardPlugin({ preventDefault: true }))
@@ -15,7 +15,7 @@ export function setup(engine: Engine): void {
   const { width, height } = WORLD
   createNode(engine, [
     Transform(),
-    Shape({ width, height, anchorX: 0, anchorY: 0, color: '#e8eaee' }),
+    Shape({ width, height, anchorX: 0, anchorY: 0, color: '#232736' }),
   ])
   for (let i = 0; i < 70; i++) {
     const size = 20 + Math.random() * 50
@@ -26,7 +26,7 @@ export function setup(engine: Engine): void {
   }
   const player = createNode(engine, [
     Transform({ x: 400, y: 300 }),
-    Shape({ kind: 'circle', width: 40, height: 40, color: '#2b7fff' }),
+    Shape({ kind: 'circle', width: 40, height: 40, color: '#f3f0e8' }),
     Display({ z: 1 }),
   ])
 

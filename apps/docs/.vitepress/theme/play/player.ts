@@ -17,7 +17,7 @@ interface PlayerOptions {
 export async function createPlayer(stage: HTMLElement, { hasEditor = false, onError }: PlayerOptions): Promise<Player> {
   const [PIXI, { Engine }, { pixiPlugin }] = await Promise.all([import('pixi.js'), import('@ineka/engine'), import('@ineka/pixi')])
   const app = new PIXI.Application()
-  await app.init({ width: 640, height: 360, backgroundColor: '#f4f5f7', antialias: true })
+  await app.init({ width: 640, height: 360, backgroundColor: '#1c1f2b', antialias: true })
   stage.appendChild(app.canvas)
 
   let engine: Engine | null = null

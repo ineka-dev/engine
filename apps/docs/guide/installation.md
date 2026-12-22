@@ -4,7 +4,7 @@ description: Create a project with Vite, the two files of a game, and which pack
 
 # Installation
 
-You need [Node.js](https://nodejs.org) 22 or newer and a code editor. At the end of this page, a blue square turns in your browser.
+You need [Node.js](https://nodejs.org) 22 or newer and a code editor. At the end of this page, an orange square turns in your browser.
 
 ::: warning These packages are not on npm yet
 npm has an old `@ineka/engine` (2.3.0) that does not match this site. Until the release, [clone the repository](https://github.com/ineka-dev/engine), run `pnpm install` and `pnpm build`, and copy `apps/example` to start your game.
@@ -39,7 +39,7 @@ import { Application } from 'pixi.js'
 import { setup } from './game'
 
 const app = new Application()
-await app.init({ width: 640, height: 360, backgroundColor: '#f4f5f7', antialias: true })
+await app.init({ width: 640, height: 360, backgroundColor: '#1c1f2b', antialias: true })
 document.body.appendChild(app.canvas)
 
 const engine = new Engine()

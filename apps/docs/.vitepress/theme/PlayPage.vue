@@ -80,19 +80,19 @@ onMounted(() => start().catch((reason: unknown) => {
 </script>
 
 <template>
-  <div class="fixed inset-0 overflow-hidden bg-[#f4f5f7]">
+  <div class="fixed inset-0 overflow-hidden bg-[#1c1f2b]">
     <div ref="stage" :class="hasEditor ? 'items-start' : 'items-center'" class="absolute inset-0 flex justify-center *:shrink-0" />
     <!-- For those who have no keyboard. -->
     <div v-if="touchKeys.length > 0" class="pointer-events-none absolute inset-x-2 bottom-2 hidden justify-between gap-2 pointer-coarse:flex">
       <button
         v-for="key in touchKeys" :key="key" type="button" :aria-label="key"
-        class="pointer-events-auto h-10 min-w-10 touch-none rounded-lg bg-[#2b2f36]/60 px-3 text-sm font-medium text-white select-none active:bg-[#2b2f36]/80"
+        class="pointer-events-auto h-10 min-w-10 touch-none rounded-lg bg-[#5a6284]/70 px-3 text-sm font-medium text-white select-none active:bg-[#5a6284]"
         @pointerdown="press('keydown', key)" @pointerup="press('keyup', key)" @pointercancel="press('keyup', key)" @contextmenu.prevent
       >
         {{ LABELS[key] ?? key.replace(/^Key|^Digit/, '') }}
       </button>
     </div>
-    <p v-if="error && isAlone" role="alert" class="absolute inset-x-3 bottom-3 rounded-lg bg-[#2b2f36] px-3 py-2 text-sm text-[#ffd0d8]">
+    <p v-if="error && isAlone" role="alert" class="absolute inset-x-3 bottom-3 rounded-lg bg-[#3a4058] px-3 py-2 text-sm text-[#ffd0d8]">
       {{ error }}
     </p>
   </div>

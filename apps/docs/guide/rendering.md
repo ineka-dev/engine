@@ -20,7 +20,7 @@ import { pixiPlugin, Shape } from '@ineka/pixi'
 import * as PIXI from 'pixi.js'
 
 const app = new PIXI.Application()
-await app.init({ width: 800, height: 600, backgroundColor: '#f4f5f7' })
+await app.init({ width: 800, height: 600, backgroundColor: '#1c1f2b' })
 document.body.appendChild(app.canvas)
 
 const engine = new Engine()
@@ -28,7 +28,7 @@ engine.use(pixiPlugin({ app }))
 
 createNode(engine, [
   Transform({ x: 400, y: 570 }),
-  Shape({ width: 100, height: 20, color: '#2b7fff', cornerRadius: 6 }),
+  Shape({ width: 100, height: 20, color: '#ff9166', cornerRadius: 6 }),
 ])
 engine.run()
 ```
@@ -52,7 +52,7 @@ import { Shape, Text } from '@ineka/pixi'
 
 const button = createNode(engine, [
   Transform({ x: 400, y: 300 }),
-  Shape({ width: 200, height: 60, color: '#2b7fff', cornerRadius: 8 }),
+  Shape({ width: 200, height: 60, color: '#ff9166', cornerRadius: 8 }),
   Text({ text: 'Play', size: 28 }),
 ])
 ```
@@ -258,7 +258,7 @@ createNode(engine, [
 ])
 createNode(engine, [
   Transform(),
-  graphics(g => g.moveTo(0, 0).lineTo(50, 80).stroke({ width: 2, color: '#2b7fff' })),
+  graphics(g => g.moveTo(0, 0).lineTo(50, 80).stroke({ width: 2, color: '#ff9166' })),
 ])
 ```
 

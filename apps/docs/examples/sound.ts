@@ -7,9 +7,9 @@ import { Shape, Text } from '@ineka/pixi'
 import { easeOutBack, tween } from '@ineka/tween'
 
 const PADS = [
-  { key: 'LEFT', label: '←', sound: 'hit', color: '#2b7fff' },
-  { key: 'DOWN', label: '↓', sound: 'break', color: '#f5a524' },
-  { key: 'RIGHT', label: '→', sound: 'lose', color: '#e5484d' },
+  { key: 'LEFT', label: '←', sound: 'hit', color: '#ff6f61' },
+  { key: 'DOWN', label: '↓', sound: 'break', color: '#ff9166' },
+  { key: 'RIGHT', label: '→', sound: 'lose', color: '#ffc857' },
 ] as const
 
 export async function setup(engine: Engine): Promise<void> {
@@ -26,7 +26,7 @@ export async function setup(engine: Engine): Promise<void> {
     const pad = createNode(engine, [
       Transform({ x: 140 + i * 180, y: 180 }),
       Shape({ width: 140, height: 140, cornerRadius: 20, color }),
-      Text({ text: `${label}\n${sound}`, size: 26, color: '#ffffff' }),
+      Text({ text: `${label}\n${sound}`, size: 26, color: '#1c1f2b' }),
     ])
     engine.addSystem('step', (engine) => {
       if (!isKeyPressed(engine, key))

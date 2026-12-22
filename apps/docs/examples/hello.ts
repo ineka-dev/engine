@@ -9,7 +9,7 @@ export function setup(engine: Engine): void {
   // A node is a number, with a list of traits.
   createNode(engine, [
     Transform({ x: 320, y: 180 }),
-    Shape({ width: 90, height: 90, cornerRadius: 12, color: '#2b7fff' }),
+    Shape({ width: 90, height: 90, cornerRadius: 12, color: '#ff9166' }),
     Spin({ speed: 2 }),
   ])
 

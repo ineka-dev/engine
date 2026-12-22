@@ -87,7 +87,7 @@ const barSystem = defineSystem([HealthBar, Shape], (engine, delta, id, bar, shap
 const bar = createNode(engine, [
   HealthBar(),
   Transform({ x: -20, y: -30 }),
-  Shape({ width: 40, height: 6, color: '#30a46c', anchorX: 0 }),
+  Shape({ width: 40, height: 6, color: '#ffc857', anchorX: 0 }),
 ])
 addChild(engine, player, bar)
 engine.addSystem('step', barSystem, { name: 'health-bars' })
