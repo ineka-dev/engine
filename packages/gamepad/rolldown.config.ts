@@ -1,6 +1,6 @@
+import type { RolldownOptions } from 'rolldown'
 import { env } from 'node:process'
 import { defineConfig } from 'rolldown'
-import type { RolldownOptions } from 'rolldown'
 import { dts } from 'rolldown-plugin-dts'
 
 function bundle(config: RolldownOptions): RolldownOptions {
@@ -22,10 +22,9 @@ export default defineConfig([
     }],
   }),
   bundle({
-    plugins: [dts()],
+    plugins: [dts({ emitDtsOnly: true })],
     output: {
       dir: 'dist',
-      entryFileNames: 'index.d.ts',
       format: 'es',
     },
   }),
