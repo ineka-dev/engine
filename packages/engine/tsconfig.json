@@ -1,17 +1,7 @@
 {
-  "compilerOptions": {
-    "target": "ESNext",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "resolveJsonModule": true,
-    "strict": true,
-    "outDir": "dist",
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true,
-    "declaration": true,
-    "types": ["node"]
-  },
+  "extends": "../../tsconfig.base.json",
   "include": [
-    "./**/*"
+    "src",
+    "test"
   ]
 }

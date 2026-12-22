@@ -10,31 +10,47 @@
 
 /*! Ineka | MIT License | github.com/ineka-dev/engine */
 
-// Core:
-export { Engine, type SystemFunction, type EngineContext, type Plugin, type EngineEvents } from './core/Engine'
-export { EventEmitter } from './core/EventEmitter'
-export { defineTrait } from './core/Trait'
-export type { TraitDefinition, TraitInstance, TraitInitializer, TraitDataSchema } from './core/Trait'
-export * from './core/Trait'
-export * from './core/Query'
-export * from './core/Time'
-export { Graph } from './core/Graph'
-
 // API:
-export * from './api/trait'
 export * from './api/graph'
 export * from './api/system'
-// Plugins:
-export * from './plugins/transform'
+export * from './api/trait'
 
-// Built-in Traits:
-export { Transform, setWorldPosition, setWorldRotation } from './traits/Transform'
-export { Velocity } from './traits/Velocity'
+// Core:
+export { Engine } from './core/Engine'
+export type { EngineContext, EngineEvents, Plugin } from './core/Engine'
+export { EventEmitter } from './core/EventEmitter'
+export { f64, i32, nodeRef } from './core/fields'
+export type { Column, NumberField } from './core/fields'
+export { Graph } from './core/Graph'
+export { InputState } from './core/InputState'
+export type { InputStateOptions } from './core/InputState'
+export { Query } from './core/Query'
+export type { TraitInstances } from './core/Query'
+export type { System, SystemFunction, SystemOptions, SystemPhase, SystemProfiler } from './core/System'
+export { Time } from './core/Time'
+export { defineTrait, findTrait, TraitInstance } from './core/Trait'
+export type {
+  FieldEditorHint,
+  TraitArrays,
+  TraitConfig,
+  TraitDataSchema,
+  TraitDefinition,
+  TraitEditorHints,
+  TraitInitializer,
+  TraitValues,
+} from './core/Trait'
 
 // Errors:
 export { EngineError } from './errors/EngineError'
 
+// Built-in Traits:
+export { Name } from './traits/Name'
+export { getTransformParent, setWorldPosition, setWorldRotation, Transform, worldToLocal } from './traits/Transform'
+
 // Types:
-export type { EngineOptions } from './types/options'
+export type { AssetLoader, AssetSource } from './types/assets'
 export type { EngineErrorCode } from './types/errors'
+export type { InputDevice } from './types/input'
 export * from './types/node'
+export type { EngineOptions } from './types/options'
+export type { Bounds, CameraView, DebugDraw, DebugLayer, EngineView, Point } from './types/view'

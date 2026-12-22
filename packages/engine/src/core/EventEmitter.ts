@@ -1,28 +1,26 @@
 /**
  * A lightweight, strongly-typed Event Emitter.
  */
-export class EventEmitter<Events extends Record<string, any>> {
-  private _listeners: { [K in keyof Events]?: Array<((payload: Events[K]) => void) | null> } = {}
-  private _emitDepth: number = 0
+export class EventEmitter<Events extends Record<keyof Events, any>> {
+  private _listeners: { [K in keyof Events]?: Array<(payload: Events[K]) => void> } = {}
 
   /**
-   * Subscribes to an event.
-   * 
+   * Subscribes to an event. Returns a function that unsubscribes from it.
+   *
    * @example
    * ```ts
    * engine.on('nodeCreated', (nodeId) => console.log('Spawned', nodeId))
    * ```
    */
-  public on<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {
-    if (!this._listeners[event]) {
-      this._listeners[event] = []
-    }
-    this._listeners[event]!.push(listener)
+  public on<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): () => void {
+    // The array is copied on change, so that an emit in progress is not disturbed.
+    this._listeners[event] = [...(this._listeners[event] ?? []), listener]
+    return () => this.off(event, listener)
   }
 
   /**
    * Unsubscribes from an event.
-   * 
+   *
    * @example
    * ```ts
    * engine.off('nodeCreated', myListener)
@@ -30,16 +28,14 @@ export class EventEmitter<Events extends Record<string, any>> {
    */
   public off<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {
     const listeners = this._listeners[event]
-    if (listeners) {
-      const index = listeners.indexOf(listener)
-      if (index !== -1) {
-        if (this._emitDepth > 0) {
-          listeners[index] = null
-        } else {
-          listeners.splice(index, 1)
-        }
-      }
-    }
+    const index = listeners?.indexOf(listener) ?? -1
+    if (index !== -1)
+      this._listeners[event] = listeners!.toSpliced(index, 1)
+  }
+
+  /** Whether anything listens to an event. */
+  public hasListeners(event: keyof Events): boolean {
+    return (this._listeners[event]?.length ?? 0) > 0
   }
 
   /**
@@ -47,26 +43,10 @@ export class EventEmitter<Events extends Record<string, any>> {
    */
   public emit<K extends keyof Events>(event: K, payload: Events[K]): void {
     const listeners = this._listeners[event]
-    if (!listeners) return
-
-    this._emitDepth++
-    let hasNulls = false
-
-    for (let i = 0; i < listeners.length; i++) {
-      const listener = listeners[i]
-      if (listener) {
-        listener(payload)
-      } else {
-        hasNulls = true
-      }
-    }
-
-    this._emitDepth--
-
-    // Clean up any listeners that were removed during the emit
-    if (this._emitDepth === 0 && hasNulls) {
-      this._listeners[event] = listeners.filter(l => l !== null) as Array<(payload: Events[K]) => void>
-    }
+    if (!listeners)
+      return
+    for (let i = 0; i < listeners.length; i++)
+      listeners[i](payload)
   }
 
   /**

@@ -1,18 +1,18 @@
-import type { Engine, SystemFunction } from '../core/Engine'
-import type { TraitDefinition, TraitInstance } from '../core/Trait'
-import { NodeId } from '../types/node'
+import type { Engine } from '../core/Engine'
+import type { Query, TraitInstances } from '../core/Query'
+import type { SystemFunction } from '../core/System'
+import type { TraitDefinition } from '../core/Trait'
+import type { NodeId } from '../types/node'
 
-type ExtractInstance<T> = {
-  [K in keyof T]: T[K] extends TraitDefinition<infer S> ? TraitInstance<S> : never
-}
+type NodeCallback = (engine: Engine, delta: number, nodeId: NodeId, ...traits: any[]) => void
 
 /**
- * A higher-order function that provides a clean Developer Experience 
- * over the high-performance Data-Oriented ECS arrays.
- * 
- * Automatically runs a query for the provided traits and executes the callback for each matching node.
- * It provides direct, zero-cost access to the raw Flat Array memory underneath (`transform.data.x[nodeId]`).
- * 
+ * Creates a system that calls a function for each node that has the given traits,
+ * with the trait instances ready to use (`transform.data.x[nodeId]`).
+ *
+ * The callback can create and destroy any node: destroyed nodes are skipped,
+ * and new ones are visited from the next run.
+ *
  * @example
  * ```ts
  * export const movementSystem = defineSystem(
@@ -23,26 +23,53 @@ type ExtractInstance<T> = {
  *   }
  * )
  * ```
+ *
+ * @remarks For tens of thousands of nodes, a system with its own loop over `engine.query(...)`
+ * avoids one function call per node.
  */
 export function defineSystem<T extends TraitDefinition<any>[]>(
   defs: [...T],
-  callback: (engine: Engine, delta: number, nodeId: NodeId, ...traits: ExtractInstance<T>) => void
+  callback: (engine: Engine, delta: number, nodeId: NodeId, ...traits: TraitInstances<T>) => void,
 ): SystemFunction {
-  let isInitialized = false
-  let instances: any[] = []
+  let lastEngine: Engine | null = null
+  let query: Query<T>
 
-  return (engine, delta) => {
-    const q = engine.query(...defs)
-    if (q.activeNodeCount === 0) return
-
-    if (!isInitialized) {
-      instances = defs.map(def => engine.get(def))
-      isInitialized = true
+  const system: SystemFunction = (engine, delta) => {
+    if (engine !== lastEngine) {
+      query = engine.query(...defs) as Query<T>
+      lastEngine = engine
     }
+    if (query.activeNodeCount > 0)
+      engine.batch(() => runForEach(engine, delta, query, callback as NodeCallback))
+  }
 
-    for (let i = 0; i < q.activeNodeCount; i++) {
-      const id = q.activeNodes[i]
-      callback(engine, delta, id, ...(instances as any))
+  return Object.defineProperty(system, 'name', { value: defs.map(def => def.name).join(', ') })
+}
+
+function runForEach(engine: Engine, delta: number, query: Query, callback: NodeCallback): void {
+  const nodes = query.activeNodes
+  const count = query.activeNodeCount
+  const traits = query.traits as any[]
+  const [a, b, c] = traits
+
+  for (let i = 0; i < count; i++) {
+    const nodeId = nodes[i]
+    if (engine.hasPendingChanges && !query.matches(nodeId))
+      continue
+
+    // Spreading is several times slower than plain arguments.
+    switch (traits.length) {
+      case 1:
+        callback(engine, delta, nodeId, a)
+        break
+      case 2:
+        callback(engine, delta, nodeId, a, b)
+        break
+      case 3:
+        callback(engine, delta, nodeId, a, b, c)
+        break
+      default:
+        callback(engine, delta, nodeId, ...traits)
     }
   }
 }

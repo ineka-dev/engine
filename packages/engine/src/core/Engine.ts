@@ -1,32 +1,25 @@
+import type { AssetSource } from '../types/assets'
+import type { InputDevice } from '../types/input'
+import type { NodeId } from '../types/node'
 import type { EngineOptions } from '../types/options'
+import type { DebugLayer, EngineView } from '../types/view'
+import type { System, SystemFunction, SystemOptions, SystemPhase, SystemProfiler } from './System'
+import type { TraitDataSchema, TraitDefinition } from './Trait'
 import { EngineError } from '../errors/EngineError'
-import { Graph } from './Graph'
-import { Time } from './Time'
-import type { TraitDefinition, TraitInstance, TraitDataSchema } from './Trait'
-import { instantiateTrait } from './Trait'
-import { getNodeIdIndex, NodeId } from '../types/node'
-import { Query } from './Query'
-import { EventEmitter } from './EventEmitter'
 import { transformPlugin } from '../plugins/transform'
-
-/**
- * A functional system that hooks into the engine's step cycle.
- * @example
- * ```ts
- * const gravitySystem: SystemFunction = (engine, delta) => {
- *   // Update physics...
- * }
- * ```
- 
- * @param engine The engine instance running the system.
- * @param delta The time delta since the last step (in seconds).
- * */
-export type SystemFunction = (engine: Engine, delta: number) => void
+import { EventEmitter } from './EventEmitter'
+import { Graph } from './Graph'
+import { Interpolation } from './Interpolation'
+import { Query } from './Query'
+import { sortSystems, SYSTEM_PHASES } from './System'
+import { Time } from './Time'
+import { TraitInstance } from './Trait'
+import { WorldTransforms } from './WorldTransforms'
 
 /**
  * A global interface for extending the Engine context.
  * Plugins can use TypeScript Module Augmentation to add strongly typed variables.
- * 
+ *
  * @example
  * ```ts
  * declare module '@ineka/engine' {
@@ -37,6 +30,10 @@ export type SystemFunction = (engine: Engine, delta: number) => void
  * ```
  */
 export interface EngineContext {
+  /** Set by the renderer plugin. */
+  view?: EngineView
+  /** Set by the assets plugin. */
+  assets?: AssetSource
   [key: string]: unknown
 }
 
@@ -46,11 +43,18 @@ export interface EngineContext {
 export interface EngineEvents {
   start: void
   beforeStep: void
+  /** Emitted before the systems of each fixed step. */
+  beforeFixedStep: void
   afterStep: void
-  nodeCreated: number
-  nodeDestroyed: number
-  nodeAttached: { parent: number; child: number }
-  nodeDetached: { parent: number; child: number }
+  pause: void
+  resume: void
+  nodeCreated: NodeId
+  /** Emitted for each destroyed node, children first, while its traits are still readable. */
+  nodeDestroyed: NodeId
+  nodeAttached: { parent: NodeId, child: NodeId }
+  nodeDetached: { parent: NodeId, child: NodeId }
+  /** A system or a hook has failed. The game keeps running. */
+  error: EngineError
   destroy: void
 }
 
@@ -59,13 +63,25 @@ export interface EngineEvents {
  */
 export interface Plugin {
   id: string
-  install: (engine: Engine) => void
+  /** The IDs of the plugins that must be installed before this one. */
+  requires?: string[]
+  /**
+   * Called once by `engine.use`. The systems, event listeners and trait hooks added here are removed
+   * with the plugin. Return a function to undo the rest: listeners on the page, context, timers.
+   */
+  install: (engine: Engine) => void | (() => void)
+}
+
+interface InstalledPlugin {
+  plugin: Plugin
+  /** What undoes the installation, in the order it was done. */
+  cleanups: (() => void)[]
 }
 
 /**
  * The starting point of an Ineka game application.
  * Manages the main game loop, logic systems, and the data-oriented graph.
- * 
+ *
  * @example
  * ```ts
  * const engine = new Engine({ container: '#game', framerate: 60 })
@@ -74,105 +90,117 @@ export interface Plugin {
  * ```
  */
 export class Engine extends EventEmitter<EngineEvents> {
-  private _options: Required<EngineOptions>
-  private _container: HTMLElement
-  private _tickSystems: SystemFunction[] = []
-  private _updateSystems: SystemFunction[] = []
-  private _time: Time = new Time()
-
-  private _frameId: number = 0
-  public isRunning: boolean = false
-
-  // State
-  private _traitInstances: Map<number, TraitInstance<any>> = new Map()
-  private _queries: Map<string, Query<any>> = new Map()
-  private _plugins: Map<string, Plugin> = new Map()
-
-  /** 
-   * Engine context for plugins to store shared data. 
+  /**
+   * Engine context for plugins to store shared data.
    * You can mutate this object directly to store global state.
    */
-  public context: EngineContext = {}
-  
-  /** Unbounded bitset signatures per node (array of Uint32Array chunks to support infinite traits) */
+  public readonly context: EngineContext = {}
+  public readonly graph: Graph
+  public readonly rootNode: NodeId
+  public readonly time: Time = new Time()
+  /** The element that contains the game, or null outside of a browser. */
+  public readonly container: HTMLElement | null
+
+  /** The traits of each node as bitmasks, one array per chunk of 32 traits. */
   public signatures: Uint32Array[] = []
 
-  public graph: Graph
-  public rootNode: NodeId
+  /**
+   * What tools can draw over the game, by name. A plugin adds the layers that show its own data:
+   * nothing calls them unless `@ineka/editor` is open.
+   */
+  public readonly debugLayers: Map<string, DebugLayer> = new Map()
 
-  public get options(): Required<EngineOptions> { return this._options }
-  public get container(): HTMLElement { return this._container }
-  public get time(): Time { return this._time }
+  /** The input devices, by the ID of their plugin: `keyboard`, `gamepad`, `pointer`... */
+  public readonly inputs: Map<string, InputDevice> = new Map()
 
-  constructor(options: EngineOptions) {
+  /** Set it to measure systems. When it is null, nothing is measured. */
+  public profiler: SystemProfiler | null = null
+
+  private _hooks: NonNullable<EngineOptions['hooks']>
+  private _systems: Record<SystemPhase, readonly System[]> = { 'input': [], 'fixed-step': [], 'step': [], 'transform': [], 'render': [] }
+  /** In the order they were added, which is not always the one they run in. */
+  private _addedSystems: readonly System[] = []
+  private _plugins: Map<string, InstalledPlugin> = new Map()
+  /** Where to record what has to be undone, while a plugin is being installed. */
+  private _cleanups: (() => void)[] | null = null
+  private readonly _worldTransforms: WorldTransforms = new WorldTransforms(this)
+  private readonly _interpolation: Interpolation | null
+  private _traits: Map<number, TraitInstance> = new Map()
+  private _queries: Map<string, Query> = new Map()
+  private _queriesByTrait: Map<number, Query[]> = new Map()
+
+  /** Nodes whose traits changed during the current batch. A node can be there more than once. */
+  private _changedNodes: NodeId[] = []
+  private _batchDepth: number = 0
+
+  private _frameId: number = 0
+  private _phase: SystemPhase | null = null
+  private _isRunning: boolean = false
+  private _isPaused: boolean = false
+  private _isDestroyed: boolean = false
+  private _isStepRequested: boolean = false
+  /** The last message logged for each system or hook, to log a repeating error only once. */
+  private _loggedErrors: Map<unknown, string> = new Map()
+
+  constructor(options: EngineOptions = {}) {
     super()
-    this._options = {
-      container: 'body',
-      framerate: null,
-      initialCapacity: 10000,
-      ...options,
-      hooks: {
-        beforeStep: () => { },
-        afterStep: () => { },
-        ...options?.hooks
+    this._hooks = options.hooks ?? {}
+    this.container = findContainer(options.container ?? 'body')
+    if (options.framerate != null)
+      this.time.targetFramerate = options.framerate
+
+    this.graph = new Graph(options.initialCapacity)
+    this.graph.onResize = capacity => this._resize(capacity)
+    this.graph.onCreateNode = (nodeId) => {
+      try {
+        this.emit('nodeCreated', nodeId)
       }
-    } as Required<EngineOptions>
-
-    this._container = document.querySelector(this._options.container as string) as HTMLElement
-    
-    if (this._options.framerate) {
-      this.time.targetFramerate = this._options.framerate
-    }
-
-    this.graph = new Graph(this._options.initialCapacity)
-
-    // Wire up trait and query resizes when Graph dynamically grows
-    this.graph.onResize = (newCapacity) => {
-      this.signatures = this.signatures.map(arr => {
-        const newArr = new Uint32Array(newCapacity).fill(0)
-        newArr.set(arr)
-        return newArr
-      })
-
-      for (const trait of this._traitInstances.values()) {
-        trait.resize(newCapacity)
-      }
-      for (const query of this._queries.values()) {
-        query.resize(newCapacity)
+      catch (error) {
+        // The caller never gets its ID, so nobody could destroy it.
+        this.graph.destroyNode(nodeId)
+        throw error
       }
     }
-
-    // Clean up traits when a node is destroyed
     this.graph.onDestroyNode = (nodeId) => {
       this.emit('nodeDestroyed', nodeId)
-      for (const trait of this._traitInstances.values()) {
+      for (const trait of this._traits.values())
         trait.removeNode(nodeId)
-      }
     }
-
-    this.graph.onCreateNode = (nodeId) => {
-      this.emit('nodeCreated', nodeId)
+    this.graph.onAddChild = (parent, child) => {
+      // Its position is now relative to something else.
+      this._interpolation?.snap(child)
+      if (this.hasListeners('nodeAttached'))
+        this.emit('nodeAttached', { parent, child })
     }
-
-    this.graph.onAddChild = (parentId, childId) => {
-      this.emit('nodeAttached', { parent: parentId, child: childId })
-    }
-
-    this.graph.onRemoveChild = (parentId, childId) => {
-      this.emit('nodeDetached', { parent: parentId, child: childId })
+    this.graph.onRemoveChild = (parent, child) => {
+      this._interpolation?.snap(child)
+      if (this.hasListeners('nodeDetached'))
+        this.emit('nodeDetached', { parent, child })
     }
 
     this.rootNode = this.graph.createNode()
-    this.init()
+    this.graph.root = this.rootNode
+    this.use(transformPlugin())
+    this._interpolation = options.interpolate === false ? null : new Interpolation(this)
   }
 
-  private init(): void {
-    this.use(transformPlugin())
-  }
+  /** Whether the loop is running. A paused engine is still running. */
+  public get isRunning(): boolean { return this._isRunning }
+  /** Whether the game logic is paused, see {@link pause}. */
+  public get isPaused(): boolean { return this._isPaused }
+  /** Whether `destroy` was called. A destroyed engine cannot be used again. */
+  public get isDestroyed(): boolean { return this._isDestroyed }
+  /** The phase being run, or null between phases. */
+  public get phase(): SystemPhase | null { return this._phase }
+  /** The instances of all the traits used so far. */
+  public get traits(): Iterable<TraitInstance> { return this._traits.values() }
+  /** All the systems, in the order they run. */
+  public get systems(): readonly System[] { return SYSTEM_PHASES.flatMap(phase => this._systems[phase]) }
 
   /**
    * Installs a plugin into the engine.
-   * 
+   * Throws when a plugin that it requires is not installed yet.
+   *
    * @example
    * ```ts
    * engine.use(howlerPlugin())
@@ -183,82 +211,135 @@ export class Engine extends EventEmitter<EngineEvents> {
       console.warn(`Plugin ${plugin.id} is already installed.`)
       return this
     }
-    this._plugins.set(plugin.id, plugin)
-    plugin.install(this)
+    const missing = plugin.requires?.filter(id => !this._plugins.has(id)) ?? []
+    if (missing.length > 0)
+      throw new EngineError(this, 'ENGINE:FAILURE', `Plugin ${plugin.id} needs ${missing.join(', ')}: install it first`)
+
+    const cleanups: (() => void)[] = []
+    const outer = this._cleanups
+    this._plugins.set(plugin.id, { plugin, cleanups })
+    this._cleanups = cleanups
+    try {
+      const cleanup = plugin.install(this)
+      if (cleanup)
+        cleanups.push(cleanup)
+    }
+    catch (error) {
+      // Not half installed.
+      this._cleanups = null
+      this._undo(plugin.id)
+      throw error
+    }
+    finally {
+      this._cleanups = outer
+    }
     return this
   }
 
+  /** Whether a plugin is installed. */
+  public hasPlugin(id: string): boolean {
+    return this._plugins.has(id)
+  }
+
   /**
-   * Attaches a system to a specific phase of the engine loop.
-   * 'step' runs every variable-rate frame update.
-   * 'fixed-step' runs on the fixed-rate logic tick.
-   * 
+   * Removes a plugin, with everything it has added. The nodes and their traits stay.
+   * Throws when another plugin requires it.
+   *
    * @example
    * ```ts
-   * engine.addSystem('fixed-step', movementSystem())
+   * engine.uninstall('keyboard')
    * ```
    */
-  public addSystem(phase: 'step' | 'fixed-step', system: SystemFunction): void {
-    if (phase === 'step') {
-      this._updateSystems.push(system)
-    } else if (phase === 'fixed-step') {
-      this._tickSystems.push(system)
+  public uninstall(id: string): void {
+    const dependents = [...this._plugins.values()].filter(({ plugin }) => plugin.requires?.includes(id))
+    if (dependents.length > 0)
+      throw new EngineError(this, 'ENGINE:FAILURE', `Cannot remove plugin ${id}: ${dependents.map(({ plugin }) => plugin.id).join(', ')} needs it`)
+    this._undo(id)
+  }
+
+  private _undo(id: string): void {
+    const cleanups = this._plugins.get(id)?.cleanups ?? []
+    this._plugins.delete(id)
+    for (const cleanup of cleanups.toReversed()) {
+      try {
+        cleanup()
+      }
+      catch (error) {
+        console.error(`Plugin ${id} was not removed properly:`, error)
+      }
     }
+  }
+
+  /** @internal */
+  public onUninstall(cleanup: () => void): void {
+    this._cleanups?.push(cleanup)
+  }
+
+  public override on<K extends keyof EngineEvents>(event: K, listener: (payload: EngineEvents[K]) => void): () => void {
+    const off = super.on(event, listener)
+    this.onUninstall(off)
+    return off
+  }
+
+  /**
+   * Adds a system to a phase of the engine loop, see {@link SystemPhase}.
+   * Within a phase, systems run in the order they were added, unless `before` or `after` says otherwise.
+   *
+   * @example
+   * ```ts
+   * engine.addSystem('fixed-step', movementSystem(), { name: 'movement' })
+   * engine.addSystem('fixed-step', windSystem, { name: 'wind', before: 'movement' })
+   * ```
+   */
+  public addSystem(phase: SystemPhase, system: SystemFunction, options: SystemOptions = {}): System {
+    const entry: System = { name: options.name ?? (system.name || 'anonymous'), phase, run: system, enabled: true, before: [options.before ?? []].flat(), after: [options.after ?? []].flat() }
+    const added = [...this._addedSystems, entry]
+    const { sorted, cycle } = sortSystems(added.filter(other => other.phase === phase))
+    if (cycle.length > 0)
+      throw new EngineError(this, 'ENGINE:FAILURE', `Cannot add system ${entry.name}: nothing can run first among ${cycle.join(', ')}`)
+    this._addedSystems = added
+    this._systems[phase] = sorted
+    this.onUninstall(() => this.removeSystem(entry))
+    return entry
+  }
+
+  /** Removes a system returned by `addSystem`. */
+  public removeSystem(system: System): void {
+    // Disabled too, in case the phase is running through the previous list.
+    system.enabled = false
+    this._addedSystems = this._addedSystems.filter(entry => entry !== system)
+    this._systems[system.phase] = this._systems[system.phase].filter(entry => entry !== system)
   }
 
   /**
    * Lazily gets or instantiates the memory arrays for a Trait Definition.
    * You usually don't need to call this unless you are writing low-level hot loops.
-   * 
+   *
    * @example
    * ```ts
-   * const velocityTrait = engine.get(Velocity)
+   * const velocity = engine.get(Velocity)
    * ```
    */
   public get<T extends TraitDataSchema>(def: TraitDefinition<T>): TraitInstance<T> {
-    if (!this._traitInstances.has(def.id)) {
-      this._traitInstances.set(def.id, instantiateTrait(this, def))
+    let instance = this._traits.get(def.id)
+    if (!instance) {
+      while (this.signatures.length <= def.id >>> 5)
+        this.signatures.push(new Uint32Array(this.graph.maxNodes))
+      instance = new TraitInstance<any>(this, def)
+      this._traits.set(def.id, instance)
     }
-    return this._traitInstances.get(def.id) as TraitInstance<T>
+    return instance as TraitInstance<T>
   }
 
-  private ensureSignatureCapacity(traitId: number): void {
-    const chunksNeeded = Math.floor(traitId / 32) + 1
-    while (this.signatures.length < chunksNeeded) {
-      this.signatures.push(new Uint32Array(this.graph.maxNodes).fill(0))
-    }
-  }
-
-  /** @internal */
-  public notifyQueryAdd(nodeId: NodeId, traitId: number): void {
-    this.ensureSignatureCapacity(traitId)
-    const chunk = Math.floor(traitId / 32)
-    const bit = traitId % 32
-    const index = getNodeIdIndex(nodeId)
-    this.signatures[chunk][index] |= (1 << bit)
-
-    for (const query of this._queries.values()) {
-      query.onTraitAdded(nodeId, traitId)
-    }
-  }
-
-  /** @internal */
-  public notifyQueryRemove(nodeId: NodeId, traitId: number): void {
-    this.ensureSignatureCapacity(traitId)
-    const chunk = Math.floor(traitId / 32)
-    const bit = traitId % 32
-    const index = getNodeIdIndex(nodeId)
-    this.signatures[chunk][index] &= ~(1 << bit)
-
-    for (const query of this._queries.values()) {
-      query.onTraitRemoved(nodeId, traitId)
-    }
+  /** Whether a node has a trait. Unlike `get`, it never allocates memory. */
+  public has(nodeId: NodeId, def: TraitDefinition<any>): boolean {
+    return this._traits.get(def.id)?.hasNode(nodeId) ?? false
   }
 
   /**
-   * Queries the engine for an O(1) cached intersection of multiple traits.
-   * Lazily initialized, then reactive.
-   * 
+   * Gets the nodes that have all the given traits.
+   * The result is cached and kept up to date: calling this every frame is cheap.
+   *
    * @example
    * ```ts
    * const enemies = engine.query(Transform, Enemy)
@@ -270,81 +351,288 @@ export class Engine extends EventEmitter<EngineEvents> {
    */
   public query<T extends TraitDefinition<any>[]>(...defs: T): Query<T> {
     let key = ''
-    for (let i = 0; i < defs.length; i++) {
-      key += defs[i].id + '_'
+    for (let i = 0; i < defs.length; i++)
+      key += `${defs[i].id}_`
+
+    let query = this._queries.get(key)
+    if (!query) {
+      query = new Query(this, defs)
+      this._queries.set(key, query)
+      for (const id of new Set(defs.map(def => def.id)))
+        this._queriesByTrait.set(id, [...(this._queriesByTrait.get(id) ?? []), query])
     }
-    
-    if (!this._queries.has(key)) {
-      this._queries.set(key, new Query(this, defs))
+    return query as Query<T>
+  }
+
+  /**
+   * Computes world transforms now, from the local ones. The engine does it once per frame, in the
+   * `transform` phase: call it in a `fixed-step` system that has to read where nodes have just moved.
+   */
+  public updateWorldTransforms(): void {
+    this._worldTransforms.update()
+  }
+
+  /**
+   * Shows a node where it is now, without a move from where it was. Call it after a teleport.
+   *
+   * @example
+   * ```ts
+   * transform.data.x[player] = checkpoint.x
+   * engine.snap(player)
+   * ```
+   */
+  public snap(nodeId: NodeId): void {
+    this._interpolation?.snap(nodeId)
+  }
+
+  /** Whether nodes have changed since the current batch began, so that queries are out of date. */
+  public get hasPendingChanges(): boolean {
+    return this._changedNodes.length > 0
+  }
+
+  /**
+   * Runs a function during which queries do not change, then updates them.
+   * Systems already run this way. Use it to change nodes while looping over a query elsewhere,
+   * for example in an event listener.
+   */
+  public batch(callback: () => void): void {
+    this._batchDepth++
+    this.graph.holdIds()
+    try {
+      callback()
     }
-    
-    return this._queries.get(key) as Query<T>
+    finally {
+      if (--this._batchDepth === 0)
+        this._applyChanges()
+    }
+  }
+
+  /** @internal */
+  public notifyTraitAdded(nodeId: NodeId, traitId: number): void {
+    this.signatures[traitId >>> 5][nodeId] |= 1 << (traitId & 31)
+    this._notifyChange(nodeId, traitId)
+  }
+
+  /** @internal */
+  public notifyTraitRemoved(nodeId: NodeId, traitId: number): void {
+    this.signatures[traitId >>> 5][nodeId] &= ~(1 << (traitId & 31))
+    this._notifyChange(nodeId, traitId)
   }
 
   /**
    * Starts the main engine loop.
    */
   public run(): void {
-    if (this.isRunning) return
-    this.isRunning = true
+    if (this._isRunning)
+      return
+    if (this._isDestroyed)
+      throw new EngineError(this, 'ENGINE:FAILURE', 'A destroyed engine cannot run again')
+    this._isRunning = true
+    this.time.reset()
     this.emit('start', undefined)
-    this._frameId = requestAnimationFrame(this.step.bind(this))
+    this._frameId = requestAnimationFrame(this._onFrame)
   }
 
   /**
-   * Stops the main engine loop.
+   * Stops the main engine loop. Nothing is drawn until `run` is called again:
+   * use `pause` to keep the game on screen.
    */
   public stop(): void {
-    this.isRunning = false
+    if (!this._isRunning)
+      return
+    this._isRunning = false
     cancelAnimationFrame(this._frameId)
+  }
+
+  /**
+   * Pauses the game logic: `fixed-step` and `step` systems stop,
+   * while input, transforms and rendering go on.
+   */
+  public pause(): void {
+    if (this._isPaused)
+      return
+    this._isPaused = true
+    this.emit('pause', undefined)
+  }
+
+  /** Resumes the game logic after `pause`. */
+  public resume(): void {
+    if (!this._isPaused)
+      return
+    this._isPaused = false
+    this._isStepRequested = false
+    this.emit('resume', undefined)
+  }
+
+  /** Runs a single fixed step on the next frame of a paused game. */
+  public stepOnce(): void {
+    this._isStepRequested = this._isPaused
+  }
+
+  /**
+   * Runs one frame. The loop calls it for you: it is public for tests and custom loops.
+   * @param now The current time in milliseconds.
+   */
+  public step(now: number = performance.now()): void {
+    this._runHook('beforeStep')
+    this.emit('beforeStep', undefined)
+    this.time.update(now, this._isPaused)
+
+    this._runPhase('input', this.time.delta)
+    if (!this._isPaused) {
+      this.time.fixTimestep(() => this._runFixedStep())
+      this._runPhase('step', this.time.delta)
+    }
+    else if (this._isStepRequested) {
+      this._isStepRequested = false
+      this._runFixedStep()
+      this._runPhase('step', this.time.timestep)
+    }
+    this._runPhase('transform', this.time.delta)
+    // A paused game shows its real state.
+    if (!this._isPaused)
+      this._interpolation?.apply(this.time.alpha)
+    this._runPhase('render', this.time.delta)
+    this._interpolation?.restore()
+
+    this._runHook('afterStep')
+    this.emit('afterStep', undefined)
   }
 
   /**
    * Completely destroys the engine, freeing all memory and destroying all nodes.
    */
   public destroy(): void {
+    if (this._isDestroyed)
+      return
+    this._isDestroyed = true
     this.stop()
     this.emit('destroy', undefined)
-    
-    // Destroy all nodes (cascades recursively to all children)
-    this.graph.destroyNode(this.rootNode)
-    
-    // Clear all event listeners
+
+    this.graph.clear()
+    for (const id of [...this._plugins.keys()].toReversed())
+      this._undo(id)
+    for (const system of this.systems)
+      this.removeSystem(system)
+    this._queries.clear()
+    this._queriesByTrait.clear()
+    this._traits.clear()
+    this.profiler = null
     this.clear()
   }
 
-  protected step(now: number): void {
-    if (!this.isRunning) return
-    
+  private _onFrame = (now: number): void => {
+    const frameId = this._frameId
     try {
-      this.options.hooks?.beforeStep?.()
-    } catch (err) {
-      console.error(new EngineError(this, 'HOOK:FAILURE', `Error in beforeStep hook: ${err instanceof Error ? err.message : err}`))
+      this.step(now)
     }
-    this.emit('beforeStep', undefined)
+    finally {
+      // Whatever went wrong in a listener, the game goes on.
+      // The ID differs when the engine was stopped and started again during the frame.
+      if (this._isRunning && this._frameId === frameId)
+        this._frameId = requestAnimationFrame(this._onFrame)
+    }
+  }
 
-    this.time.update(now)
+  private _runFixedStep(): void {
+    this._interpolation?.beforeStep()
+    this.emit('beforeFixedStep', undefined)
+    this._runPhase('fixed-step', this.time.timestep)
+    this._interpolation?.afterStep()
+  }
 
-    this.time.fixTimestep(() => {
-      for (let i = 0; i < this._tickSystems.length; i++) {
-        this._tickSystems[i](this, this.time.timestep)
+  private _runPhase(phase: SystemPhase, delta: number): void {
+    const systems = this._systems[phase]
+    this._phase = phase
+    for (let i = 0; i < systems.length; i++) {
+      if (systems[i].enabled)
+        this._runSystem(systems[i], delta)
+    }
+    this._phase = null
+  }
+
+  private _runSystem(system: System, delta: number): void {
+    const profiler = this.profiler
+    const start = profiler ? performance.now() : 0
+
+    this._batchDepth++
+    this.graph.holdIds()
+    try {
+      system.run(this, delta)
+    }
+    catch (error) {
+      this._reportError(system, 'SYSTEM:FAILURE', `Error in system ${system.name}`, error)
+    }
+    if (--this._batchDepth === 0)
+      this._applyChanges()
+
+    profiler?.(system, performance.now() - start)
+  }
+
+  private _runHook(name: 'beforeStep' | 'afterStep'): void {
+    try {
+      this._hooks[name]?.()
+    }
+    catch (error) {
+      this._reportError(name, 'HOOK:FAILURE', `Error in ${name} hook`, error)
+    }
+  }
+
+  private _reportError(source: unknown, code: 'SYSTEM:FAILURE' | 'HOOK:FAILURE', context: string, cause: unknown): void {
+    const message = `${context}: ${cause instanceof Error ? cause.message : String(cause)}`
+    // A system that fails usually fails every frame: say it once, not 60 times per second.
+    if (this._loggedErrors.get(source) === message)
+      return
+    this._loggedErrors.set(source, message)
+
+    const error = new EngineError(this, code, message, { cause })
+    console.error(error)
+    this.emit('error', error)
+  }
+
+  private _notifyChange(nodeId: NodeId, traitId: number): void {
+    if (this._batchDepth > 0) {
+      // Traits are usually added to one node after the other: this skips most duplicates.
+      if (this._changedNodes[this._changedNodes.length - 1] !== nodeId)
+        this._changedNodes.push(nodeId)
+      return
+    }
+    const queries = this._queriesByTrait.get(traitId)
+    if (queries) {
+      for (let i = 0; i < queries.length; i++)
+        queries[i].sync(nodeId)
+    }
+  }
+
+  private _applyChanges(): void {
+    if (this._changedNodes.length > 0) {
+      for (const query of this._queries.values()) {
+        for (let i = 0; i < this._changedNodes.length; i++)
+          query.sync(this._changedNodes[i])
       }
+      this._changedNodes.length = 0
+    }
+    this.graph.releaseIds()
+  }
+
+  private _resize(capacity: number): void {
+    this.signatures = this.signatures.map((chunk) => {
+      const resized = new Uint32Array(capacity)
+      resized.set(chunk)
+      return resized
     })
-
-    for (let i = 0; i < this._updateSystems.length; i++) {
-      this._updateSystems[i](this, this.time.delta)
-    }
-
-    try {
-      this.options.hooks?.afterStep?.()
-    } catch (err) {
-      console.error(new EngineError(this, 'HOOK:FAILURE', `Error in afterStep hook: ${err instanceof Error ? err.message : err}`))
-    }
-    this.emit('afterStep', undefined)
-
-    if (this.isRunning) {
-      this._frameId = requestAnimationFrame(this.step.bind(this))
-    }
+    for (const trait of this._traits.values())
+      trait.resize(capacity)
+    for (const query of this._queries.values())
+      query.resize(capacity)
   }
 }
 
+function findContainer(selector: string): HTMLElement | null {
+  if (typeof document === 'undefined')
+    return null
+  const container = document.querySelector<HTMLElement>(selector)
+  if (!container)
+    throw new EngineError(null, 'ENGINE:FAILURE', `No element matches the container selector "${selector}"`)
+  return container
+}

@@ -4,14 +4,15 @@
  */
 export interface EngineOptions {
   /**
-   * A DOMString selector to the HTML element that will act as the container of the engine's canvas.
+   * A DOMString selector to the HTML element that contains the game.
+   * Engine errors are dispatched on it as `ineka:error` events.
    * @default 'body'
    */
   container?: string
   /**
-   * If set, provides a fixed maximum framerate constraint for the engine's fixed update loop.
-   * If `null`, it will run as fast as the system allows (usually tied to requestAnimationFrame).
-   * @default null
+   * The number of `fixed-step` updates per second.
+   * Frames themselves always follow the refresh rate of the display.
+   * @default 60
    */
   framerate?: number | null
 
@@ -21,6 +22,13 @@ export interface EngineOptions {
    * @default 10000
    */
   initialCapacity?: number
+
+  /**
+   * Draw what `fixed-step` systems move where it is between two steps, so that it moves smoothly at
+   * any refresh rate. It is shown up to one step late.
+   * @default true
+   */
+  interpolate?: boolean
 
   /**
    * Lifecycle hooks that are called at specific points in the engine's runtime step.

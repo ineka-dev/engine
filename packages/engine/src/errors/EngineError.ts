@@ -12,25 +12,20 @@ import type { EngineErrorCode } from '../types/errors'
  * to prevent collisions with any other library.
  */
 export class EngineError extends Error {
-  /**
-   * Engine that is throwing the error.
-   */
-  protected engine: Engine
+  /** The engine that throws the error, when there is one. */
+  public readonly engine: Engine | null
 
-  /**
-   * Custom code for the error.
-   */
-  protected code: string | number
+  /** Identifies what failed. */
+  public readonly code: EngineErrorCode
 
-  constructor(engine: Engine, code: EngineErrorCode, message: string) {
-    super(`${message} (code: ${code})`)
+  constructor(engine: Engine | null, code: EngineErrorCode, message: string, options?: ErrorOptions) {
+    super(`${message} (code: ${code})`, options)
     this.engine = engine
     this.code = code
     this.name = 'EngineError'
 
     // Dispatch a custom error event to the engine container.
     // This makes custom error display and debugging tools easier to make.
-    const errorEvent = new CustomEvent('ineka:error', { detail: this })
-    this.engine.container.dispatchEvent(errorEvent)
+    engine?.container?.dispatchEvent(new CustomEvent('ineka:error', { detail: this }))
   }
 }

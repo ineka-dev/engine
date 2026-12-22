@@ -1,210 +1,309 @@
-import { NodeId } from '../types/node'
+import type { NodeId, NodeRef } from '../types/node'
+import { EngineError } from '../errors/EngineError'
+import { NO_NODE } from '../types/node'
+
+/** A slot nobody uses. */
+const FREE = 0
+/** A node in use. */
+const ALIVE = 1
+/** A node whose destruction has started: it can still be read, but no longer changed. */
+const DYING = 2
+
+/** A NodeRef is `generation * MAX_NODES + id`, which stays exact in a double. */
+const MAX_NODES = 2 ** 24
+
+function growLinks(source: Int32Array, capacity: number): Int32Array {
+  const grown = new Int32Array(capacity).fill(NO_NODE)
+  grown.set(source)
+  return grown
+}
 
 /**
- * The core Data-Oriented Graph structure.
- * Replaces the traditional Object-Oriented TreeNode/InnerNode tree with flat Int32Array buffers.
- * Provides high-performance ID-based node logic and relationships.
+ * The node hierarchy, stored as flat arrays indexed by node ID.
+ *
+ * Read the arrays freely, but only change them through the methods:
+ * they keep the links consistent and reject changes that would create a cycle.
  */
 export class Graph {
-  /** The current maximum number of nodes the graph can hold without resizing. */
+  /** The number of nodes the graph can hold before it grows. */
   public maxNodes: number
-  
-  /** Int32Array Buffer mapping a node ID to its parent's node ID. */
+  /** The parent of each node. */
   public parent: Int32Array
-  /** Int32Array Buffer mapping a node ID to its first child's node ID. */
+  /** The first child of each node. */
   public firstChild: Int32Array
-  /** Int32Array Buffer mapping a node ID to its next sibling's node ID. */
+  /** The last child of each node. */
+  public lastChild: Int32Array
+  /** The next sibling of each node. */
   public nextSibling: Int32Array
-  /** Int32Array Buffer mapping a node ID to its previous sibling's node ID. */
+  /** The previous sibling of each node. */
   public prevSibling: Int32Array
 
-  // ID Pooling for maximum performance
+  /** The number of nodes in use. */
   public activeNodeCount: number = 0
-  private nextNodeIndex: number = 0
-  private availableIds: number[] = []
+  /** A node that cannot be destroyed or attached to another one. */
+  public root: NodeId = NO_NODE
 
-  /**
-   * Optional callback triggered when the graph dynamically resizes itself.
-   * Useful for informing Component/Trait arrays to resize.
-   */
+  private _state: Uint8Array
+  private _generation: Uint32Array
+  private _nextIndex: number = 0
+  private _freeIds: NodeId[] = []
+  private _heldIds: NodeId[] = []
+  private _isHoldingIds: boolean = false
+
+  /** Called after the graph has grown. */
   public onResize: ((newCapacity: number) => void) | null = null
-
-  /**
-   * Optional callback triggered when a node is destroyed.
-   * Useful for informing Component/Trait arrays to clean up the node's data.
-   */
-  public onDestroyNode: ((nodeId: NodeId) => void) | null = null
-
+  /** Called when a node is created. */
   public onCreateNode: ((nodeId: NodeId) => void) | null = null
+  /** Called for each destroyed node, children before their parent, while its data is still readable. */
+  public onDestroyNode: ((nodeId: NodeId) => void) | null = null
+  /** Called after a child is attached to a parent. */
   public onAddChild: ((parentId: NodeId, childId: NodeId) => void) | null = null
+  /** Called after a child is detached from a parent. */
   public onRemoveChild: ((parentId: NodeId, childId: NodeId) => void) | null = null
 
   constructor(maxNodes: number = 10000) {
+    if (!Number.isInteger(maxNodes) || maxNodes < 1 || maxNodes > MAX_NODES)
+      throw new EngineError(null, 'NODE:FAILURE', `The graph capacity must be between 1 and ${MAX_NODES}, got ${maxNodes}`)
+
     this.maxNodes = maxNodes
-    this.parent = new Int32Array(maxNodes).fill(-1)
-    this.firstChild = new Int32Array(maxNodes).fill(-1)
-    this.nextSibling = new Int32Array(maxNodes).fill(-1)
-    this.prevSibling = new Int32Array(maxNodes).fill(-1)
+    this.parent = new Int32Array(maxNodes).fill(NO_NODE)
+    this.firstChild = new Int32Array(maxNodes).fill(NO_NODE)
+    this.lastChild = new Int32Array(maxNodes).fill(NO_NODE)
+    this.nextSibling = new Int32Array(maxNodes).fill(NO_NODE)
+    this.prevSibling = new Int32Array(maxNodes).fill(NO_NODE)
+    this._state = new Uint8Array(maxNodes)
+    this._generation = new Uint32Array(maxNodes)
   }
 
-  /**
-   * Checks if a NodeId is currently valid.
-   */
+  /** Whether this ID belongs to a live node. A node being destroyed is no longer valid. */
   public isValid(nodeId: NodeId): boolean {
-    return nodeId >= 0 && nodeId < this.nextNodeIndex && !this.availableIds.includes(nodeId)
+    return this._state[nodeId] === ALIVE
   }
 
-  /**
-   * Allocates a new node ID, preferring recycled IDs first.
-   * If capacity is reached, it dynamically resizes the graph.
-   */
+  /** Allocates a node, reusing the ID of a destroyed one when there is one. */
   public createNode(): NodeId {
-    let index: number
-
-    if (this.availableIds.length > 0) {
-      index = this.availableIds.pop()!
-    } else {
-      index = this.nextNodeIndex++
-      if (index >= this.maxNodes) {
-        this.resize(this.maxNodes * 2)
-      }
+    let id: NodeId
+    if (this._freeIds.length > 0) {
+      id = this._freeIds.pop()!
+    }
+    else {
+      if (this._nextIndex >= this.maxNodes)
+        this._grow()
+      id = this._nextIndex++
     }
 
+    this._state[id] = ALIVE
     this.activeNodeCount++
+    this.onCreateNode?.(id)
+    return id
+  }
 
-    // Reset graph links
-    this.parent[index] = -1
-    this.firstChild[index] = -1
-    this.nextSibling[index] = -1
-    this.prevSibling[index] = -1
+  /** A reference that stays safe after the node is destroyed. */
+  public getRef(nodeId: NodeId): NodeRef {
+    return this.isValid(nodeId) ? this._generation[nodeId] * MAX_NODES + nodeId : NO_NODE
+  }
 
-    if (this.onCreateNode) {
-      this.onCreateNode(index)
-    }
-    
-    return index
+  /** The node behind a reference, or `NO_NODE` once it has been destroyed. */
+  public resolveRef(ref: NodeRef): NodeId {
+    if (!(ref >= 0))
+      return NO_NODE
+    const id = ref % MAX_NODES
+    return this.isValid(id) && this._generation[id] === Math.floor(ref / MAX_NODES) ? id : NO_NODE
   }
 
   /**
-   * Resizes internal structural arrays to a new capacity.
-   */
-  private resize(newCapacity: number): void {
-    const newParent = new Int32Array(newCapacity).fill(-1)
-    newParent.set(this.parent)
-    this.parent = newParent
-
-    const newFirstChild = new Int32Array(newCapacity).fill(-1)
-    newFirstChild.set(this.firstChild)
-    this.firstChild = newFirstChild
-
-    const newNextSibling = new Int32Array(newCapacity).fill(-1)
-    newNextSibling.set(this.nextSibling)
-    this.nextSibling = newNextSibling
-
-    const newPrevSibling = new Int32Array(newCapacity).fill(-1)
-    newPrevSibling.set(this.prevSibling)
-    this.prevSibling = newPrevSibling
-
-    this.maxNodes = newCapacity
-
-    if (this.onResize) {
-      this.onResize(newCapacity)
-    }
-  }
-
-  /**
-   * Links a child to a parent using First-Child / Next-Sibling logic.
+   * Attaches a child at the end of a parent's children, detaching it from its previous parent.
+   * Does nothing when it is already a child of this parent.
    */
   public addChild(parentId: NodeId, childId: NodeId): void {
-    this.parent[childId] = parentId
-
-    const first = this.firstChild[parentId]
-    if (first === -1) {
-      this.firstChild[parentId] = childId
-    } else {
-      let current = first
-      while (this.nextSibling[current] !== -1) {
-        current = this.nextSibling[current]
-      }
-      this.nextSibling[current] = childId
-      this.prevSibling[childId] = current
+    this._assertValid(parentId)
+    this._assertValid(childId)
+    if (this.parent[childId] === parentId)
+      return
+    if (childId === this.root)
+      throw new EngineError(null, 'NODE:FAILURE', 'The root node cannot be attached to another node')
+    for (let ancestor = parentId; ancestor !== NO_NODE; ancestor = this.parent[ancestor]) {
+      if (ancestor === childId)
+        throw new EngineError(null, 'NODE:FAILURE', `Node ${childId} cannot be attached to itself or to its descendant ${parentId}`)
     }
 
-    if (this.onAddChild) {
-      this.onAddChild(parentId, childId)
+    const previousParent = this.parent[childId]
+    if (previousParent !== NO_NODE)
+      this.removeChild(previousParent, childId)
+
+    const last = this.lastChild[parentId]
+    this.parent[childId] = parentId
+    this.prevSibling[childId] = last
+    this.lastChild[parentId] = childId
+    if (last === NO_NODE)
+      this.firstChild[parentId] = childId
+    else
+      this.nextSibling[last] = childId
+
+    this.onAddChild?.(parentId, childId)
+  }
+
+  /** Detaches a child from its parent. The child stays alive, with its own children. */
+  public removeChild(parentId: NodeId, childId: NodeId): void {
+    this._assertValid(childId)
+    if (this.parent[childId] !== parentId)
+      throw new EngineError(null, 'NODE:FAILURE', `Node ${childId} is not a child of node ${parentId}`)
+
+    this._unlink(childId)
+    this.onRemoveChild?.(parentId, childId)
+  }
+
+  /**
+   * Destroys a node and all its descendants, and recycles their IDs.
+   * Does nothing when the node is already destroyed.
+   */
+  public destroyNode(nodeId: NodeId): void {
+    if (!this.isValid(nodeId))
+      return
+    if (nodeId === this.root)
+      throw new EngineError(null, 'NODE:FAILURE', 'The root node cannot be destroyed, use engine.destroy() instead')
+
+    const parentId = this.parent[nodeId]
+    if (parentId !== NO_NODE) {
+      this.removeChild(parentId, nodeId)
+      // A listener may have destroyed it in the meantime.
+      if (!this.isValid(nodeId))
+        return
+    }
+
+    // Marking the whole subtree first makes it safe for listeners to destroy any part of it.
+    for (let current = nodeId; current !== NO_NODE; current = this._nextInSubtree(nodeId, current))
+      this._state[current] = DYING
+
+    let current = nodeId
+    while (true) {
+      while (this.firstChild[current] !== NO_NODE)
+        current = this.firstChild[current]
+
+      const next = this.parent[current]
+      this.onDestroyNode?.(current)
+      this._free(current)
+      if (current === nodeId)
+        return
+      current = next
+    }
+  }
+
+  /** Destroys every node, the root and detached nodes included. */
+  public clear(): void {
+    this.root = NO_NODE
+    for (let id = 0; id < this._nextIndex; id++) {
+      if (this.isValid(id) && this.parent[id] === NO_NODE)
+        this.destroyNode(id)
     }
   }
 
   /**
-   * Unlinks a child from a parent node.
+   * Calls a function for a node, then for each of its descendants, parents before children.
+   * The hierarchy can be changed from the callback: destroyed nodes are skipped.
    */
-  public removeChild(parentId: NodeId, childId: NodeId): void {
+  public cascade(nodeId: NodeId, callback: (nodeId: NodeId) => void): void {
+    if (!this.isValid(nodeId))
+      return
+
+    const refs: NodeRef[] = []
+    for (let current = nodeId; current !== NO_NODE; current = this._nextInSubtree(nodeId, current))
+      refs.push(this.getRef(current))
+    for (const ref of refs) {
+      const id = this.resolveRef(ref)
+      if (id !== NO_NODE)
+        callback(id)
+    }
+  }
+
+  /**
+   * Keeps the IDs of destroyed nodes out of use until `releaseIds`,
+   * so that an ID never changes meaning while a system is running.
+   * @internal
+   */
+  public holdIds(): void {
+    this._isHoldingIds = true
+  }
+
+  /** @internal */
+  public releaseIds(): void {
+    this._isHoldingIds = false
+    for (const id of this._heldIds)
+      this._freeIds.push(id)
+    this._heldIds.length = 0
+  }
+
+  private _assertValid(nodeId: NodeId): void {
+    if (!this.isValid(nodeId))
+      throw new EngineError(null, 'NODE:FAILURE', `Node ${nodeId} does not exist or has been destroyed`)
+  }
+
+  /** The node after `current` in a depth-first walk of `top`, or `NO_NODE` at the end. */
+  private _nextInSubtree(top: NodeId, current: NodeId): NodeId {
+    if (this.firstChild[current] !== NO_NODE)
+      return this.firstChild[current]
+    while (current !== top) {
+      if (this.nextSibling[current] !== NO_NODE)
+        return this.nextSibling[current]
+      current = this.parent[current]
+    }
+    return NO_NODE
+  }
+
+  private _unlink(childId: NodeId): void {
+    const parentId = this.parent[childId]
     const prev = this.prevSibling[childId]
     const next = this.nextSibling[childId]
 
-    if (prev !== -1) {
-      this.nextSibling[prev] = next
-    } else {
+    if (prev === NO_NODE)
       this.firstChild[parentId] = next
-    }
+    else
+      this.nextSibling[prev] = next
 
-    if (next !== -1) {
+    if (next === NO_NODE)
+      this.lastChild[parentId] = prev
+    else
       this.prevSibling[next] = prev
-    }
-    
-    this.parent[childId] = -1
-    this.nextSibling[childId] = -1
-    this.prevSibling[childId] = -1
 
-    if (this.onRemoveChild) {
-      this.onRemoveChild(parentId, childId)
-    }
+    this.parent[childId] = NO_NODE
+    this.prevSibling[childId] = NO_NODE
+    this.nextSibling[childId] = NO_NODE
   }
 
-  /**
-   * Recursively destroys a node and all its children, recycling their IDs.
-   */
-  public destroyNode(id: NodeId): void {
-    if (id === -1) return
+  /** Frees a node that has no children left. */
+  private _free(nodeId: NodeId): void {
+    if (this.parent[nodeId] !== NO_NODE)
+      this._unlink(nodeId)
 
-    if (this.onDestroyNode) {
-      this.onDestroyNode(id)
-    }
-
-    // Remove from parent
-    const p = this.parent[id]
-    if (p !== -1) {
-      this.removeChild(p, id)
-    }
-
-    // Recursively destroy children
-    let child = this.firstChild[id]
-    while (child !== -1) {
-      const next = this.nextSibling[child]
-      this.destroyNode(child)
-      child = next
-    }
-
-    this.firstChild[id] = -1
-    this.nextSibling[id] = -1
-    this.prevSibling[id] = -1
-
-    this.availableIds.push(id)
+    this._state[nodeId] = FREE
+    this._generation[nodeId]++
+    this.activeNodeCount--
+    if (this._isHoldingIds)
+      this._heldIds.push(nodeId)
+    else
+      this._freeIds.push(nodeId)
   }
 
-  /**
-   * Cascades down the graph hierarchy, executing a callback for each node (Pre-order).
-   * Useful for calculating World Transforms from parents to children.
-   */
-  public cascade(nodeId: NodeId, callback: (node: NodeId) => void): void {
-    if (nodeId === -1 || !this.isValid(nodeId)) return
+  private _grow(): void {
+    if (this.maxNodes >= MAX_NODES)
+      throw new EngineError(null, 'NODE:FAILURE', `The graph cannot hold more than ${MAX_NODES} nodes`)
 
-    callback(nodeId)
+    const capacity = Math.min(this.maxNodes * 2, MAX_NODES)
+    this.parent = growLinks(this.parent, capacity)
+    this.firstChild = growLinks(this.firstChild, capacity)
+    this.lastChild = growLinks(this.lastChild, capacity)
+    this.nextSibling = growLinks(this.nextSibling, capacity)
+    this.prevSibling = growLinks(this.prevSibling, capacity)
 
-    let child = this.firstChild[nodeId]
-    while (child !== -1) {
-      this.cascade(child, callback)
-      child = this.nextSibling[child]
-    }
+    const state = new Uint8Array(capacity)
+    state.set(this._state)
+    this._state = state
+
+    const generation = new Uint32Array(capacity)
+    generation.set(this._generation)
+    this._generation = generation
+
+    this.maxNodes = capacity
+    this.onResize?.(capacity)
   }
 }

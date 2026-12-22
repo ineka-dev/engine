@@ -1,154 +1,113 @@
+import type { NodeId } from '../types/node'
 import type { Engine } from './Engine'
 import type { TraitDefinition, TraitInstance } from './Trait'
-import { NodeId, getNodeIdIndex } from '../types/node'
+import { NO_NODE } from '../types/node'
 
-type MapInstances<T extends any[]> = {
+export type TraitInstances<T extends readonly TraitDefinition<any>[]> = {
   [K in keyof T]: T[K] extends TraitDefinition<infer S> ? TraitInstance<S> : never
 }
 
 /**
- * A cached, reactive intersection of multiple traits.
- * The engine dynamically keeps this up-to-date in O(1) time.
- * 
+ * The nodes that have all the requested traits, kept up to date by the engine.
+ *
+ * **A query never changes while a system runs.** Nodes can be created and destroyed freely
+ * inside the loop: new nodes join the query when the system ends, and removed ones leave it then.
+ * In a loop of your own, use `matches` to skip a node that an earlier iteration destroyed;
+ * `defineSystem` does it for you.
+ *
  * @example
  * ```ts
- * const movingObjects = engine.query(Transform, Velocity)
- * for (let i = 0; i < movingObjects.activeNodeCount; i++) {
- *   const id = movingObjects.activeNodes[i]
- *   // Read raw values via the traits tuple
- *   const x = movingObjects.traits[0].data.x[id]
+ * const moving = engine.query(Transform, Velocity)
+ * const [transform, velocity] = moving.traits
+ * for (let i = 0; i < moving.activeNodeCount; i++) {
+ *   const id = moving.activeNodes[i]
+ *   transform.data.x[id] += velocity.data.x[id]
  * }
  * ```
  */
-export class Query<T extends TraitDefinition<any>[]> {
-  public engine: Engine
-  public defs: T
-  /** Tuple containing the raw instantiated Trait memory buffers in the exact order requested. */
-  public traits: MapInstances<T>
-  
-  public activeNodes: NodeId[]
-  /** @internal */
-  public sparse: Int32Array
-  /** The number of active nodes currently matching this query. */
+export class Query<T extends readonly TraitDefinition<any>[] = any> {
+  /** The instances of the requested traits, in the order they were requested. */
+  public readonly traits: TraitInstances<T>
+
+  /** The matching nodes, packed at the start of the array. */
+  public activeNodes: Int32Array
+  /** The number of matching nodes. */
   public activeNodeCount: number = 0
 
-  private _traitIds: number[]
+  private _sparse: Int32Array
+  /** One bitmask per chunk of 32 traits. */
   private _masks: number[] = []
 
-  constructor(engine: Engine, defs: T) {
-    this.engine = engine
-    this.defs = defs
-    this._traitIds = defs.map(d => d.id)
+  constructor(private readonly _engine: Engine, public readonly defs: T) {
+    this.traits = defs.map(def => _engine.get(def)) as unknown as TraitInstances<T>
 
-    // Fetch instantiated memory arrays
-    this.traits = defs.map(def => engine.get(def)) as unknown as MapInstances<T>
-    
-    // Compute the bitmask chunks for this query
-    let maxChunk = 0
-    for (let i = 0; i < this._traitIds.length; i++) {
-      const chunk = Math.floor(this._traitIds[i] / 32)
-      if (chunk > maxChunk) maxChunk = chunk
+    for (const { id } of defs) {
+      const chunk = id >>> 5
+      while (this._masks.length <= chunk)
+        this._masks.push(0)
+      this._masks[chunk] |= 1 << (id & 31)
     }
-    this._masks = new Array(maxChunk + 1).fill(0)
-    for (let i = 0; i < this._traitIds.length; i++) {
-      const id = this._traitIds[i]
-      const chunk = Math.floor(id / 32)
-      const bit = id % 32
-      this._masks[chunk] |= (1 << bit)
-    }
-    
-    const capacity = engine.graph.maxNodes
-    this.activeNodes = new Array(capacity).fill(-1)
-    this.sparse = new Int32Array(capacity).fill(-1)
 
-    this._evaluateInitial()
+    const capacity = _engine.graph.maxNodes
+    this.activeNodes = new Int32Array(capacity)
+    this._sparse = new Int32Array(capacity).fill(NO_NODE)
+    this._collect()
   }
 
-  private _evaluateInitial() {
-    const traitsArray = this.traits as unknown as TraitInstance<any>[]
-    if (traitsArray.length === 0) return
-
-    let minTrait = traitsArray[0]
-    for (let i = 1; i < traitsArray.length; i++) {
-      if (traitsArray[i].activeNodeCount < minTrait.activeNodeCount) {
-        minTrait = traitsArray[i]
-      }
-    }
-
-    for (let i = 0; i < minTrait.activeNodeCount; i++) {
-      const nodeId = minTrait.activeNodes[i]
-      const index = getNodeIdIndex(nodeId)
-      
-      let hasAll = true
-      for (let j = 0; j < this._masks.length; j++) {
-        if ((this.engine.signatures[j][index] & this._masks[j]) !== this._masks[j]) {
-          hasAll = false
-          break
-        }
-      }
-      if (hasAll) {
-        this._addNodeUnchecked(nodeId)
-      }
-    }
-  }
-
-  private _addNodeUnchecked(nodeId: NodeId) {
-    const activeIndex = this.activeNodeCount
-    this.activeNodes[activeIndex] = nodeId
-    const index = getNodeIdIndex(nodeId)
-    this.sparse[index] = activeIndex
-    this.activeNodeCount++
-  }
-
-  /** @internal */
-  public onTraitAdded(nodeId: NodeId, traitId: number) {
-    if (!this._traitIds.includes(traitId)) return
-    
-    const index = getNodeIdIndex(nodeId)
-    if (this.sparse[index] !== -1) return // Already in query
-
+  /** Whether a node has all the traits of this query right now. */
+  public matches(nodeId: NodeId): boolean {
+    const signatures = this._engine.signatures
     for (let i = 0; i < this._masks.length; i++) {
-      if ((this.engine.signatures[i][index] & this._masks[i]) !== this._masks[i]) {
-        return
-      }
+      if ((signatures[i][nodeId] & this._masks[i]) !== this._masks[i])
+        return false
     }
+    return this._masks.length > 0
+  }
 
-    this._addNodeUnchecked(nodeId)
+  /**
+   * Adds or removes a node, depending on whether it matches.
+   * @internal
+   */
+  public sync(nodeId: NodeId): void {
+    const index = this._sparse[nodeId]
+    if (this.matches(nodeId) === (index !== NO_NODE))
+      return
+
+    if (index === NO_NODE) {
+      this._add(nodeId)
+      return
+    }
+    const last = this.activeNodes[--this.activeNodeCount]
+    this.activeNodes[index] = last
+    this._sparse[last] = index
+    this._sparse[nodeId] = NO_NODE
   }
 
   /** @internal */
-  public onTraitRemoved(nodeId: NodeId, traitId: number) {
-    if (!this._traitIds.includes(traitId)) return
-    
-    const index = getNodeIdIndex(nodeId)
-    if (this.sparse[index] === -1) return // Not in query
+  public resize(capacity: number): void {
+    const activeNodes = new Int32Array(capacity)
+    activeNodes.set(this.activeNodes)
+    this.activeNodes = activeNodes
 
-    for (let i = 0; i < this._masks.length; i++) {
-      if ((this.engine.signatures[i][index] & this._masks[i]) !== this._masks[i]) {
-        const sparseIndex = this.sparse[index]
-        const lastActiveIndex = this.activeNodeCount - 1
-        const lastNodeId = this.activeNodes[lastActiveIndex]
-
-        this.activeNodes[sparseIndex] = lastNodeId
-        this.sparse[getNodeIdIndex(lastNodeId)] = sparseIndex
-
-        this.sparse[index] = -1
-        this.activeNodeCount--
-        return
-      }
-    }
+    const sparse = new Int32Array(capacity).fill(NO_NODE)
+    sparse.set(this._sparse)
+    this._sparse = sparse
   }
 
-  /** @internal */
-  public resize(newCapacity: number) {
-    const newActive = new Array(newCapacity).fill(-1)
-    for (let i = 0; i < this.activeNodes.length; i++) {
-      newActive[i] = this.activeNodes[i]
-    }
-    this.activeNodes = newActive
+  private _add(nodeId: NodeId): void {
+    this._sparse[nodeId] = this.activeNodeCount
+    this.activeNodes[this.activeNodeCount++] = nodeId
+  }
 
-    const newSparse = new Int32Array(newCapacity).fill(-1)
-    newSparse.set(this.sparse)
-    this.sparse = newSparse
+  private _collect(): void {
+    const instances = this.traits as unknown as TraitInstance[]
+    if (instances.length === 0)
+      return
+
+    const rarest = instances.reduce((a, b) => (b.activeNodeCount < a.activeNodeCount ? b : a))
+    for (let i = 0; i < rarest.activeNodeCount; i++) {
+      if (this.matches(rarest.activeNodes[i]))
+        this._add(rarest.activeNodes[i])
+    }
   }
 }

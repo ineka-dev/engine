@@ -1,246 +1,293 @@
+import type { NodeId } from '../types/node'
 import type { Engine } from './Engine'
-import { NodeId, getNodeIdIndex } from '../types/node'
+import type { Column, NumberField } from './fields'
 import { EngineError } from '../errors/EngineError'
+import { NO_NODE } from '../types/node'
+import { cloneDefault, createColumn } from './fields'
 
 export type TraitDataSchema = Record<string, any>
 
+/** The memory layout of a trait: one array per field, indexed by node ID. */
 export type TraitArrays<T extends TraitDataSchema> = {
-  [K in keyof T]: T[K] extends number ? Float32Array : T[K] extends boolean ? Uint8Array : Array<T[K]>
+  [K in keyof T]: T[K] extends NumberField<infer A> ? A
+    : T[K] extends number ? Float32Array
+      : T[K] extends boolean ? Uint8Array
+        : Array<T[K]>
 }
 
-export type TraitInitializer = (engine: Engine, nodeId: NodeId) => void
+/** The values a trait can be created with. */
+export type TraitValues<T extends TraitDataSchema> = {
+  [K in keyof T]: T[K] extends NumberField<any> ? number : T[K]
+}
+
+/** Attaches a trait to a node being created. */
+export interface TraitInitializer {
+  (engine: Engine, nodeId: NodeId): void
+  readonly def?: TraitDefinition<any>
+  /** The values it was called with. */
+  readonly initial?: Readonly<Record<string, unknown>>
+}
+
+/** How `@ineka/editor` shows a field. */
+export interface FieldEditorHint {
+  /** Show a slider. It needs `min` and `max`. */
+  type?: 'slider'
+  min?: number
+  max?: number
+  step?: number
+  readonly?: boolean
+}
+
+/** How `@ineka/editor` shows a trait. Plain data: it costs nothing when the editor is not there. */
+export interface TraitEditorHints {
+  hidden?: boolean
+  fields?: Record<string, FieldEditorHint>
+}
 
 export interface TraitConfig {
+  /** A stable name, used by tools and to identify the trait in saved data. */
+  name?: string
+  /** Traits a node must already have. */
   requires?: TraitDefinition<any>[]
+  /** Traits added with this one when the node lacks them. */
   autoAdd?: TraitDefinition<any>[]
+  /**
+   * What is left out of saved data: the names of the fields that are computed again, or `true` for
+   * a trait that only makes sense while the game runs.
+   */
+  transient?: true | string[]
+  editor?: TraitEditorHints
 }
 
 let nextTraitId = 0
+const traitsByName = new Map<string, TraitDefinition<any>>()
+
+/** Finds a trait by the name given to `defineTrait`, to read saved data. */
+export function findTrait(name: string): TraitDefinition<any> | undefined {
+  return traitsByName.get(name)
+}
 
 /**
  * A Stateless Trait Definition.
  * Defines the schema and dependencies of a data component globally.
- * 
+ *
  * @example
  * ```ts
  * const myDef: TraitDefinition<{ x: number }> = defineTrait({ x: 0 })
  * ```
  */
 export interface TraitDefinition<T extends TraitDataSchema> {
-  id: number
-  schema: T
-  requires: TraitDefinition<any>[]
-  autoAdd: TraitDefinition<any>[]
+  readonly id: number
+  readonly name: string
+  readonly schema: T
+  /** The fields, in the order of the schema. */
+  readonly columns: readonly Column[]
+  readonly requires: readonly TraitDefinition<any>[]
+  readonly autoAdd: readonly TraitDefinition<any>[]
+  readonly transient: true | readonly string[]
+  readonly editor?: TraitEditorHints
   /** Factory function to attach the trait to a node during creation */
-  (initial?: Partial<T>): TraitInitializer
+  (initial?: Partial<TraitValues<T>>): TraitInitializer
 }
 
 /**
- * A Stateful Trait Instance bound to a specific Engine.
- * Manages the memory arrays and sparse set for tracking active nodes.
- * 
- * @example
- * ```ts
- * const velocityTrait = engine.get(Velocity)
- * velocityTrait.data.x[nodeId] = 5
- * ```
- */
-export type TraitInstance<T extends TraitDataSchema> = {
-  data: TraitArrays<T>
-  def: TraitDefinition<T>
-
-  /** Dense array of active Node IDs for ultra-fast iteration */
-  activeNodes: Int32Array
-  activeNodeCount: number
-  /** Sparse array mapping a generic NodeIndex to its index in the _activeNodes array (O(1) lookups) */
-  sparse: Int32Array
-  
-  resize: (newCapacity: number) => void
-  addNode: (nodeId: NodeId, initial?: Partial<T>) => void
-  removeNode: (nodeId: NodeId) => void
-
-  /** 
-   * Checks if a given Node possesses this Trait in O(1) time.
-   * This is the recommended, high-performance method for checking traits inside hot inner-loops (like collision systems).
-   * Ensure you cache the TraitInstance outside the loop, rather than calling `engine.get()` repeatedly.
-   * For one-off checks outside of systems, the `hasTrait` helper is often more readable.
-   */
-  hasNode: (nodeId: NodeId) => boolean
-}
-
-/**
- * Defines a Data-Oriented Trait globally. 
+ * Defines a Data-Oriented Trait globally.
  * This does not allocate memory. Memory is allocated lazily by the Engine when used.
- * 
+ *
+ * Numbers are stored as 32-bit floats: use `i32()`, `f64()` or `nodeRef()` when that is not enough.
+ * Arrays and plain objects are copied for each node.
+ *
  * @example <caption>Data Trait</caption>
  * ```ts
- * export const Velocity = defineTrait({ x: 0, y: 0 })
+ * export const Velocity = defineTrait({ x: 0, y: 0 }, { name: 'Velocity' })
  * ```
- * 
+ *
  * @example <caption>Marker Trait (Zero Data)</caption>
  * ```ts
- * export const Enemy = defineTrait({})
+ * export const Enemy = defineTrait({}, { name: 'Enemy' })
  * ```
- * 
+ *
  * @example <caption>With Dependencies</caption>
  * ```ts
  * export const Physics = defineTrait({ mass: 1 }, { autoAdd: [Transform, Velocity] })
  * ```
- * 
+ *
  * @param schema The schema defining the data layout of the trait.
- * @param config Optional configuration for requires and autoAdd.
+ * @param config Optional name, dependencies and editor hints.
  * @returns A globally unique TraitDefinition.
  */
 export function defineTrait<T extends TraitDataSchema>(
   schema: T,
-  config?: TraitConfig
+  config: TraitConfig = {},
 ): TraitDefinition<T> {
   const id = nextTraitId++
-  
-  const def = function (initial?: Partial<T>): TraitInitializer {
-    return (engine: Engine, nodeId: NodeId) => {
-      for (let i = 0; i < def.autoAdd.length; i++) {
-        const dep = def.autoAdd[i]
-        if (!engine.get(dep).hasNode(nodeId)) {
-          dep()(engine, nodeId)
-        }
-      }
 
-      const traitInstance = engine.get(def)
-      traitInstance.addNode(nodeId, initial)
-    }
-  } as TraitDefinition<T>
+  const def = ((initial?: Partial<TraitValues<T>>): TraitInitializer => {
+    const initializer = (engine: Engine, nodeId: NodeId): void => engine.get(def).addNode(nodeId, initial)
+    return Object.assign(initializer, { def, initial })
+  }) as TraitDefinition<T>
 
-  def.id = id
-  def.schema = schema
-  def.requires = config?.requires || []
-  def.autoAdd = config?.autoAdd || []
-
+  // `name` is read-only on functions, so it has to be defined and not assigned.
+  Object.defineProperties(def, {
+    id: { value: id },
+    name: { value: config.name ?? `Trait ${id}` },
+    schema: { value: schema },
+    columns: { value: Object.entries(schema).map(([key, value]) => createColumn(key, value)) },
+    requires: { value: config.requires ?? [] },
+    autoAdd: { value: config.autoAdd ?? [] },
+    transient: { value: config.transient ?? [] },
+    editor: { value: config.editor },
+  })
+  if (config.name)
+    traitsByName.set(config.name, def)
   return def
 }
 
 /**
- * Internal factory to instantiate a Trait's memory arrays for a specific Engine.
- * @internal
+ * The data of one trait in one engine: its columns, and which nodes have it.
+ *
+ * @example
+ * ```ts
+ * const velocity = engine.get(Velocity)
+ * velocity.data.x[nodeId] = 5
+ * ```
  */
-export function instantiateTrait<T extends TraitDataSchema>(
-  engine: Engine,
-  def: TraitDefinition<T>
-): TraitInstance<T> {
-  const capacity = engine.graph.maxNodes
-  const instance = {
-    def: def,
+export class TraitInstance<T extends TraitDataSchema = any> {
+  /**
+   * One array per field, indexed by node ID.
+   *
+   * The arrays are replaced when the graph grows. Inside a loop, keep `const x = trait.data.x`,
+   * but do not keep it across node creations: it could point to the previous array.
+   */
+  public readonly data: TraitArrays<T>
 
-    activeNodes: new Int32Array(capacity).fill(-1),
-    sparse: new Int32Array(capacity).fill(-1),
-    activeNodeCount: 0,
-    data: {} as TraitArrays<T>
-  } as unknown as TraitInstance<T>
+  /**
+   * The nodes that have this trait, packed at the start of the array.
+   * It changes as soon as a trait is added or removed: loop over a query to be safe from that.
+   */
+  public activeNodes: Int32Array
+  public activeNodeCount: number = 0
 
-  const traitData = instance.data as unknown as Record<string, any>
+  private _sparse: Int32Array
+  private _adding: NodeId = NO_NODE
+  private _addHooks: ((nodeId: NodeId) => void)[] = []
+  private _removeHooks: ((nodeId: NodeId) => void)[] = []
 
-  for (const key in def.schema) {
-    const defaultVal = def.schema[key]
-    if (typeof defaultVal === 'number') {
-      traitData[key] = new Float32Array(capacity).fill(defaultVal)
-    } else if (typeof defaultVal === 'boolean') {
-      traitData[key] = new Uint8Array(capacity).fill(defaultVal ? 1 : 0)
-    } else {
-      const arr = new Array(capacity)
-      arr.fill(defaultVal)
-      traitData[key] = arr
+  constructor(private readonly _engine: Engine, public readonly def: TraitDefinition<T>) {
+    const capacity = _engine.graph.maxNodes
+    this.activeNodes = new Int32Array(capacity)
+    this._sparse = new Int32Array(capacity).fill(NO_NODE)
+
+    const data: Record<string, ArrayLike<unknown>> = {}
+    for (const column of def.columns)
+      data[column.key] = column.allocate(capacity)
+    this.data = data as TraitArrays<T>
+  }
+
+  /** Calls a function each time a node receives this trait, once its data is set. Returns a function that stops it. */
+  public onAdd(hook: (nodeId: NodeId) => void): () => void {
+    this._addHooks = [...this._addHooks, hook]
+    const off = (): void => {
+      this._addHooks = this._addHooks.filter(other => other !== hook)
+    }
+    this._engine.onUninstall(off)
+    return off
+  }
+
+  /**
+   * Calls a function each time a node loses this trait, also when the node is destroyed.
+   * The data of the node is still readable: this is the place to release what it holds.
+   */
+  public onRemove(hook: (nodeId: NodeId) => void): () => void {
+    this._removeHooks = [...this._removeHooks, hook]
+    const off = (): void => {
+      this._removeHooks = this._removeHooks.filter(other => other !== hook)
+    }
+    this._engine.onUninstall(off)
+    return off
+  }
+
+  /**
+   * Whether a node has this trait. This is the fastest check for hot loops,
+   * when the instance is kept outside of the loop.
+   */
+  public hasNode(nodeId: NodeId): boolean {
+    return nodeId >= 0 && this._sparse[nodeId] !== NO_NODE
+  }
+
+  /** Adds the trait to a node, with the traits of `autoAdd`. Does nothing when the node already has it. */
+  public addNode(nodeId: NodeId, initial?: Partial<TraitValues<T>>): void {
+    // The second check stops traits that automatically add each other.
+    if (this.hasNode(nodeId) || this._adding === nodeId)
+      return
+    if (!this._engine.graph.isValid(nodeId))
+      throw new EngineError(this._engine, 'NODE:FAILURE', `Cannot add ${this.def.name}: node ${nodeId} does not exist or has been destroyed`)
+
+    for (const required of this.def.requires) {
+      if (!this._engine.has(nodeId, required) && !this.def.autoAdd.includes(required))
+        throw new EngineError(this._engine, 'NODE:FAILURE', `Cannot add ${this.def.name}: node ${nodeId} is missing the required trait ${required.name}`)
+    }
+
+    this._adding = nodeId
+    try {
+      for (const dependency of this.def.autoAdd)
+        this._engine.get(dependency).addNode(nodeId)
+    }
+    finally {
+      this._adding = NO_NODE
+    }
+
+    this._sparse[nodeId] = this.activeNodeCount
+    this.activeNodes[this.activeNodeCount++] = nodeId
+
+    const data = this.data as Record<string, unknown[]>
+    for (const column of this.def.columns) {
+      const value = initial?.[column.key]
+      data[column.key][nodeId] = value === undefined
+        ? cloneDefault(column.default)
+        : column.kind === 'boolean' ? (value ? 1 : 0) : value
+    }
+
+    this._engine.notifyTraitAdded(nodeId, this.def.id)
+    for (const hook of this._addHooks)
+      hook(nodeId)
+  }
+
+  /** Removes the trait from a node. Does nothing when the node does not have it. */
+  public removeNode(nodeId: NodeId): void {
+    if (!this.hasNode(nodeId))
+      return
+
+    const index = this._sparse[nodeId]
+    const last = this.activeNodes[--this.activeNodeCount]
+    this.activeNodes[index] = last
+    this._sparse[last] = index
+    this._sparse[nodeId] = NO_NODE
+
+    this._engine.notifyTraitRemoved(nodeId, this.def.id)
+    for (const hook of this._removeHooks)
+      hook(nodeId)
+
+    // Let go of the objects, so that they can be garbage collected.
+    const data = this.data as Record<string, unknown[]>
+    for (const column of this.def.columns) {
+      if (column.kind === 'object')
+        data[column.key][nodeId] = column.empty
     }
   }
 
-  instance.resize = (newCapacity: number) => {
-    const newActive = new Int32Array(newCapacity).fill(-1)
-    newActive.set(instance.activeNodes)
-    instance.activeNodes = newActive
+  /** @internal */
+  public resize(capacity: number): void {
+    const activeNodes = new Int32Array(capacity)
+    activeNodes.set(this.activeNodes)
+    this.activeNodes = activeNodes
 
-    const newSparse = new Int32Array(newCapacity).fill(-1)
-    newSparse.set(instance.sparse)
-    instance.sparse = newSparse
+    const sparse = new Int32Array(capacity).fill(NO_NODE)
+    sparse.set(this._sparse)
+    this._sparse = sparse
 
-    for (const key in def.schema) {
-      const oldArray = traitData[key]
-      const defaultVal = def.schema[key]
-      
-      let newArray: any
-      if (typeof defaultVal === 'number') {
-        newArray = new Float32Array(newCapacity).fill(defaultVal)
-        newArray.set(oldArray)
-      } else if (typeof defaultVal === 'boolean') {
-        newArray = new Uint8Array(newCapacity).fill(defaultVal ? 1 : 0)
-        newArray.set(oldArray)
-      } else {
-        newArray = new Array(newCapacity).fill(defaultVal)
-        for (let i = 0; i < oldArray.length; i++) {
-          newArray[i] = oldArray[i]
-        }
-      }
-      
-      traitData[key] = newArray
-    }
+    const data = this.data as Record<string, ArrayLike<unknown>>
+    for (const column of this.def.columns)
+      data[column.key] = column.allocate(capacity, data[column.key])
   }
-
-  instance.addNode = (nodeId: NodeId, initial?: Partial<T>) => {
-    if (instance.hasNode(nodeId)) return
-
-    for (let i = 0; i < def.requires.length; i++) {
-      if (!engine.get(def.requires[i]).hasNode(nodeId)) {
-        throw new EngineError(engine, 'NODE:FAILURE', `Missing required trait on Node ${nodeId}`)
-      }
-    }
-
-    const index = instance.activeNodeCount
-    instance.activeNodes[index] = nodeId
-    
-    const nodeIndex = getNodeIdIndex(nodeId)
-    instance.sparse[nodeIndex] = index
-    instance.activeNodeCount++
-
-    for (const key in def.schema) {
-      const val = initial && initial[key] !== undefined ? initial[key] : def.schema[key]
-      if (typeof val === 'boolean') {
-        traitData[key][nodeIndex] = val ? 1 : 0
-      } else {
-        traitData[key][nodeIndex] = val
-      }
-    }
-
-    engine.notifyQueryAdd(nodeId, def.id)
-  }
-
-  instance.removeNode = (nodeId: NodeId) => {
-    if (!instance.hasNode(nodeId)) return
-
-    engine.notifyQueryRemove(nodeId, def.id)
-
-    const nodeIndex = getNodeIdIndex(nodeId)
-    const index = instance.sparse[nodeIndex]
-    const lastIndex = instance.activeNodeCount - 1
-    const lastNode = instance.activeNodes[lastIndex]
-
-    instance.activeNodes[index] = lastNode
-    
-    const lastNodeIndex = getNodeIdIndex(lastNode)
-    instance.sparse[lastNodeIndex] = index
-
-    instance.sparse[nodeIndex] = -1
-    instance.activeNodeCount--
-
-    for (const key in def.schema) {
-      const defaultVal = def.schema[key]
-      if (typeof defaultVal !== 'number' && typeof defaultVal !== 'boolean') {
-        traitData[key][nodeIndex] = defaultVal
-      }
-    }
-  }
-
-  instance.hasNode = (nodeId: NodeId) => {
-    const nodeIndex = getNodeIdIndex(nodeId)
-    return instance.sparse[nodeIndex] !== -1
-  }
-
-  return instance
 }
