@@ -1,0 +1,6 @@
+/* Written by the tool from fndn.json: change the setting there, then run `update`. */
+/* "shape": "rounded": buttons, toggles and segmented controls take a field's corners. */
+:root {
+  --fndn-radius-shape: var(--fndn-radius-control);
+  --fndn-radius-shape-sm: var(--fndn-radius-chip);
+}

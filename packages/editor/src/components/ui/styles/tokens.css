@@ -1,0 +1,178 @@
+:root {
+  color-scheme: light;
+  /* color */
+  --fndn-page: oklch(0.985 0.001 286.376);
+  --fndn-canvas: oklch(0.961 0.002 247.84);
+  --fndn-surface: oklch(1 0 0);
+  --fndn-inset: oklch(0.979 0.002 247.839);
+  --fndn-hover: oklch(0.97 0.002 247.839);
+  --fndn-hover-2: oklch(0.933 0.003 247.86);
+  --fndn-ink: oklch(0.247 0.006 258.361);
+  --fndn-ink-2: oklch(0.506 0.01 264.477);
+  --fndn-ink-3: oklch(0.695 0.009 264.505);
+  --fndn-on-ink: oklch(0.961 0.002 247.84);
+  --fndn-on-accent: oklch(1 0 0);
+  --fndn-line: oklch(0.946 0.003 264.542);
+  --fndn-line-strong: oklch(0.912 0.005 258.326);
+  --fndn-line-soft: oklch(0.966 0.002 264.542);
+  --fndn-field: oklch(0.961 0.001 286.375);
+  --fndn-stripe: oklch(0.405 0 0 / 0.075);
+  --fndn-stripe-bg: oklch(0.97 0 0);
+  --fndn-accent: oklch(0.626 0.205 254.947);
+  --fndn-accent-ink: oklch(0.556 0.187 255.617);
+  --fndn-accent-tint: oklch(0.96 0.019 252.878);
+  --fndn-green: oklch(0.603 0.155 150.883);
+  --fndn-green-tint: oklch(0.958 0.017 159.118);
+  --fndn-orange: oklch(0.689 0.179 49.902);
+  --fndn-orange-tint: oklch(0.964 0.021 67.581);
+  --fndn-red: oklch(0.621 0.192 23.042);
+  --fndn-red-tint: oklch(0.956 0.017 17.462);
+  --fndn-tooltip-bg: oklch(0.272 0.008 264.435);
+  --fndn-tooltip-fg: oklch(0.976 0.002 247.839);
+  --fndn-tooltip-muted: oklch(0.731 0.008 260.731);
+  --fndn-tooltip-border: oklch(0.356 0.007 264.474);
+  --fndn-scrim: oklch(0 0 0 / 0.4);
+  --fndn-tag-blue: oklch(0.626 0.205 254.947);
+  --fndn-tag-green: oklch(0.603 0.155 150.883);
+  --fndn-tag-orange: oklch(0.689 0.179 49.902);
+  --fndn-tag-red: oklch(0.621 0.192 23.042);
+  --fndn-tag-purple: oklch(0.62375 0.19915 312.59);
+  --fndn-tag-cyan: oklch(0.6145 0.18 202.915);
+  --fndn-tag-yellow: oklch(0.6503 0.1682 95.3434);
+  --fndn-tag-pink: oklch(0.62275 0.19655 338.209);
+  /* shadow */
+  --fndn-shadow-hairline: 0 0 0 1px var(--fndn-line);
+  --fndn-shadow-btn: 0 0 0 1px var(--fndn-line-strong), 0 1px 2px 0 oklch(0 0 0 / 0.05);
+  --fndn-shadow-card: 0 0 0 1px var(--fndn-line), 0 1px 2px 0 oklch(0 0 0 / 0.06), 0 2px 4px 0 oklch(0 0 0 / 0.04);
+  --fndn-shadow-raised: 0 0 0 1px var(--fndn-line), 0 2px 4px 0 oklch(0 0 0 / 0.05), 0 4px 8px 0 oklch(0 0 0 / 0.05), 0 8px 16px 0 oklch(0 0 0 / 0.04);
+  --fndn-shadow-overlay: 0 0 0 1px var(--fndn-line), 0 4px 8px 0 oklch(0 0 0 / 0.05), 0 8px 16px 0 oklch(0 0 0 / 0.06), 0 16px 32px 0 oklch(0 0 0 / 0.06);
+  /* radius */
+  --fndn-radius-chip: 6px;
+  --fndn-radius-control: 8px;
+  --fndn-radius-card: 10px;
+  --fndn-radius-window: 14px;
+  --fndn-radius-pill: 999px;
+  --fndn-radius-shape: var(--fndn-radius-pill);
+  --fndn-radius-shape-sm: var(--fndn-radius-pill);
+  /* font */
+  --fndn-font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  --fndn-font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+  /* text */
+  --fndn-text-2xs: 11px;
+  --fndn-text-xs: 12px;
+  --fndn-text-dense: 12.5px;
+  --fndn-text-sm: 13px;
+  --fndn-text-md: 14px;
+  --fndn-text-lg: 16px;
+  --fndn-text-xl: 20px;
+  /* space */
+  --fndn-space-1: 4px;
+  --fndn-space-2: 8px;
+  --fndn-space-3: 12px;
+  --fndn-space-4: 16px;
+  --fndn-space-5: 20px;
+  --fndn-space-6: 24px;
+  /* easing */
+  --fndn-easing-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --fndn-easing-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  --fndn-easing-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --fndn-easing-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --fndn-easing-link: cubic-bezier(0.16, 1, 0.3, 1);
+  /* duration */
+  --fndn-duration-fast: 100ms;
+  --fndn-duration-base: 150ms;
+  --fndn-duration-press: 160ms;
+  --fndn-duration-tooltip: 125ms;
+  --fndn-duration-popup: 180ms;
+  --fndn-duration-reveal: 200ms;
+  --fndn-duration-move: 200ms;
+  --fndn-duration-slow: 250ms;
+  --fndn-duration-enter: 300ms;
+  --fndn-duration-stagger: 40ms;
+  --fndn-duration-sweep: 1000ms;
+  /* motion */
+  --fndn-motion-press-scale: 0.97;
+  --fndn-motion-press-scale-sm: 0.9;
+  --fndn-motion-enter-shift: 8px;
+  --fndn-motion-popup-scale: 0.96;
+  --fndn-motion-sheet-shift: 100%;
+  --fndn-motion-stagger-max: 5;
+  --fndn-motion-carousel-depth-scale: 0.94;
+  --fndn-motion-carousel-depth-opacity: 0.5;
+  --fndn-motion-carousel-parallax-shift: 0.2;
+  /* z */
+  --fndn-z-popup: 50;
+  --fndn-z-dialog: 60;
+  --fndn-z-toast: 65;
+  --fndn-z-tooltip: 70;
+}
+
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --fndn-page: oklch(0.209 0.004 264.477);
+  --fndn-canvas: oklch(0.215 0.004 264.487);
+  --fndn-surface: oklch(0.26 0.006 271.191);
+  --fndn-inset: oklch(0.243 0.004 264.492);
+  --fndn-hover: oklch(0.289 0.006 271.22);
+  --fndn-hover-2: oklch(0.318 0.007 274.747);
+  --fndn-ink: oklch(0.964 0.002 247.839);
+  --fndn-ink-2: oklch(0.731 0.008 260.731);
+  --fndn-ink-3: oklch(0.541 0.01 264.484);
+  --fndn-on-ink: oklch(0.231 0.004 264.487);
+  --fndn-line: oklch(0.308 0.006 258.354);
+  --fndn-line-strong: oklch(0.356 0.007 264.474);
+  --fndn-line-soft: oklch(0.278 0.006 258.354);
+  --fndn-field: oklch(0.293 0.006 271.223);
+  --fndn-stripe: oklch(1 0 0 / 0.055);
+  --fndn-stripe-bg: oklch(0.226 0.004 264.485);
+  --fndn-accent: oklch(0.68 0.173 253.301);
+  --fndn-accent-ink: oklch(0.788 0.113 248.33);
+  --fndn-accent-tint: oklch(0.68 0.173 253.301 / 0.16);
+  --fndn-green: oklch(0.705 0.154 153.814);
+  --fndn-green-tint: oklch(0.705 0.154 153.814 / 0.14);
+  --fndn-orange: oklch(0.746 0.156 55.642);
+  --fndn-orange-tint: oklch(0.746 0.156 55.642 / 0.14);
+  --fndn-red: oklch(0.666 0.18 21.433);
+  --fndn-red-tint: oklch(0.666 0.18 21.433 / 0.14);
+  --fndn-tooltip-bg: oklch(0.182 0.004 264.459);
+  --fndn-tooltip-fg: oklch(0.964 0.002 247.839);
+  --fndn-tooltip-border: oklch(0.308 0.006 258.354);
+  --fndn-scrim: oklch(0 0 0 / 0.4);
+  --fndn-tag-blue: oklch(0.68 0.173 253.301);
+  --fndn-tag-green: oklch(0.705 0.154 153.814);
+  --fndn-tag-orange: oklch(0.746 0.156 55.642);
+  --fndn-tag-red: oklch(0.666 0.18 21.433);
+  --fndn-tag-purple: oklch(0.6737 0.17615 310.96);
+  --fndn-tag-cyan: oklch(0.6925 0.1635 203.557);
+  --fndn-tag-yellow: oklch(0.72755 0.1551 99.8194);
+  --fndn-tag-pink: oklch(0.6709 0.17755 336.587);
+  --fndn-shadow-btn: 0 0 0 1px oklch(1 0 0 / 0.1), 0 1px 2px 0 oklch(0 0 0 / 0.3);
+  --fndn-shadow-card: 0 0 0 1px oklch(1 0 0 / 0.11), 0 1px 2px 0 oklch(0 0 0 / 0.2), 0 2px 6px 0 oklch(0 0 0 / 0.2);
+  --fndn-shadow-raised: 0 0 0 1px oklch(1 0 0 / 0.13), 0 2px 10px 0 oklch(0 0 0 / 0.22);
+  --fndn-shadow-overlay: 0 0 0 1px oklch(1 0 0 / 0.15), 0 8px 28px 0 oklch(0 0 0 / 0.34);
+}
+
+/* The shape of a part of a page. Buttons, toggles and segmented controls that name no shape of
+ * their own are pills; under an element that carries data-shape="rounded" they take a field's
+ * corners. (A project sets its whole app's shape in fndn.json, which the tool writes into config.css.) */
+[data-shape="rounded"] {
+  --fndn-radius-shape: var(--fndn-radius-control);
+  --fndn-radius-shape-sm: var(--fndn-radius-chip);
+}
+
+/* Reduced motion keeps fades and colour, drops travel: these tokens carry the difference. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fndn-duration-reveal: 0ms;
+    --fndn-duration-move: 0ms;
+    --fndn-duration-stagger: 0ms;
+    --fndn-duration-sweep: 0ms;
+    --fndn-motion-enter-shift: 0px;
+    --fndn-motion-popup-scale: 1;
+    --fndn-motion-sheet-shift: 0%;
+    --fndn-motion-carousel-depth-scale: 1;
+    --fndn-motion-carousel-depth-opacity: 1;
+    --fndn-motion-carousel-parallax-shift: 0;
+  }
+}

@@ -1,0 +1,60 @@
+@import "tailwindcss";
+@import "./components/ui/styles/index.css";
+
+@source "./";
+
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-weight: 100 800;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+/* The editor covers the page but only its panels take the pointer. */
+.ineka-editor {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: none;
+  pointer-events: none;
+}
+.editor-portal {
+  pointer-events: auto;
+}
+
+/* What floats over the game: almost opaque, so that text reads on any game, and solid once used. */
+.editor-surface {
+  background: color-mix(in oklab, var(--fndn-surface) 93%, transparent);
+  box-shadow: var(--fndn-shadow-overlay);
+  backdrop-filter: blur(16px);
+  transition: background var(--fndn-duration-fast) ease;
+}
+.editor-surface:focus-within,
+.editor-surface.is-active {
+  background: var(--fndn-surface);
+}
+@media (hover: hover) and (pointer: fine) {
+  .editor-surface:hover {
+    background: var(--fndn-surface);
+  }
+}
+
+.editor-window-enter-active,
+.editor-window-leave-active {
+  transition: opacity var(--fndn-duration-fast) ease, scale var(--fndn-duration-fast) var(--fndn-easing-out-strong);
+}
+.editor-window-enter-from,
+.editor-window-leave-to {
+  opacity: 0;
+  scale: 0.97;
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-window-enter-from,
+  .editor-window-leave-to {
+    scale: none;
+  }
+}
