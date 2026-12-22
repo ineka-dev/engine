@@ -13,7 +13,9 @@
     "packages/physics/src/index.ts",
     "packages/tween/src/index.ts",
     "packages/scene/src/index.ts",
-    "packages/editor/src/index.ts"
+    "packages/editor/src/index.ts",
+    "packages/test/src/index.ts",
+    "packages/agent/src/index.ts"
   ],
   "out": "apps/docs/api",
   "skipErrorChecking": true,

@@ -54,6 +54,8 @@ This concept aims to **reduce bloat** and offer **a large panel of customization
 | [`@ineka/tween`](./packages/tween) | Animating values over time |
 | [`@ineka/scene`](./packages/scene) | Levels, saves and prefabs |
 | [`@ineka/editor`](./packages/editor) | An editor, debug layers and a console over the running game |
+| [`@ineka/test`](./packages/test) | Playing the game from a test, without a browser |
+| [`@ineka/agent`](./packages/agent) | AI agents that play the running game, and a chat in the editor |
 
 ## Contributing
 Any help and contribution is welcome, feel free to submit issues and/or contribute to the project.

@@ -71,6 +71,7 @@ To inspect and debug your game while it runs, see [Editor](./editor):
 
 ```bash
 npm install @ineka/editor
+npm install -D @ineka/test @ineka/agent     # Tests, and AI agents
 ```
 
 ## Basic Setup Example

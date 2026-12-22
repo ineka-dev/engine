@@ -52,6 +52,10 @@ To keep the editor in a production build, for a test version for example, import
 
 In development, a closed editor measures nothing: it only keeps the last messages of the console.
 
+## Chat
+
+With the Vite plugin of [`@ineka/agent`](./agents), the toolbar has a chat with the coding agent of your machine. Type `@` to mention a node or a value of the running game, choose a node in the game with the target button, or attach a picture of the screen. The nodes, traits, values and errors of the other windows have a button to ask about them.
+
 ## Options
 
 ```ts

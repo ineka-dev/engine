@@ -87,6 +87,8 @@ if (!transform.hasNode(otherId))
   continue // Destroyed earlier in this system
 ```
 
+The count does not change either: after `destroyNode`, `activeNodeCount` still has the node until the system ends. To know whether the last ball is gone, count in a system that runs after the one that destroys them.
+
 ---
 
 ## 5. Phases

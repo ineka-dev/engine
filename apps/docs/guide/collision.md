@@ -53,8 +53,10 @@ engine.addSystem('fixed-step', (engine, delta) => {
   forEachContactEnded(engine, Player, Shop, (player) => {
     closeShop()
   })
-}, { name: 'reactions', after: 'collision' })
+}, { name: 'reactions', after: ['collision', 'physics'] })
 ```
+
+With [`@ineka/physics`](./physics), always react after `physics`: a brick that is destroyed before it is a brick that the ball goes through. Without it, the name does nothing.
 
 Use `Collider` as a trait to get anything: `forEachContact(engine, player, Collider, ...)`.
 
