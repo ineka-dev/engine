@@ -9,13 +9,15 @@ const props = withDefaults(defineProps<{
   name: string
   /** What to press, under the game. */
   keys?: string
+  /** A change to try in the code. */
+  try?: string
   /** The keys that a phone shows as buttons, by `KeyboardEvent.code`: "ArrowLeft ArrowRight Space". */
   touch?: string
   /** For the plugin that reads the code: see plugins/examples.ts. */
   code?: string
   lines?: string
   region?: string
-}>(), { keys: '', touch: '', code: '', lines: '', region: '' })
+}>(), { keys: '', try: '', touch: '', code: '', lines: '', region: '' })
 
 const frame = ref<HTMLIFrameElement>()
 const run = ref(0)

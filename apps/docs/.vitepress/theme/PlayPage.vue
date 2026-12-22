@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Engine } from '@ineka/engine'
+import { withBase } from 'vitepress'
 import { onMounted, ref } from 'vue'
 
 /** One example alone, in the frame of a guide or in a tab. It is the `main.ts` of the guide "Installation". */
@@ -27,7 +28,8 @@ async function start(): Promise<void> {
 
   const [PIXI, { Engine }, { pixiPlugin }, { setup }] = await Promise.all([import('pixi.js'), import('@ineka/engine'), import('@ineka/pixi'), load()])
   const app = new PIXI.Application()
-  await app.init({ width: 640, height: 360, backgroundColor: '#10141c', antialias: true })
+  await app.init({ width: 640, height: 360, backgroundColor: '#c6d6ff', antialias: true })
+  await PIXI.Assets.load({ alias: 'cast', src: withBase('/sprites/cast.json') })
   stage.value!.appendChild(app.canvas)
 
   const engine = new Engine()

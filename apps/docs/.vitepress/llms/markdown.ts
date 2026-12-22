@@ -49,11 +49,14 @@ export function toMarkdown(source: string, { link = href => href, site = SITE }:
       const [kind, ...words] = line.slice(3).trim().split(' ')
       const title = words.join(' ')
       isGroup = kind === 'code-group'
-      if (kind && !isGroup) {
+      const isDeep = kind === 'details'
+      if (isDeep)
+        result.push(`**In depth: ${title}**`)
+      else if (kind && !isGroup) {
         const name = kind[0].toUpperCase() + kind.slice(1)
         result.push(`> **${name}${title ? `: ${title}` : ''}**`, '>')
       }
-      isNote = !!kind && !isGroup
+      isNote = !!kind && !isGroup && !isDeep
       continue
     }
 
@@ -74,9 +77,9 @@ export function toMarkdown(source: string, { link = href => href, site = SITE }:
 
 /** The game runs in the page. Here is its code, or a link to it when the guide does not show it. */
 function getExample(attributes: string, site: string): string {
-  const { name, region, code, keys } = getAttributes(attributes)
+  const { name, region, code, keys, try: hint } = getAttributes(attributes)
   const file = `[${name}.ts](${site}examples/${name}.md)`
-  const about = keys ? `: ${keys.replace(/\.$/, '')}.` : '.'
+  const about = `${keys ? `: ${keys.replace(/\.$/, '')}.` : '.'}${hint ? ` Try: ${hint.replace(/\.$/, '')}.` : ''}`
   if (code === 'false')
     return `A game runs here${about} Its code is in ${file}.`
   return `${region ? 'From' : 'Example'} ${file}${about}\n\n\`\`\`ts\n${readExample(readExampleFile(name), region)}\`\`\``

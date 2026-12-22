@@ -2,7 +2,7 @@ import type { MarkdownRenderer } from 'vitepress'
 
 const KINDS = ['info', 'tip', 'warning', 'danger']
 
-/** Shows `::: tip` with the Alert of fndn/ui, and `::: code-group` with its Tabs. */
+/** Shows `::: tip` with the Alert of fndn/ui, `::: code-group` with its Tabs, and `::: details` as a folded note for experienced developers. */
 export function notesPlugin(md: MarkdownRenderer): void {
   for (const kind of KINDS) {
     md.renderer.rules[`container_${kind}_open`] = (tokens, index) => {
@@ -11,6 +11,10 @@ export function notesPlugin(md: MarkdownRenderer): void {
     }
     md.renderer.rules[`container_${kind}_close`] = () => '</Note>\n'
   }
+
+  md.renderer.rules.container_details_open = (tokens, index) =>
+    `<InDepth title="${md.utils.escapeHtml(tokens[index].info.trim().slice('details'.length).trim())}">\n`
+  md.renderer.rules.container_details_close = () => '</InDepth>\n'
 
   md.renderer.rules['container_code-group_open'] = (tokens, index) => {
     const labels: string[] = []
