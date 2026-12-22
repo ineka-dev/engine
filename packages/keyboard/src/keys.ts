@@ -75,5 +75,10 @@ export const KEYS = {
   INTL_BACKSLASH: 'IntlBackslash',
 } as const
 
-/** The name of a key, such as `W`, `SPACE` or `NUMPAD_0`. */
-export type KeyName = keyof typeof KEYS
+/**
+ * The name of a key, such as `W`, `1`, `SPACE` or `NUMPAD_0`.
+ *
+ * Written as text because TypeScript turns the digits into numbers in the published types.
+ * There, the numbers are accepted too.
+ */
+export type KeyName = `${keyof typeof KEYS}` | keyof typeof KEYS
