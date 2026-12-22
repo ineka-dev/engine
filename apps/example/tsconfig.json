@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Unlike the packages, the example uses what is published: their built types.
+    "customConditions": []
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      // Its sources need the types of Node, which are not for code that runs in a page.
+      "@ineka/test": ["../test/dist/index.d.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

@@ -1,0 +1,10 @@
+/* fndn/ui — everything a Tailwind v4 stylesheet needs, after `@import "tailwindcss"`: the tokens, the
+ * Tailwind preset (theme, token utilities, variants) and the hand-written CSS that remains (base
+ * rules, motion, a few structural selectors). The hand-written CSS sits in the components layer,
+ * so the utilities of a recipe and a user's className always win over it. Last, what the
+ * project's fndn.json says about the look (config.css, which the tool writes in a project). */
+@layer theme, base, components, utilities;
+@import "./tokens.css";
+@import "./tailwind.css";
+@import "./base.css" layer(components);
+@import "./config.css";

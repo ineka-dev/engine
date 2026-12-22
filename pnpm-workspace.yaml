@@ -1,0 +1,13 @@
+shellEmulator: true
+
+trustPolicy: no-downgrade
+
+packages:
+  - 'packages/*'
+  - 'apps/*'
+allowBuilds:
+  esbuild: true
+
+overrides:
+  # VitePress 1 asks for Vite 5, which no longer gets security fixes.
+  vitepress>vite: ^6.4.6

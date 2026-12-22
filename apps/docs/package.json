@@ -1,0 +1,13 @@
+{
+  "name": "@ineka/docs",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vitepress dev --port 5175",
+    "build": "vitepress build",
+    "serve": "vitepress serve"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  }
+}

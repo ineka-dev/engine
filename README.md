@@ -19,34 +19,18 @@
 
 Ineka is a **small and customizable** game engine made as **a passion project** to learn more about game and web development.
 
-This project tries to make things its own way by proposing a **graph based structure** instead of a traditional ECS.
+This project uses a blazingly fast **Data-Oriented Graph** and **Trait Sparse Sets** instead of a traditional Object-Oriented ECS, while still providing a highly composable Developer Experience.
 
 I prefer to warn you that this project was **made for personal use** but nothing is stopping you from using it or contributing.
 
 ## Getting started
 
-### CLI installation
-The simplest way to create a game project for Ineka is by using:
+Install the engine, and the packages that your game needs:
 ```bash
-npx @ineka/create-game <name>
+npm install @ineka/engine @ineka/pixi pixi.js
 ```
 
-If you have **npm 6+** you can also use:
-```bash
-npm init @ineka/game <name>
-# Or
-npm create @ineka/game <name>
-```
-
-You can find [the cli package sources here](https://github.com/ineka-dev/create-game).
-
-### Manual installation
-You can also install the package using a package manager:
-```bash
-npm install @ineka/engine
-```
-
-Then use a bundler like [webpack](https://webpack.js.org/), [rollup](https://rollupjs.org/) or [parcel](https://parceljs.org/) to bundle your game.
+Then use a bundler like [Vite](https://vite.dev/) to run and build your game. The [installation guide](https://ineka-dev.github.io/engine/guide/installation) has a complete setup.
 
 ## Packages
 
@@ -54,7 +38,24 @@ Ineka, by design, ships with a very minimal set of features. The goal is to offe
 
 This concept aims to **reduce bloat** and offer **a large panel of customization options**.
 
-[**Find more about available packages here**](https://github.com/ineka-dev/packages)
+| Package | What it does |
+| --- | --- |
+| [`@ineka/engine`](./packages/engine) | The graph, the traits, the systems and the game loop |
+| [`@ineka/pixi`](./packages/pixi) | Rendering with [PixiJS](https://pixijs.com) |
+| [`@ineka/camera`](./packages/camera) | A camera that follows, zooms and shakes |
+| [`@ineka/howler`](./packages/howler) | Sound with [howler.js](https://howlerjs.com) |
+| [`@ineka/keyboard`](./packages/keyboard) | Keyboard input |
+| [`@ineka/gamepad`](./packages/gamepad) | Gamepad input |
+| [`@ineka/pointer`](./packages/pointer) | Mouse, touch and pen input |
+| [`@ineka/actions`](./packages/actions) | Named actions over any input device, that players can rebind |
+| [`@ineka/assets`](./packages/assets) | Loading files by name |
+| [`@ineka/collision`](./packages/collision) | Contacts, raycasts and moving against walls |
+| [`@ineka/physics`](./packages/physics) | Velocity, gravity and bounces |
+| [`@ineka/tween`](./packages/tween) | Animating values over time |
+| [`@ineka/scene`](./packages/scene) | Levels, saves and prefabs |
+| [`@ineka/editor`](./packages/editor) | An editor, debug layers and a console over the running game |
+| [`@ineka/test`](./packages/test) | Playing the game from a test, without a browser |
+| [`@ineka/agent`](./packages/agent) | AI agents that play the running game, and a chat in the editor |
 
 ## Contributing
 Any help and contribution is welcome, feel free to submit issues and/or contribute to the project.

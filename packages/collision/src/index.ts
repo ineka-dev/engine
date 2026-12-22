@@ -1,0 +1,51 @@
+import type { Plugin } from '@ineka/engine'
+import { CollisionWorld } from './CollisionWorld'
+import { drawColliders } from './debug'
+
+declare module '@ineka/engine' {
+  interface EngineContext {
+    /** What touches what. Read it with the functions of `@ineka/collision`. */
+    collision?: CollisionWorld
+  }
+}
+
+export { moveAndSlide } from './character'
+export type { CharacterHit, MoveResult } from './character'
+export { Collider } from './Collider'
+export type { CollisionWorld } from './CollisionWorld'
+export type { Contact, ContactPair, ContactPoint } from './ContactPair'
+export { forEachContact, forEachContactEnded, forEachContactStarted, isTouching } from './contacts'
+export type { ContactSide } from './contacts'
+export { queryArea, queryPoint, raycast } from './queries'
+export type { Area, FindOptions, RaycastHit } from './queries'
+
+/**
+ * A Plugin that finds which nodes with a `Collider` touch, at each fixed step, in a system named `collision`.
+ * It moves nothing by itself: see `@ineka/physics`, `moveAndSlide`, or react to the contacts.
+ *
+ * Any `fixed-step` system can read the contacts. One that runs after `collision` sees those of this step,
+ * and one that runs before it sees those of the last step.
+ *
+ * @example
+ * ```ts
+ * engine.use(collisionPlugin())
+ * engine.addSystem('fixed-step', () => {
+ *   forEachContactStarted(engine, Ball, Brick, (ball, brick) => destroyNode(engine, brick))
+ * }, { name: 'break-bricks', after: 'collision' })
+ * ```
+ */
+export function collisionPlugin(): Plugin {
+  return {
+    id: 'collision',
+    install(engine) {
+      const world = new CollisionWorld(engine)
+      engine.context.collision = world
+      engine.debugLayers.set('Colliders', drawColliders)
+      engine.addSystem('fixed-step', () => world.step(), { name: 'collision' })
+      return () => {
+        delete engine.context.collision
+        engine.debugLayers.delete('Colliders')
+      }
+    },
+  }
+}

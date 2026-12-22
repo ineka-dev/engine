@@ -1,0 +1,38 @@
+{
+  "name": "@ineka/engine",
+  "type": "module",
+  "version": "2.3.0",
+  "description": "A small and customizable game engine",
+  "author": "Colin Espinas",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ineka-dev/engine.git"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "typedoc": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "rolldown -c rolldown.config.ts -w",
+    "build": "rolldown -c rolldown.config.ts",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "rolldown": "^1.1.1",
+    "rolldown-plugin-dts": "^0.25.2",
+    "typescript": "~6.0.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "@ineka/howler",
+  "type": "module",
+  "version": "1.0.0",
+  "description": "HowlerJS integration for Ineka Engine",
+  "author": "Colin Espinas",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ineka-dev/engine.git",
+    "directory": "packages/howler"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "typedoc": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "rolldown -c rolldown.config.ts -w",
+    "build": "rolldown -c rolldown.config.ts",
+    "typecheck": "tsc -p ."
+  },
+  "peerDependencies": {
+    "@ineka/engine": "workspace:^",
+    "@types/howler": "^2.2.11",
+    "howler": "^2.2.4"
+  },
+  "peerDependenciesMeta": {
+    "@types/howler": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@ineka/engine": "workspace:*",
+    "@types/howler": "^2.2.11",
+    "howler": "^2.2.4",
+    "rolldown": "^1.1.1",
+    "rolldown-plugin-dts": "^0.25.2",
+    "typescript": "~6.0.3"
+  }
+}
