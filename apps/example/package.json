@@ -5,17 +5,29 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@ineka/actions": "workspace:*",
+    "@ineka/assets": "workspace:*",
+    "@ineka/camera": "workspace:*",
+    "@ineka/collision": "workspace:*",
+    "@ineka/editor": "workspace:*",
     "@ineka/engine": "workspace:*",
     "@ineka/gamepad": "workspace:*",
     "@ineka/howler": "workspace:*",
     "@ineka/keyboard": "workspace:*",
+    "@ineka/physics": "workspace:*",
     "@ineka/pixi": "workspace:*",
+    "@ineka/pointer": "workspace:*",
+    "@ineka/scene": "workspace:*",
+    "@ineka/tween": "workspace:*",
+    "howler": "^2.2.4",
     "pixi.js": "^8.1.1"
   },
   "devDependencies": {
-    "vite": "^5.2.11"
+    "typescript": "~6.0.3",
+    "vite": "^8.0.12"
   }
 }

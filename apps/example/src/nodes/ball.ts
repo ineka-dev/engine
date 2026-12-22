@@ -1,19 +1,20 @@
-import { Engine, createNode, Transform, Velocity } from '@ineka/engine'
-import { Render } from '@ineka/pixi'
-import * as PIXI from 'pixi.js'
-import { Collider } from '../traits/Collider'
-import { Ball } from '../traits/Tag'
+import { Collider } from '@ineka/collision'
+import { Name, Transform } from '@ineka/engine'
+import { Body } from '@ineka/physics'
+import { Shape } from '@ineka/pixi'
+import { definePrefab } from '@ineka/scene'
+import { Ball } from '../traits'
 
-export function createBall(engine: Engine, x: number, y: number) {
-  const graphics = new PIXI.Graphics()
-  graphics.circle(0, 0, 8)
-  graphics.fill(0xff0000)
+export const BALL_RADIUS = 8
 
-  return createNode(engine, [
-    Transform({ x, y }),
-    Render({ container: graphics }),
-    Velocity({ x: 300, y: -300 }),
-    Collider({ width: 16, height: 16 }),
-    Ball()
-  ])
-}
+export const BallPrefab = definePrefab({
+  traits: () => [
+    Name({ value: 'Ball' }),
+    Transform(),
+    Shape({ kind: 'circle', width: BALL_RADIUS * 2, height: BALL_RADIUS * 2, color: '#ff3b30' }),
+    Collider({ radius: BALL_RADIUS }),
+    // It bounces without losing any speed.
+    Body({ bounce: 1, friction: 0, lockRotation: true }),
+    Ball(),
+  ],
+})

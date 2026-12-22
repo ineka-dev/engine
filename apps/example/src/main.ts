@@ -1,51 +1,49 @@
+import { actionsPlugin } from '@ineka/actions'
+import { assetsPlugin, loadAssets } from '@ineka/assets'
+import { cameraPlugin } from '@ineka/camera'
+import { collisionPlugin } from '@ineka/collision'
+import { editorPlugin } from '@ineka/editor'
 import { Engine } from '@ineka/engine'
-import { pixiPlugin } from '@ineka/pixi'
+import { gamepadPlugin } from '@ineka/gamepad'
+import { howlerPlugin, soundLoader } from '@ineka/howler'
 import { keyboardPlugin } from '@ineka/keyboard'
-import { howlerPlugin } from '@ineka/howler'
+import { physicsPlugin } from '@ineka/physics'
+import { pixiPlugin } from '@ineka/pixi'
+import { pointerPlugin } from '@ineka/pointer'
+import { switchScene } from '@ineka/scene'
 import * as PIXI from 'pixi.js'
-import { defineSystem, Transform, Velocity } from '@ineka/engine'
+import { Gameplay } from './actions'
+import { Level } from './scenes/level'
 
-import { createPaddle } from './nodes/paddle'
-import { createBall } from './nodes/ball'
-import { createBricksLevel } from './nodes/brick'
-import { createWalls } from './nodes/walls'
-
-import { movementSystem } from './systems/movement'
-import { playerInputSystem } from './systems/playerInput'
-import { collisionSystem } from './systems/collision'
-
-async function main() {
-  const width = 800
-  const height = 600
-
-  // Setup standard PixiJS Application
+async function main(): Promise<void> {
   const app = new PIXI.Application()
-  await app.init({ width, height, backgroundColor: 0x1099bb })
+  await app.init({ width: 800, height: 600, backgroundColor: 0x1099BB, antialias: true })
   document.body.appendChild(app.canvas)
 
-  // Setup Ineka Engine
-  const engine = new Engine({
-    container: 'body'
-  })
+  const engine = new Engine()
 
-  // 1. Provision the Engine with Core Plugins
+  // What is seen and heard
   engine.use(pixiPlugin({ app }))
+  engine.use(cameraPlugin())
   engine.use(howlerPlugin())
-  engine.use(keyboardPlugin())
+  engine.use(assetsPlugin({ loaders: [soundLoader] }))
 
-  // 2. Add Game Logic Systems (run on fixed-rate logic ticks)
-  engine.addSystem('fixed-step', playerInputSystem(width))
-  engine.addSystem('fixed-step', movementSystem())
-  engine.addSystem('fixed-step', collisionSystem())
+  // What the player uses
+  engine.use(keyboardPlugin({ preventDefault: true }))
+  engine.use(gamepadPlugin())
+  engine.use(pointerPlugin())
+  engine.use(actionsPlugin([Gameplay]))
 
-  // 3. Create nodes (Level, Walls, Player, Ball)
-  createWalls(engine, width, height)
-  createBricksLevel(engine)
-  createPaddle(engine, width / 2, height - 30)
-  createBall(engine, width / 2, height - 60)
+  // How things move
+  engine.use(collisionPlugin())
+  engine.use(physicsPlugin({ gravity: 0 }))
 
-  // Start the engine loop
+  // Press F2 to open it. Production builds do not contain it.
+  engine.use(editorPlugin())
+
+  await loadAssets(engine, { hit: 'hit.wav', break: 'break.wav', lose: 'lose.wav' })
   engine.run()
+  await switchScene(engine, Level)
 }
 
 main()
