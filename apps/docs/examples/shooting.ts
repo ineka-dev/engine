@@ -28,7 +28,7 @@ const gunSystem = defineSystem([Gun, Transform], (engine, delta, id, gun, transf
   createNode(engine, [
     Bullet(),
     Transform({ x: transform.data.x[id] + 26, y: transform.data.y[id] }),
-    Shape({ width: 14, height: 5, cornerRadius: 2, color: '#ffb020' }),
+    Shape({ width: 14, height: 5, cornerRadius: 2, color: '#f5a524' }),
     Collider({ width: 14, height: 5, isSensor: true }),
     Velocity({ x: 640 }),
   ])
@@ -48,7 +48,7 @@ const spawnSystem = defineSystem([Spawner], (engine, delta, id, spawner) => {
   createNode(engine, [
     Enemy(),
     Transform({ x: 660, y: 30 + Math.random() * 300 }),
-    Shape({ width: 28, height: 28, cornerRadius: 6, color: '#f87171' }),
+    Shape({ width: 28, height: 28, cornerRadius: 6, color: '#e5484d' }),
     Collider({ width: 28, height: 28, isSensor: true }),
     Velocity({ x: -90 - Math.random() * 80 }),
   ])
@@ -79,7 +79,7 @@ export function setup(engine: Engine): void {
     Player(),
     Gun(),
     Transform({ x: 50, y: 180 }),
-    Shape({ width: 40, height: 22, cornerRadius: 8, color: '#d5dbe6' }),
+    Shape({ width: 40, height: 22, cornerRadius: 8, color: '#2b2f36' }),
   ])
   createNode(engine, [Spawner()])
 

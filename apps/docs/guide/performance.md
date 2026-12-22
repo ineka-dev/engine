@@ -6,13 +6,32 @@ description: Find what is slow, what each thing costs in milliseconds, and how t
 
 Most 2D games in a browser are slow because of what they draw, or because of one heavy system. Measure first, then change the slowest thing.
 
-<Example name="performance-crowd" keys="Space adds 500 squares. Find where your computer slows down" touch="Space" code="false" />
-
 ## Find the slow part
 
-Open the [editor](./editor) in your game and look at the graph of the toolbar. At 60 frames per second, a frame has 16.7 ms for everything. The performance window lists your systems and the time that each one takes.
+<Example name="crowd" code="false" keys="Press the wrench, then click the frame rate in the toolbar" />
 
-Then test on the slowest device you want to support. A phone from five years ago can need ten times longer than your computer.
+The Performance window of the [editor](./editor) lists the systems and the time that each one takes. In this game, `spread` takes about ten times longer than `chase`: it compares each enemy with all the others. Turn a system off to see what changes.
+
+At 60 frames per second, a frame has 16.7 ms for everything. Test on the slowest device you want to support: a phone from five years ago can need ten times longer than your computer.
+
+::: details What does the editor not count?
+The editor reads the clock before and after each system. Some of the work is elsewhere:
+
+- **The graphics card.** The `pixi` system prepares the orders, and the card draws after it returns. If your systems take 3 ms and the game still runs at 30 frames per second, look at the pixels: big transparent pictures over each other, filters, a canvas with too many pixels for the screen.
+- **The engine between two systems**: the updates of the queries, and the smooth movement described below.
+- **The garbage collector.** An object that you create for each node at each step ends as a pause of a few milliseconds, at any moment. Reuse arrays, and return numbers.
+
+The Performance tab of the browser sees all three. To log your systems without the editor, set `engine.profiler`:
+
+```ts
+engine.profiler = (system, milliseconds) => {
+  if (milliseconds > 4)
+    console.warn(`${system.name} took ${milliseconds.toFixed(1)} ms`)
+}
+```
+
+The engine calls it after each system, and measures nothing while it is `null`. Browsers round their clock, to 0.1 ms in Chrome and more in Firefox: average many frames before you compare two versions of a system.
+:::
 
 ## What things cost
 
@@ -29,18 +48,18 @@ We measured these on a fast desktop computer (Ryzen 7 7800X3D, Node.js 26). Each
 | 1,000 balls that bounce on each other | 1.4 ms |
 | 50 balls among 5,000 walls | 0.4 ms |
 
-Look at the second and the fourth lines. Ineka does not make your loops faster than objects would. With a few thousand nodes, you won't notice them.
+Ineka does not make your loops faster than objects would: compare the third and the fourth lines. With a few thousand nodes, you will not notice either of them.
 
 ## Smooth movement has a price
 
-The engine shows nodes between their last two fixed steps, so that they move without stutter on a 144 Hz screen. This takes more time than the movement itself:
+The engine shows nodes between their last two fixed steps, so that they move without stutter on a 144 Hz screen. It pays for the nodes that move:
 
 | Moving nodes | Whole frame | With `interpolate: false` |
 | --- | --- | --- |
-| 1,000 | 0.4 ms | 0.02 ms |
-| 10,000 | 3.8 ms | 0.16 ms |
+| 1,000 | 0.06 ms | 0.02 ms |
+| 10,000 | 0.65 ms | 0.18 ms |
 
-Below 2,000 moving nodes, leave it on. For a bullet storm, turn it off and move what the eye follows in a `step` system:
+Leave it on in most games. If you move tens of thousands of nodes, turn it off and move what the eye follows in a `step` system:
 
 ```ts
 const engine = new Engine({ interpolate: false })
@@ -48,35 +67,40 @@ const engine = new Engine({ interpolate: false })
 
 ## Write a faster system
 
-`defineSystem` calls a function for each node. When a system shows up in the profiler, write the loop yourself:
+`defineSystem` calls a function for each node. If a system is at the top of the list, [write the loop yourself](./queries#write-your-own-loop). It is about three times faster, and longer to read, so keep it for the one or two systems that need it.
 
-```ts
-engine.addSystem('fixed-step', (engine, delta) => {
-  const { traits: [transform, velocity], activeNodes, activeNodeCount } = engine.query(Transform, Velocity)
-  const { x, y } = transform.data
-  const { x: speedX, y: speedY } = velocity.data
+Then look at what the loop does:
 
-  for (let i = 0; i < activeNodeCount; i++) {
-    const id = activeNodes[i]
-    x[id] += speedX[id] * delta
-    y[id] += speedY[id] * delta
-  }
-}, { name: 'move' })
-```
+- **Take the arrays before the loop**, with `const { x, y } = transform.data`.
+- **Take the traits before the loop.** `engine.has(id, Frozen)` looks in a `Map` each time. Use `const frozen = engine.get(Frozen)`, then `frozen.hasNode(id)`.
+- **Create nothing inside.** `{ x, y }`, `[a, b].map(…)` and `` `${id}` `` create an object or a text at each turn.
+- **Compare squares** in place of `Math.hypot`, which is several times slower.
 
-This is about three times faster, and longer to read. Keep it for the one or two systems that need it. If your loop creates or destroys nodes, read [Create and destroy in a loop](./queries#create-and-destroy-in-a-loop) first.
+If it is still too slow, do less: fewer nodes, fewer times per second, or [`@ineka/collision`](./collision) in place of [all the pairs](./queries#write-your-own-loop).
 
 ## Draw less
 
-- **Put your images in one spritesheet.** PixiJS draws sprites that share a texture together.
-- **Change a `Text` when its value changes.** Each new string makes a new image of the text. The traits do this check for you if you write the same string again.
+- **Put your images in one spritesheet.** PixiJS sends sprites to the graphics card in groups. With a sheet, thousands of them leave in one group.
+- **Change a `Text` when its value changes.** Each new string makes a new image of the text. Writing the same string again costs nothing.
 - **Hide what is far away.** With a camera, set `Display.visible` to `0` for the rooms that the player has left, or destroy them.
+
+::: details What the renderer does for each node, at each frame
+A node with a `Sprite` has two PixiJS objects: a container, for its position and its children, and the sprite in it. At the end of each frame, the `pixi` system:
+
+1. compares each field of `Sprite`, `Shape` and `Text` with its value at the last frame, and only touches the PixiJS object if one has changed
+2. copies the position, the rotation and the scale of each node to its container
+3. asks PixiJS to draw
+
+Steps 1 and 2 also run for a node that is hidden or out of the view. `visible: false` saves step 3. For a level with 5,000 trees, destroy the rooms that are far, or draw the background as one picture.
+
+PixiJS puts sprites in one group while they use few different textures, up to 16 on most devices. A filter, a mask or another blend mode ends the group. Rectangles and circles join the groups too. Count the `drawElements` in a WebGL inspector such as Spector.js: under 100 for each frame, the groups are fine. The code is in [`stage.ts`](https://github.com/ineka-dev/engine/blob/main/packages/pixi/src/stage.ts).
+:::
 
 ## Check less
 
 - **Use layers for collisions.** Bullets that cannot hit each other should not test each other: see [Choose what touches what](./collision#choose-what-touches-what).
-- **Don't think at each step.** An enemy can look for the player five times per second, and nobody will notice. Keep a timer in its trait.
-- **Tell the engine your size.** `new Engine({ initialCapacity: 50_000 })` avoids a pause when the game passes 10,000 nodes. A small game can use `1000` and save memory.
+- **Think less often.** An enemy can look for the player five times per second. Keep a timer in its trait.
+- **Tell the engine your size.** `new Engine({ initialCapacity: 50_000 })` avoids a pause of a few milliseconds when the game passes 10,000 nodes. A small game can use `1000` and save memory.
 
 ## Keep it fast
 

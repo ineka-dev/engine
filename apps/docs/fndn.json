@@ -11,6 +11,7 @@
     "command-palette",
     "input",
     "kbd",
+    "switch",
     "tabs",
     "tooltip"
   ],
@@ -79,6 +80,9 @@
     "tabs/tabs.recipe.ts": "d7cca4377b22ba3f",
     "tooltip/Tooltip.vue": "b815825a953bf163",
     "tooltip/index.ts": "1ca2f4a9e4f63806",
-    "tooltip/tooltip.recipe.ts": "e82a7ce0eed1e381"
+    "tooltip/tooltip.recipe.ts": "e82a7ce0eed1e381",
+    "switch/Switch.vue": "dbe5b2464d924d55",
+    "switch/index.ts": "03a61a86c4bc0d6d",
+    "switch/switch.recipe.ts": "00f3ea4ac39b55a8"
   }
 }

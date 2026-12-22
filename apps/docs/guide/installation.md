@@ -39,7 +39,7 @@ import { Application } from 'pixi.js'
 import { setup } from './game'
 
 const app = new Application()
-await app.init({ width: 640, height: 360, backgroundColor: '#10141c', antialias: true })
+await app.init({ width: 640, height: 360, backgroundColor: '#f4f5f7', antialias: true })
 document.body.appendChild(app.canvas)
 
 const engine = new Engine()
@@ -48,11 +48,13 @@ await setup(engine)
 engine.run()
 ```
 
+To fill the window, write `pixiPlugin({ app, fitTo: window })`. The canvas grows, and your game still counts 640 by 360 pixels.
+
 Your game goes in `src/game.ts`:
 
-<Example name="hello" keys="This is what you should see" />
+<Example name="hello" keys="This is what you should see" try="set speed to 8" />
 
-The examples on this site all have this shape. Copy one into `src/game.ts` and it runs.
+The examples on this site all have this shape. Copy one into `src/game.ts`, install the packages that it imports, and it runs.
 
 ## Run it
 
@@ -63,7 +65,7 @@ npm run dev
 Open the address that Vite prints. Then change `speed: 2` to `speed: 8`, save, and look at the square.
 
 ::: tip You see nothing?
-Open the console of the browser (F12). Ineka prints an error once for each system that fails and keeps the game running, so a black screen often has an explanation there.
+Open the console of the browser (F12). Ineka prints an error once for each system that fails and keeps the game running, so an empty screen often has an explanation there.
 :::
 
 ## Add the editor
@@ -81,6 +83,21 @@ engine.use(editorPlugin())
 ```
 
 Press <kbd>F2</kbd> in the game to open it. When you build for release, your bundler picks an empty version of this package. [The editor guide](./editor) shows what it can do.
+
+::: details How does the editor stay out of the release?
+The [`package.json`](https://github.com/ineka-dev/engine/blob/main/packages/editor/package.json) of `@ineka/editor` has two entry points:
+
+```json
+{
+  "development": "./dist/index.js",
+  "default": "./dist/stub.js"
+}
+```
+
+Vite asks for the `development` condition while you work, and gets the editor. `vite build` does not, and gets `stub.js`, where `editorPlugin` installs nothing.
+
+Import `@ineka/editor/always` to ship the editor, for example in a build for your testers. With another bundler, add the `development` condition to its configuration. Without it, <kbd>F2</kbd> does nothing.
+:::
 
 ## Add packages as you need them
 

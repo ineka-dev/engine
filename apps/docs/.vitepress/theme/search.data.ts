@@ -1,5 +1,5 @@
 import type { SearchEntry } from './search'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { GUIDES } from '../nav.ts'
 
@@ -19,6 +19,8 @@ export default {
 function readGuides(): SearchEntry[] {
   return GUIDES.flatMap(({ items }) => items).flatMap(({ text: page, link }) => {
     const path = `${link}${link.endsWith('/') ? 'index' : ''}`
+    if (!existsSync(`${ROOT}${path}.md`))
+      return []
     const source = readFileSync(`${ROOT}${path}.md`, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '')
     const url = link.endsWith('/') ? link : `${link}.html`
     const entries: SearchEntry[] = [{ link: url, title: page, page, text: '' }]

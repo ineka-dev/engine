@@ -1,12 +1,12 @@
 ---
-description: Speed, gravity, bounces, pushes, and when to use moveAndSlide in its place
+description: Speed, gravity, bounces, pushes, when to use moveAndSlide in its place, and how the solver works
 ---
 
 # Physics
 
 `@ineka/physics` gives nodes a speed, and makes them fall, push each other and bounce.
 
-<Example name="physics-explosion" region="explosion" keys="Click to set off an explosion" />
+<Example name="physics" region="pile" keys="Click to push the balls" try="set BOUNCE to 1" />
 
 It needs [`@ineka/collision`](./collision), which finds what touches:
 
@@ -26,10 +26,9 @@ Gravity is in pixels per second squared, and 1000 is the default. Use `gravity: 
 
 ## Move a node in a straight line
 
-`Velocity` is a speed in pixels per second. A node that only has this goes through everything, and gravity does not pull it:
+`Velocity` is a speed in pixels per second. A node that only has this goes through everything, and gravity does not pull it. Use it for a bullet or a cloud:
 
 ```ts
-import { createNode, Transform } from '@ineka/engine'
 import { Velocity } from '@ineka/physics'
 
 const bullet = createNode(engine, [Transform({ x: 100 }), Velocity({ x: 0, y: -600 })])
@@ -37,11 +36,11 @@ const bullet = createNode(engine, [Transform({ x: 100 }), Velocity({ x: 0, y: -6
 engine.get(Velocity).data.x[bullet] = 50
 ```
 
-`angular` turns the node clockwise, in radians per second. The speed is in the world, whatever the node is attached to. The node also moves with its parent.
+`angular` turns the node clockwise, in radians per second.
 
 ## Make it solid
 
-Add a `Collider` for the shape, and a `Body`:
+Add a `Collider` for the shape, and a `Body` to make it fall and bounce:
 
 ```ts
 import { Collider } from '@ineka/collision'
@@ -56,24 +55,16 @@ const crate = createNode(engine, [
 
 A `Body` adds a `Velocity` when there is none. Walls and floors do not need a `Body`: a `Collider` is enough to stop the others.
 
-### Pick a type of body
-
-<Example name="physics-types" keys="Three planks and six crates" code="false" />
+A body has one of three types:
 
 | Type | |
 | --- | --- |
-| `dynamic` | Falls, gets pushed and bounces. This is the default, and the type of the crates |
+| `dynamic` | Falls, gets pushed and bounces. This is the default |
 | `kinematic` | Follows its `Velocity`, and pushes without being pushed: a lift |
 | `static` | Does not move. Use it for a wall with its own `bounce` or `friction` |
 
-The lift of this game is one line in a `fixed-step` system:
-
-```ts
-engine.get(Velocity).data.y[lift] = -Math.sin(time * 2) * 120
-```
-
-::: warning Drive a lift with its speed
-If you write the position of a lift, or move it with a [tween](./tween), the physics sees a speed of 0. The crates on it stay behind when it moves to the side. Change its `Velocity`.
+::: warning The crates stay behind when the lift moves
+You write the position of the lift, or move it with a [tween](./tween). The physics then sees a speed of 0, and does not carry what is on it. Change its `Velocity`.
 :::
 
 ### Let something fall without blocking the player
@@ -90,17 +81,15 @@ createNode(engine, [
   Body({ bounce: 0.3 }),
 ])
 
-// In a system. The player is a box of 24 by 34, in a layer other than 1.
-const { x, y } = engine.get(Transform).data
-for (const coin of queryArea(engine, { x: x[player], y: y[player], width: 24, height: 34 }, { mask: COIN }))
+// In a system. The player is in a layer other than 1.
+const area = { x: x[player], y: y[player], width: 24, height: 34 }
+for (const coin of queryArea(engine, area, { mask: COIN }))
   destroyNode(engine, coin)
 ```
 
 ## Tune how it feels
 
-<Example name="physics-bounce" region="again" keys="Space drops the balls again" touch="Space" />
-
-| Field | Default | |
+| Field of `Body` | Default | |
 | --- | --- | --- |
 | `bounce` | `0` | How much speed it keeps after a hit, from 0 to 1. The highest of the two nodes counts |
 | `friction` | `0.4` | From 0 (ice) to 1 and more. If one of the two nodes has 0, they slide |
@@ -109,31 +98,33 @@ for (const coin of queryArea(engine, { x: x[player], y: y[player], width: 24, he
 | `damping` | `0` | How fast it slows down by itself. With 1, about a third of the speed is left after a second |
 | `lockRotation` | `false` | Keeps the body from turning |
 
-A ball for [Breakout](./tutorial) keeps all of its speed with `Body({ bounce: 1, friction: 0 })` and a gravity of 0.
+The ball of [Breakout](./tutorial) keeps all of its speed with `Body({ bounce: 1, friction: 0 })` and a gravity of 0.
 
 ### Teleport a body
 
-Write the new place in `Transform`, then call `engine.snap`, as the code above does. Without it, the engine draws the way between the two places for one step. Set the speed to 0 as well, or the body arrives with the one it had.
+```ts
+engine.get(Transform).data.y[ball] = 50
+engine.get(Velocity).data.y[ball] = 0
+engine.snap(ball)
+```
+
+Without `engine.snap`, the engine draws the way between the two places for one step.
 
 ## Push a body
 
 ```ts
 import { applyForce, applyImpulse } from '@ineka/physics'
 
-// Once: a jump, a hit.
+// Once: a jump, a hit, an explosion.
 applyImpulse(engine, crate, 0, -400)
 
 // At each fixed step, for as long as it lasts: an engine, the wind.
 applyForce(engine, ship, 0, -500)
 ```
 
-| You want | Use |
-| --- | --- |
-| A hit, an explosion, a recoil | `applyImpulse` |
-| A rocket, the wind, a magnet | `applyForce`, at each fixed step |
-| An exact speed, whatever the mass | Write in `Velocity` |
+A heavy body changes less: with a mass of 2, a push of 400 adds 200 pixels per second. For an exact speed, whatever the mass, write in `Velocity`.
 
-A heavy body changes less. Both functions take a point in the world as well, `applyImpulse(engine, crate, 200, 0, x, y)`, to push a side of the body and make it turn. They only push `dynamic` bodies.
+Both functions take a point in the world as well, `applyImpulse(engine, crate, 200, 0, x, y)`, to push a side of the body and make it turn. They only push `dynamic` bodies.
 
 ## Run your systems at the right time
 
@@ -146,16 +137,29 @@ All of this happens in `fixed-step`, in this order:
 | `physics` | Solves the contacts, then moves the nodes |
 | Yours, with `after: 'physics'` | Reacting to contacts: score, sounds, destroying nodes |
 
-```ts
-engine.addSystem('fixed-step', () => {
-  forEachContactStarted(engine, Ball, Brick, (ball, brick) => {
-    destroyNode(engine, brick)
-  })
-}, { name: 'break-bricks', after: 'physics' })
-```
-
 ::: warning The ball goes through the brick it breaks
 Your system destroys the brick between `collision` and `physics`, so the ball has nothing left to bounce on. Add `after: 'physics'`.
+:::
+
+::: details How one step is solved, and what it costs
+`collision` finds the contacts once per step. `physics` then cuts the step into 4 smaller ones. In each of them:
+
+1. gravity changes the speeds;
+2. the solver applies the impulses of the last step again, which are nearly right for what is at rest;
+3. 2 passes over all the contacts correct the speeds, and push apart what is too deep;
+4. the solver adds up how far each body has moved;
+5. 2 more passes run without the push, so that it does not leave any speed behind.
+
+A pass looks at one contact at a time, and each correction disturbs the neighbors. These are sequential impulses with small steps and soft contacts, the same family as Box2D 3. Two things that Box2D has are missing here: solving on several threads, and sleep for the bodies at rest.
+
+The solver takes the contacts in the order in which they began. The same inputs give the same result on the same machine, which makes replays and tests possible.
+
+| Crates in piles of 5 | One step (Node.js, Ryzen 7 7800X3D) |
+| --- | --- |
+| 100 | 0.2 ms |
+| 1000 | 2.2 ms |
+
+A pile at rest costs as much as a pile that falls. When crates have landed for good, remove their `Body` and their `Velocity`: they become walls, which cost almost nothing. The source is in [`Solver.ts`](https://github.com/ineka-dev/engine/blob/main/packages/physics/src/Solver.ts).
 :::
 
 ## Physics or `moveAndSlide`?
@@ -168,9 +172,19 @@ Your system destroys the brick between `collision` and `physics`, so the ball ha
 
 ## Know the limits
 
-- A `dynamic` body stops where it first hits something and bounces at the next step. Thin walls stop it at any speed. Three things can still pass through: a body that turns fast, a sensor, and a `kinematic` node that moves more than its size in one step.
-- Stacks of about ten boxes stand still. Much higher ones can fall by themselves.
+- Thin walls stop a `dynamic` body at any speed. Three things can still pass through: a body that turns fast, a sensor, and a `kinematic` node that moves more than its size in one step.
+- Stacks of about ten boxes stand still. In our tests, a stack of 15 stood for 30 seconds and a stack of 20 fell.
 - Each body has one `Collider`. A shape on a child node blocks the others, but does not push its parent.
 - Shapes are boxes and circles. There are no joints, polygons or soft bodies.
 
 To see where nodes go, turn on the `Velocities` layer in the [editor](./editor).
+
+::: details Why a fast ball does not cross a thin wall
+At 100,000 pixels per second, a ball moves 1667 pixels per step. The contacts of this step know nothing about a wall that is 1000 pixels away.
+
+Before it moves the ball, the engine sweeps its shape along the way and computes the time of the first hit. The ball stops there and waits for the end of the step. The next step finds a contact, and the ball bounces with the speed that it had. It loses less than 1/60 second.
+
+The sweep uses the movement of one node seen from the other, so two bodies that cross each other also meet. It only follows straight movement: a long plank that spins can put its end through a wall, and the solver pushes it out after.
+
+A bullet that has a `Velocity` and a sensor moves without any of this. If it can jump over its target in one step, give it a `Body`, or a `raycast` between its two positions.
+:::

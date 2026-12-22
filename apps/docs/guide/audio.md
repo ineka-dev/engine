@@ -6,7 +6,7 @@ description: Sounds, music and volume, a sound at a place in the world, the firs
 
 `@ineka/howler` plays sounds and music with [howler](https://howlerjs.com). You can play a sound on its own, or attach it to a node that moves.
 
-<Example name="audio-effects" keys="Click the game, then press Left, Down or Right several times" touch="ArrowLeft ArrowDown ArrowRight" />
+<Example name="sound" keys="Click the game, then press Left, Down or Right" touch="ArrowLeft ArrowDown ArrowRight" code="false" />
 
 ```bash
 npm install @ineka/howler @ineka/assets howler
@@ -28,7 +28,7 @@ await loadAssets(engine, {
 playSound(engine, 'click')
 ```
 
-If you hear nothing, look at the console. A name that is not loaded gives one warning: `The sound "click" is not loaded: load it first with loadAssets, from @ineka/assets`.
+If you hear nothing, look at the console: a name that is not loaded gives a warning.
 
 ## Play a sound
 
@@ -36,7 +36,7 @@ If you hear nothing, look at the console. A name that is not loaded gives one wa
 playSound(engine, 'explosion', { volume: 0.8, rate: 0.9 + Math.random() * 0.2 })
 ```
 
-`rate` changes the speed and the pitch. A step or a shot that you hear 100 times a minute gets boring: give it a different `rate` each time, as in the game above.
+`rate` changes the speed and the pitch. For a sound that the player hears often, such as a step or a shot, give a different `rate` each time, as the example does.
 
 | Option | Default | |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ alarm?.stop({ fade: 1 }) // In one second
 The `Audio` trait gives a sound to a node, such as the motor of a car:
 
 ```ts
-import { Audio, isPlaying, pause, play, resume, stop } from '@ineka/howler'
+import { Audio, pause, play, resume, stop } from '@ineka/howler'
 
 const car = createNode(engine, [
   Transform({ x: 100 }),
@@ -71,26 +71,16 @@ const car = createNode(engine, [
 ])
 
 play(engine, car, { fade: 0.5 })
-pause(engine, car)
-resume(engine, car)
+engine.get(Audio).data.rate[car] = 0.5 + speed / maxSpeed // While it plays
 stop(engine, car)
 ```
 
-With `autoplay: true`, it starts as soon as the node exists and the sound is loaded.
-
-Change the volume, the rate or the loop while it plays, and the sound follows:
-
-```ts
-const audio = engine.get(Audio)
-audio.data.rate[car] = 0.5 + speed / maxSpeed
-```
+`pause` and `resume` work the same way. With `autoplay: true`, the sound starts as soon as the node exists and the file is loaded.
 
 If you call `play` on a node that already plays, a short sound goes on to its end under the new one. A sound that loops starts again.
 
-The trait holds plain values, so a scene file can save it. For a file that a single node uses, `sound('motor.mp3', { loop: true })` makes the trait and loads the file with it, without `@ineka/assets`. A scene file does not keep that one.
-
 ::: warning The sound of a node stops with it
-This is what you want for the motor of a car. An explosion must outlive its enemy, so play it without the node, at the place where the node was:
+An explosion must outlive its enemy, so play it without the node, at the place where the node was:
 
 ```ts
 const { worldX, worldY } = engine.get(Transform).data
@@ -103,8 +93,6 @@ destroyNode(engine, enemy)
 
 `playMusic` plays a sound in a loop, in place of the current music. One fades out while the other fades in:
 
-<Example name="audio-music" keys="Click the game to hear it. Space goes to the other place, M mutes" touch="Space KeyM" />
-
 ```ts
 import { playMusic, stopMusic } from '@ineka/howler'
 
@@ -113,17 +101,30 @@ playMusic(engine, 'cave', { fade: 3 }) // In three seconds. The default is one.
 stopMusic(engine)
 ```
 
-If you ask for the music that already plays, it goes on. Each level can ask for its own music, and two levels with the same one have no cut between them.
+If you ask for the music that already plays, it goes on. Two levels with the same music have no cut between them.
 
 `soundLoader` decodes a sound in memory. For a music of several minutes, give `playMusic` a `Howl` that reads the file while it plays:
 
 ```ts
 import { Howl } from 'howler'
 
-playMusic(engine, new Howl({ src: 'long.mp3', html5: true }))
+const theme = new Howl({ src: 'long.mp3', html5: true })
+playMusic(engine, theme)
 ```
 
 Keep this `Howl` in a variable if several levels ask for it: a new one is another music.
+
+::: details How much memory a sound takes
+The browser decodes a sound into 4 bytes for each sample of each channel, at the rate of the sound card. In stereo at 48,000 samples per second, that is 384 kB for each second:
+
+| Sound | Decoded |
+| --- | --- |
+| A step of 0.3 s, mono | 58 kB |
+| A jingle of 5 s, stereo | 1.9 MB |
+| A music of 3 minutes, stereo | 69 MB |
+
+In exchange, it starts at once and its loop has no gap. With `html5: true`, the browser reads the file bit by bit and keeps little of it. It starts later, may leave a short silence where it loops, and has no left and right. Take it for long music, and keep effects in memory, in mono when you can. [`unloadAssets`](./assets#change-level) frees the decoded sounds of a level.
+:::
 
 ## Set the volume
 
@@ -146,11 +147,34 @@ setVolume(engine, 0.7, 'voices')
 
 The engine does not remember these volumes for the next visit. [Save the progress](./saving) shows how to keep them.
 
+::: details What decides how loud a sound is
+Several volumes are multiplied, each of them from 0 to 1:
+
+```
+sound × group × main × fade × distance
+```
+
+With a `Howl` of your own, its volume is one more factor. A mute counts as 0, and the sound goes on in silence.
+
+The `howler` system computes this at the end of each frame, and only tells howler what has changed. `setVolume`, `setMuted` and a pause apply at once, because a tab in the background has no next frame.
+
+Fades use real time, so a music fades at the same speed in slow motion. They are straight lines: in the middle of a crossfade, each music is at half of its volume, and the total is about 3 dB lower than at the ends.
+
+The number of sounds has no limit, and they are added together. Fifty explosions in one frame are louder than what the sound card accepts, and you hear a crackle. Keep the sounds that `playSound` returns, and start a new one only while fewer than six or so have `isEnded` at `false`.
+
+Source: [`Voice.ts`](https://github.com/ineka-dev/engine/blob/main/packages/howler/src/Voice.ts).
+:::
+
 ## Place a sound in the world
 
-Give a `range` to a node, and its sound follows its position. It gets quieter with the distance, down to silence at the end of the range, and comes from the left or from the right.
+Give a `range` to a node, and its sound follows its position. It gets quieter with the distance, down to silence at the end of the range, and comes from the left or from the right:
 
-<Example name="audio-radio" region="radio" keys="Click the game, then walk around the radio with the arrows. Best with headphones" touch="ArrowLeft ArrowUp ArrowDown ArrowRight" />
+```ts
+const radio = createNode(engine, [
+  Transform({ x: 320, y: 180 }),
+  Audio({ asset: 'song', loop: true, autoplay: true, range: 280 }),
+])
+```
 
 `range` is in world units. `playSound` can do the same with `at`, and its range is `1000` if you do not give one:
 
@@ -158,18 +182,9 @@ Give a `range` to a node, and its sound follows its position. It gets quieter wi
 playSound(engine, 'explosion', { at: { x: 200, y: 80 }, range: 1500 })
 ```
 
-The player listens from the center of the view, which is right for a camera that follows the character. If your camera stays still, listen from a node with `setListener(engine, player)`, as this game does.
+The player listens from the center of the view, which is right for a camera that follows the character. If your camera stays still, listen from a node with `setListener(engine, player)`.
 
-The effect on the left and right does not work with `html5: true`. For something else, such as the 3D sound of howler, place the sounds yourself:
-
-```ts
-engine.use(howlerPlugin({
-  syncSpatial: (nodeId, howl, soundId) => {
-    if (soundId !== -1)
-      howl.pos(transform.data.worldX[nodeId] / 100, 0, 0, soundId)
-  },
-}))
-```
+The effect on the left and right does not work with `html5: true`. To place the sounds yourself, for example with the 3D sound of howler, give `syncSpatial` to `howlerPlugin`.
 
 ## Pause the game
 

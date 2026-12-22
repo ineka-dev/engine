@@ -16,6 +16,7 @@ const isMenuOpen = defineModel<boolean>('menu', { required: true })
 const route = useRoute()
 const links = [
   { text: 'Guides', link: '/guide/', start: '/guide/' },
+  { text: 'Playground', link: '/playground.html', start: '/playground' },
   { text: 'API', link: '/api/', start: '/api/' },
 ]
 const isCurrent = (start: string): boolean => route.path.startsWith(withBase(start))
@@ -54,12 +55,12 @@ function onKey(event: KeyboardEvent): void {
         </template>
       </Button>
       <a :href="withBase('/')" class="flex shrink-0 items-center gap-2 rounded-control text-ink no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
-        <Logo class="h-5" /><span class="text-lg font-semibold tracking-tight">Ineka</span>
+        <Logo class="h-5" /><span class="text-lg font-semibold tracking-tight max-sm:sr-only">Ineka</span>
       </a>
-      <nav aria-label="Main" class="flex items-center gap-1 ps-1 md:ps-3">
+      <nav aria-label="Main" class="flex min-w-0 items-center overflow-x-auto [scrollbar-width:none] sm:gap-1 md:ps-3">
         <a
           v-for="item in links" :key="item.link" :href="withBase(item.link)" :aria-current="isCurrent(item.start) ? 'true' : undefined"
-          class="rounded-control px-2 py-1 text-sm font-medium text-ink-2 no-underline hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent aria-[current=true]:text-ink"
+          class="shrink-0 rounded-control px-1.5 py-1 text-sm sm:px-2 font-medium text-ink-2 no-underline hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent aria-[current=true]:text-ink"
         >{{ item.text }}</a>
       </nav>
 

@@ -4,15 +4,15 @@ description: Your own loops, finding one node, creating and destroying in a loop
 
 # Queries and systems
 
-A query is the list of nodes that have the traits you ask for. [Nodes, traits and systems](./concepts) shows how `defineSystem` goes through that list for you. This page is for the day you need the list itself: to compare nodes, to find one of them, or to create and destroy them on the way.
+A query is the list of the nodes that have some traits: all the enemies, or everything that has a speed. `defineSystem` goes through this list for you, see [Nodes, traits and systems](./concepts). Use the list yourself to compare nodes with each other, to find one of them, or to stop before the end.
 
-<Example name="queries-crowd" region="spread" keys="Arrows move the blue one. The red ones follow you and push each other apart" touch="ArrowLeft ArrowRight ArrowUp ArrowDown" />
+<Example name="crowd" region="spread" keys="The arrows move the blue circle" try="change / 2 to / 40, and the enemies pile up" touch="ArrowLeft ArrowRight ArrowUp ArrowDown" />
 
-`defineSystem` gives you one node at a time. Here each enemy looks at all the other ones, so the system is a plain function with two loops.
+All the enemies walk to the player. This system keeps them apart: it compares each enemy with each other one. `defineSystem` gives you one node at a time, so the system is a plain function with two loops.
 
 ## Write your own loop
 
-`engine.query` takes traits and returns a `Query`:
+`engine.query` takes traits and returns a `Query`. This loop moves each node that has a position and a speed:
 
 ```ts
 import type { Engine } from '@ineka/engine'
@@ -37,29 +37,37 @@ export function movementSystem(engine: Engine, delta: number): void {
 | `traits` | The data of the traits, in the order you asked for them |
 | `matches(id)` | Whether a node has all these traits at this moment |
 
-You can call `engine.query` in each frame. The engine builds the list the first time, keeps it, and updates it when a node gains or loses one of the traits. No search happens after that.
+You can call `engine.query` in each frame. The engine builds the list once, then updates it when a node gains or loses one of the traits.
 
 ::: warning Stop at activeNodeCount
-`activeNodes` is longer than the list: it has room for all the nodes of the engine. A `for…of` loop would go on into old numbers. The order of the nodes also changes when one of them leaves, so do not rely on it.
+`activeNodes` has room for all the nodes of the engine, and old numbers stay after the end of the list. Do not use `for…of`. The order also changes when a node leaves, so do not rely on it.
 :::
 
-### Which one is faster?
+::: details How many nodes can you compare with each other?
+The two loops of the example make `n × (n - 1) / 2` comparisons: 4,005 for its 90 enemies, and 499,500 for 1,000. Measured on a Ryzen 7 7800X3D, for each step:
 
-Your own loop is, because it saves one function call for each node. On a Ryzen 7 7800X3D with Node 26, moving 10,000 nodes takes 0.028 ms with the loop above and 0.085 ms with `defineSystem`. A frame at 60 Hz lasts 16.7 ms, so choose the one that reads better. [Performance](./performance) shows how to measure your game.
+| Nodes | With `Math.hypot` | With squares |
+| --- | --- | --- |
+| 100 | 0.15 ms | 0.03 ms |
+| 300 | 1.4 ms | 0.15 ms |
+| 1,000 | 20 ms | 1.5 ms |
 
-## Pick the right tool
+`Math.hypot` guards against overflow, and this care is slow. Compare the squares, and take the root of the few pairs that are close:
 
-| You want | Use |
-| --- | --- |
-| The same thing for each node | `defineSystem` |
-| To compare nodes with each other, or to stop early | Your own loop |
-| The player, the ball, the camera | The first node of a query, see below |
-| The nodes with one trait and without another | A loop, and `hasNode` to skip some |
-| What touches what | [`@ineka/collision`](./collision), which does not check each pair |
+```ts
+const [awayX, awayY] = [x[b] - x[a], y[b] - y[a]]
+const square = awayX * awayX + awayY * awayY
+if (square === 0 || square >= SIZE * SIZE)
+  continue
+const distance = Math.sqrt(square)
+```
+
+Past a few hundred nodes, give them a `Collider` and read their contacts. [`@ineka/collision`](./collision) keeps shapes in a grid and compares each one with its neighbours.
+:::
 
 ## Find one node
 
-There is one player. Ask for the query and take the first node:
+For the player, the ball or the camera, take the first node of a query:
 
 ```ts
 const players = engine.query(Transform, Player)
@@ -68,98 +76,115 @@ if (players.activeNodeCount === 0)
 const player = players.activeNodes[0]
 ```
 
-Keep the check on `activeNodeCount` if the player can die. In an empty query, `activeNodes[0]` still holds a number: the last player, or `0`, which is the root node.
+Keep the check if the player can die. In an empty query, `activeNodes[0]` still holds a number: the last player, or `0`, which is the root node.
 
 ## Read several queries
 
-A system can ask for as many queries as it needs. This one gives each tower the closest enemy:
+A system can use as many queries as it needs. This one turns each cannon to the closest enemy:
 
 ```ts
 function aimSystem(engine: Engine): void {
-  const towers = engine.query(Transform, Tower)
+  const cannons = engine.query(Transform, Cannon)
   const enemies = engine.query(Transform, Enemy)
   const { x, y, rotation } = engine.get(Transform).data
   const hidden = engine.get(Hidden)
 
-  for (let i = 0; i < towers.activeNodeCount; i++) {
-    const tower = towers.activeNodes[i]
-    let closest = NO_NODE
-    let shortest = 200 // The range of a tower, in pixels.
+  for (let i = 0; i < cannons.activeNodeCount; i++) {
+    const cannon = cannons.activeNodes[i]
+    let [closest, shortest] = [NO_NODE, 200]
     for (let j = 0; j < enemies.activeNodeCount; j++) {
       const enemy = enemies.activeNodes[j]
-      const distance = Math.hypot(x[enemy] - x[tower], y[enemy] - y[tower])
-      if (distance < shortest && !hidden.hasNode(enemy)) {
-        closest = enemy
-        shortest = distance
-      }
+      const distance = Math.hypot(x[enemy] - x[cannon], y[enemy] - y[cannon])
+      if (distance < shortest && !hidden.hasNode(enemy))
+        [closest, shortest] = [enemy, distance]
     }
     if (closest !== NO_NODE)
-      rotation[tower] = Math.atan2(y[closest] - y[tower], x[closest] - x[tower])
+      rotation[cannon] = Math.atan2(y[closest] - y[cannon], x[closest] - x[cannon])
   }
 }
 ```
 
-`engine.get(Transform)` gives the data of a trait for all nodes, whichever query they come from. `NO_NODE` is `-1`, the number that no node has.
+`engine.get(Transform)` gives the data of a trait for all nodes, whichever query they come from. `NO_NODE` is `-1`, a number that no node has.
 
-There is no query for "without a trait". `hidden.hasNode(enemy)` does that job inside the loop.
+There is no query for "without a trait". Check it in the loop with `hasNode`, as above.
 
 ## Create and destroy in a loop
 
-<Example name="queries-fireworks" region="explode" keys="Each rocket destroys itself and creates 40 sparks, inside the loop over the rockets" />
+You can create and destroy nodes in the middle of a loop. Here, each rocket replaces itself with 30 sparks:
 
-A query does not change while a system runs. You can create nodes, destroy them, and add or remove traits in the middle of a loop. The engine updates the queries when the system ends, and the new sparks then join them.
+```ts
+const rocketSystem = defineSystem([Rocket, Transform], (engine, delta, id, rocket) => {
+  rocket.data.fuse[id] -= delta
+  if (rocket.data.fuse[id] > 0)
+    return
+  const { x, y } = engine.get(Transform).data
+  const place = { x: x[id], y: y[id] }
+  destroyNode(engine, id)
+  for (let i = 0; i < 30; i++)
+    createNode(engine, [Spark(), Transform(place)])
+})
+```
 
-The data does change at once. If an earlier turn of your loop destroyed a node, `defineSystem` skips it for you. In your own loop, ask `matches`:
+Queries do not change while a system runs. The engine updates them when it ends, and the sparks then join their queries.
+
+The data changes at once. If an earlier turn of the loop has destroyed a node, `defineSystem` skips it for you. In your own loop, ask `matches`:
 
 ```ts
 for (let i = 0; i < bombs.activeNodeCount; i++) {
   const bomb = bombs.activeNodes[i]
-  if (!bombs.matches(bomb))
-    continue // Another bomb has destroyed it in this loop.
-  explode(engine, bomb)
+  if (bombs.matches(bomb))
+    explode(engine, bomb) // It can destroy other bombs.
 }
 ```
 
-The count waits for the end of the system too. After you destroy the last ball, `activeNodeCount` still says 1. You have two ways to know that it is gone:
+After you destroy the last ball, `activeNodeCount` of the query is still 1 until the system ends. `engine.get(Ball).activeNodeCount`, the count of the trait, changes at once.
 
-- Count in a system that runs after the one that destroys.
-- Read `engine.get(Ball).activeNodeCount`, the count of the trait itself, which changes at once.
+In an event listener or a timer, there is no system to wait for: queries change at each `createNode` and `destroyNode`. Put your loop in `engine.batch(() => { … })` to get the same protection.
 
-::: tip Outside of a system
-In an event listener or a timer, queries change at each `createNode` and `destroyNode`. Put your loop in `engine.batch(() => { … })` to get the same protection there.
+::: details What happens at the end of a system
+The engine keeps the numbers of the nodes that have gained or lost a trait. When the system returns, it compares each of them with each query, which takes one operation on bits. It then adds the node to the list, or puts the last node of the list in its place.
+
+The numbers of destroyed nodes come back into use at the same moment. Inside one system, node 12 is the same node from the first line to the last.
+
+| Where you change a node | The data | The queries |
+| --- | --- | --- |
+| In a system | At once | At the end of the system |
+| In `engine.batch` | At once | At the end of the outermost batch |
+| Elsewhere | At once | At once |
+
+When the game goes past `initialCapacity`, 10,000 nodes by default, the engine replaces all its arrays with bigger ones. A `const { x } = transform.data` from before then points to an old array. In a loop that creates many nodes, read `transform.data` again after you create some.
+
+The code is in [`Engine`](https://github.com/ineka-dev/engine/blob/main/packages/engine/src/core/Engine.ts) and [`Query`](https://github.com/ineka-dev/engine/blob/main/packages/engine/src/core/Query.ts).
 :::
-
-If one system creates thousands of nodes, read `transform.data.x` again after you create some. The engine replaces its arrays with bigger ones when the game goes past `initialCapacity`, 10,000 nodes by default, and a `const { x } = transform.data` from before would point to the old one.
 
 ## Decide which system runs first
 
-Systems of one phase run in the order you add them. Both rings below follow their ball with the same code. The system of the red ring runs too early and copies the position of the previous step:
+Systems of one phase run in the order you add them. The order matters when one reads what another writes: a label that follows a ship before the ship has moved is always one step late.
 
-<Example name="queries-order" region="order" keys="The red ring is one step late: up to 17 pixels at this speed" />
-
-Name your systems, and tell which one comes first with `before` and `after`. Each takes a name or a list of names. The order in which you add them no longer matters:
+Name your systems, and place them with `before` and `after`. Each takes a name or a list of names:
 
 ```ts
+engine.addSystem('fixed-step', followSystem, { name: 'follow', after: 'movement' })
 engine.addSystem('fixed-step', scoreSystem, { name: 'score', after: ['movement', 'collision'] })
 ```
 
-The packages name their systems too: `before: 'collision'` and `after: 'physics'` are the two that you will need most, see [Physics](./physics).
+The packages name their systems too. You will need `before: 'collision'` and `after: 'physics'` the most, see [Physics](./physics).
 
-A name that nothing has is accepted, so that a plugin can mention one that you may not use. The console warns you when it looks like a mistake:
+You can name a system that does not exist, so that a plugin works with or without another one. The console warns you when it looks like a mistake:
 
 ```text
 System wind runs before "movment", which does not exist: did you mean "movement"?
 System glow cannot run after movement: it is in the step phase, and movement in the fixed-step phase
 ```
 
-If `a` waits for `b` and `b` waits for `a`, `addSystem` throws.
+If `a` waits for `b` and `b` waits for `a`, `addSystem` throws. `engine.systems` lists the systems in the order they run.
 
 ### Phases
 
-`before` and `after` work inside one phase. The phases have an order of their own: `input`, `fixed-step`, `step`, `transform`, `render`. [Pick a phase](./concepts#pick-a-phase) tells what goes where. Two facts matter once you write your own loops:
+`before` and `after` work inside one phase. The phases have an order of their own: `input`, `fixed-step`, `step`, `transform`, `render`. [Pick a phase](./concepts#pick-a-phase) tells what goes where.
 
 - A frame can run `fixed-step` zero, one or several times, to keep 60 steps per second on any screen.
-- `engine.pause()` stops `fixed-step` and `step`. The other three go on, so that a paused game still draws and still reads the keys.
+- `engine.pause()` stops `fixed-step` and `step`. The other phases go on, so a paused game still draws and reads the keys.
 
 ## Turn a system off
 
@@ -172,13 +197,11 @@ gravity.enabled = false // Skip it for now.
 engine.removeSystem(gravity)
 ```
 
-If a system throws, the engine reports it once in the console and in the `error` event, then the game goes on. The system runs again at the next frame.
+If a system throws, the engine reports it once in the console and in the `error` event. The game goes on, and the system runs again at the next frame.
 
 ## Teleport without a slide
 
-`fixed-step` runs 60 times per second. On a 144 Hz screen, some frames have no step, and what you move there would stutter. The engine draws these nodes between their last two positions, up to one step late. Your systems read the real positions; the `render` phase alone sees the ones in between.
-
-After a teleport, call `engine.snap`, or the player sees the node cross the screen during one step:
+The engine draws a node between its last two positions, so that `fixed-step` looks smooth on a 144 Hz screen. A node that you send to another place would slide across the screen for one step. Call `engine.snap` to avoid it:
 
 ```ts
 transform.data.x[player] = checkpoint.x
@@ -186,8 +209,8 @@ transform.data.y[player] = checkpoint.y
 engine.snap(player)
 ```
 
-`new Engine({ interpolate: false })` turns this off for the whole game.
+Your systems always read the real positions, except in the `render` phase. [One frame](./architecture#one-frame) has the details.
 
-The engine also computes the world positions, `worldX` and `worldY`, once per frame. If a `fixed-step` system has to read where a child node has just moved, call `engine.updateWorldTransforms()` first.
+The engine computes the world positions, `worldX` and `worldY`, once per frame. If a `fixed-step` system has to read where a child node has just moved, call `engine.updateWorldTransforms()` first.
 
 Once several of your systems belong together, [make a plugin of them](./plugins).

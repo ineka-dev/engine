@@ -1,187 +1,166 @@
 ---
-description: "Build a Breakout in six steps: input, collision, physics, scenes, score and lives"
+description: "Build a Breakout in four steps: input, physics, collisions, then a scene with score and lives"
 ---
 
 # Your first game
 
-You will build a Breakout in six short steps. You can play the game at the end of each one.
+You will build a Breakout in four steps, and you can run it at the end of each one.
 
-<Example name="breakout-6" keys="Arrows move, Space launches" touch="ArrowLeft ArrowRight Space" code="false" />
+<Example name="breakout" keys="Arrows move the paddle, Space launches the ball" touch="ArrowLeft ArrowRight Space" code="false" />
 
-Before you start, [create a project](./installation). You also need a few more packages:
+[Create a project](./installation) first, then add the packages of this game:
 
 ```bash
-npm install @ineka/keyboard @ineka/collision @ineka/physics @ineka/scene @ineka/tween @ineka/camera
+npm install @ineka/keyboard @ineka/collision @ineka/physics @ineka/scene
 ```
 
 You write everything in `src/game.ts`. The view is 640 pixels wide and 360 high, with (0, 0) at the top left. `y` grows downwards.
 
 ## 1. A paddle that moves
 
-Replace `src/game.ts` with this:
-
-<Example name="breakout-1" keys="Left and right arrows" touch="ArrowLeft ArrowRight" />
-
-`Paddle` is a **trait**: data for one kind of thing, here its speed. `createNode` makes a **node** from a list of traits. `Transform` holds its position, and `Shape` draws a rectangle centered on it.
-
-`paddleSystem` is a **system**. The engine calls it for each node that has a `Transform` and a `Paddle`. It reads the keys and changes `x`, and `Math.max` with `Math.min` keep the paddle on the screen.
-
-`delta` is the time since the last run, in seconds. The speed is 450 pixels per second, on any computer.
-
-## 2. A ball that bounces
-
-You could compute the bounces yourself. The collision and physics packages do it for you, so install their plugins at the top of `setup`:
+Replace `src/game.ts` with these imports and constants:
 
 ```ts
-import { Collider, collisionPlugin } from '@ineka/collision'
-import { Body, physicsPlugin, Velocity } from '@ineka/physics'
+import type { Engine } from '@ineka/engine'
+import { Collider } from '@ineka/collision'
+import { createNode, defineSystem, defineTrait, Transform } from '@ineka/engine'
+import { isKeyDown, keyboardPlugin } from '@ineka/keyboard'
+import { Shape } from '@ineka/pixi'
 
-engine.use(collisionPlugin())
-engine.use(physicsPlugin({ gravity: 0 }))
+const WIDTH = 640
+const HEIGHT = 360
 ```
 
-Give the paddle a `Collider({ width: 90, height: 14 })`, so that the ball can hit it. Then add a trait for the ball and a function for the walls, above `setup`:
+Add the paddle below:
+
+<Example name="breakout" region="paddle" game="false" />
+
+End the file with `setup`, which starts the game:
 
 ```ts
-const Ball = defineTrait({}, { name: 'Ball' })
-
-function createWall(engine: Engine, x: number, y: number, width: number, height: number): void {
-  createNode(engine, [Transform({ x, y }), Collider({ width, height })])
+export function setup(engine: Engine): void {
+  engine.use(keyboardPlugin({ preventDefault: true }))
+  createPaddle(engine)
+  engine.addSystem('fixed-step', paddleSystem, { name: 'paddle' })
 }
 ```
 
-Create both in `setup`, after the paddle:
+Run it and press the arrow keys.
 
-<Example name="breakout-2" region="ball" keys="The ball leaves through the bottom. Restart with the round arrow" touch="ArrowLeft ArrowRight" />
+- `createNode` puts a thing in the game: a **node**. You describe it with a list of **traits**. `Transform` is its position, `Shape` draws it, and `Collider` is what the ball will bounce on.
+- `Paddle` is a trait of your own. It holds a speed.
+- `paddleSystem` is a **system**. The engine calls it 60 times per second, for each node that has a `Transform` and a `Paddle`.
+- `delta` is the time since the last run, in seconds. The paddle moves 450 pixels per second.
 
-A `Collider` is a solid shape. A `Body` makes the node react when it hits one: with `bounce: 1` and `friction: 0`, the ball keeps all of its speed. `Velocity` is that speed, in pixels per second.
+## 2. A ball that bounces
 
-The walls have no `Shape`, so you don't see them. They are 100 pixels thick and stand out of the view.
+Add these names to your imports:
 
-::: tip Say who goes first
-The paddle now matters to the physics, so add it before: `{ name: 'paddle', before: 'collision' }`. The ball then hits the paddle where you see it.
-:::
+```ts
+import type { NodeId } from '@ineka/engine'
+import { collisionPlugin } from '@ineka/collision'
+import { isKeyPressed } from '@ineka/keyboard'
+import { Body, physicsPlugin, Velocity } from '@ineka/physics'
+```
+
+The ball waits on the paddle until the player presses Space:
+
+<Example name="breakout" region="ball" game="false" />
+
+A `Body` makes a node react when it hits a `Collider`. With `bounce: 1` and `friction: 0`, the ball keeps all of its speed. `Velocity` is that speed, in pixels per second, and `Body` adds it to the node for you.
+
+The ball needs walls. They have no `Shape`, because they stand out of the view:
+
+<Example name="breakout" region="walls" game="false" />
+
+Install the two plugins and create the new nodes:
+
+```ts
+export function setup(engine: Engine): void {
+  engine.use(keyboardPlugin({ preventDefault: true }))
+  engine.use(collisionPlugin()).use(physicsPlugin({ gravity: 0 }))
+  createPaddle(engine)
+  createBall(engine)
+  createWalls(engine)
+  engine.addSystem('fixed-step', paddleSystem, { name: 'paddle', before: 'collision' })
+  engine.addSystem('fixed-step', ballSystem, { name: 'ball', before: 'collision' })
+}
+```
+
+`before: 'collision'` moves the paddle first, so that the ball hits it where the player sees it. There is no wall at the bottom. When the ball is gone, reload the page.
 
 ## 3. Bricks that break
 
-Another trait, and a loop:
+<Example name="breakout" region="bricks" game="false" />
 
-<Example name="breakout-3" region="bricks" keys="Break a few bricks" touch="ArrowLeft ArrowRight" />
-
-`Brick` has no data. It says what the node is, and that is what you need for the rule. Call `createBricks(engine)` in `setup`, then write the rule at the end:
+`Brick` has no data. It says what the node is, and a rule can use that. Import `destroyNode` from `@ineka/engine` and `forEachContactStarted` from `@ineka/collision`, then add this at the end of `setup`:
 
 ```ts
-engine.addSystem('fixed-step', (engine) => {
-  forEachContactStarted(engine, Ball, Brick, (ball, brick) => {
+createBricks(engine)
+engine.addSystem('fixed-step', () => {
+  forEachContactStarted(engine, Ball, Brick, (_, brick) => {
     destroyNode(engine, brick)
   })
 }, { name: 'rules', after: 'physics' })
 ```
 
-Read it as a sentence: when a ball starts to touch a brick, destroy the brick. The rule runs after `physics`, because the ball has to bounce on the brick before it goes.
+When a ball starts to touch a brick, the brick is destroyed. The rule runs after `physics`, because the ball has to bounce on the brick before the brick goes.
 
-## 4. Aim and launch
+::: details What happens between the hit and the broken brick?
+In each fixed step of 1/60 of a second, the systems run in this order:
 
-The game is hard to enjoy so far, since you have no control over the ball. Two changes fix that.
-
-First, the ball waits on the paddle until you press Space. Give `Ball` a field with `defineTrait({ isHeld: true }, { name: 'Ball' })`, start with a `Velocity()` of zero, and add this system:
-
-<Example name="breakout-4" region="ball" keys="Space launches the ball" touch="ArrowLeft ArrowRight Space" />
-
-A ball that falls under the screen goes back to the paddle, thanks to the first test. Notice that a boolean is stored as `0` or `1`.
-
-Second, the place where the ball hits the paddle decides the angle. Add this to your rules:
-
-```ts
-// From -1 at the left end of the paddle to 1 at its right end.
-forEachContactStarted(engine, Ball, Paddle, (ball, paddle) => {
-  const { x } = engine.get(Transform).data
-  shoot(engine, ball, (x[ball] - x[paddle]) / 45)
-})
+```txt
+paddle, ball   read the keys
+collision      finds the pairs of nodes that touch
+physics        bounces what touches, then moves what has a speed
+rules          your code
 ```
 
-Add the new system after the rules, with `engine.addSystem('fixed-step', ballSystem, { name: 'ball', after: 'rules' })`.
+A hit takes two steps. In the first one, `physics` moves the ball and stops it at the surface of the brick, even if its speed would carry it to the other side. In the second one, `collision` finds that the two nodes touch, `physics` turns the speed around, and `rules` destroys the brick.
 
-Play it. You can now aim at the last brick, and miss it.
+If your rule ran between `collision` and `physics`, the brick would be gone before the bounce, and the ball would go straight on.
 
-## 5. Score, lives, and a new game
+`forEachContactStarted` gives each pair once, at the step where the contact begins. To print the order of your systems, use `engine.systems.map(system => system.name)`.
+:::
 
-To start again, you must remove all the nodes and create new ones. A **scene** does this for you: what you create in its `enter` function goes away when it ends.
+## 4. Score, lives and a new game
 
-Move the content of `setup` into a scene, and leave the plugins where they are:
+To start again, you must remove all the nodes and create new ones. A **scene** does this for you: what its `enter` function creates goes away when the scene ends.
+
+Import `Text` from `@ineka/pixi`, and `defineScene`, `restartScene` and `switchScene` from `@ineka/scene`. Then move the content of `setup` into a scene:
+
+<Example name="breakout" region="level" game="false" />
+
+The rules have grown:
+
+- The place where the ball hits the paddle decides its angle, so the player can aim.
+- A ball that falls costs a life and goes back to the paddle. A boolean is stored as `0` or `1`: you write `isHeld[ball] = 1`.
+- `restartScene` calls `enter` again after the last life or the last brick. The score starts from 0, since `enter` creates it.
+
+`setup` keeps the plugins and starts the scene:
 
 ```ts
-const Level = defineScene({
-  name: 'level',
-  enter(engine) {
-    // The paddle, the ball, the bricks, the walls and the systems
-  },
-})
-
 export function setup(engine: Engine): void {
   engine.use(keyboardPlugin({ preventDefault: true }))
-  engine.use(collisionPlugin())
-  engine.use(physicsPlugin({ gravity: 0 }))
-
+  engine.use(collisionPlugin()).use(physicsPlugin({ gravity: 0 }))
   void switchScene(engine, Level)
 }
 ```
 
-The score and the lives are two variables at the top of `enter`. A node with a `Text` shows them:
+::: details Why not let the physics choose the angle?
+With a bounce of 1 and no friction, the ball leaves the paddle at the angle it came with, and the player cannot aim.
 
-```ts
-const score = 0
-const lives = 3
-const hud = createNode(engine, [
-  Transform({ x: 24, y: 18 }),
-  Text({ size: 14, color: '#9aa4b5', anchorX: 0 }),
-])
-function showScore(): void {
-  engine.get(Text).data.text[hud] = `Score ${score}   Lives ${lives}`
-}
-showScore()
-```
+`shoot` replaces the result of the physics, since the rules run after it. The speed is exactly `BALL_SPEED` after each hit on the paddle, so rounding errors do not add up. The centers are 52 pixels apart at most when the two touch, so the angle stays under `52 / 45 = 1.16` radians, or 66 degrees. The ball always goes up, and cannot bounce from wall to wall forever.
+:::
 
-Your rules can now count:
+## Go further
 
-<Example name="breakout-5" region="rules" keys="Lose three times: the game starts again" touch="ArrowLeft ArrowRight Space" />
+Press the wrench under the game at the top of this page, then click a brick to change its color or move it. You can do the same in your own game with [the editor](./editor).
 
-`restartScene` clears the level and calls `enter` again. The variables start from 0 and 3, since `enter` creates them.
+Then try one of these changes:
 
-## 6. Make it feel good
+- Add 2% to the speed of the ball at each brick.
+- Give `Brick` a field `hits`, and destroy the brick when it reaches 0.
+- Make each hit visible with a [tween](./tween) and a [camera shake](./camera).
 
-Make each hit matter: the brick shrinks, sparks fly and the screen shakes.
-
-<Example name="breakout-6" region="effects" keys="Compare it with the step before" touch="ArrowLeft ArrowRight Space" />
-
-The brick loses its `Brick` and `Collider` traits first. It no longer counts and no longer stops the ball, but you still see it shrink. To change what a node is, change its traits.
-
-Call `breakBrick(engine, brick)` in place of `destroyNode`, and shake the screen next to it:
-
-```ts
-shakeCamera(engine, { strength: 2, duration: 0.12 })
-```
-
-The shake needs a camera. Install `cameraPlugin()` with the others, and create one in the scene:
-
-```ts
-createNode(engine, [Camera(), Transform({ x: WIDTH / 2, y: HEIGHT / 2 })])
-```
-
-## Look inside
-
-Click the wrench under the game, then click a brick. You can change its color, move it, or slow the game down to watch a bounce. Do the same in your own game with [the editor](./editor).
-
-## Make it yours
-
-Try one of these:
-
-- **Faster and faster.** Turn `BALL_SPEED` into a variable of the scene, and add 2% at each brick.
-- **Strong bricks.** Give `Brick` a field `hits`, and break the brick when it reaches 0.
-- **Two balls.** Create a second one when the player breaks a gold brick. You will have to replace `activeNodes[0]` in the rules with a loop. [Queries](./queries) shows how.
-
-[`apps/example`](https://github.com/ineka-dev/engine/tree/main/apps/example) in the repository is the same game, split into files, with sounds, a gamepad and the mouse. Read it to see how a bigger project fits together.
-
-## The complete file
-
-<Example name="breakout-6" game="false" />
+[`apps/example`](https://github.com/ineka-dev/engine/tree/main/apps/example) in the repository is a Breakout split into files, with sounds, a gamepad and the mouse. Read it to see how a bigger project fits together.

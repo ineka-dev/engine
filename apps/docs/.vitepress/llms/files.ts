@@ -16,16 +16,20 @@ import { getDescription, readExample, readExampleFile, SITE, toMarkdown } from '
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const GITHUB = 'https://github.com/ineka-dev/engine'
 
-/** The examples that are whole games, or whole answers to one question. */
+/** The examples, with what each one shows. */
 const GAMES: Record<string, string> = {
-  'breakout-6': 'A whole Breakout: paddle, ball, bricks, score, lives, restart',
-  'platformer': 'A player that runs and jumps, one-way platforms, enemies to stomp',
-  'shooting': 'A ship that shoots, waves of enemies, hits',
-  'health': 'Life points, a moment of safety after a hit, life bars',
-  'menus': 'A title screen, buttons, a pause menu',
-  'scenes-switch': 'Menu, level and game over as three scenes',
-  'movement-top-down': 'Eight directions with keys or a gamepad, sliding along walls',
-  'movement-grid': 'One tile at a time',
+  hello: 'One node, one trait, one system',
+  breakout: 'A whole Breakout: paddle, ball, bricks, score, lives, restart',
+  platformer: 'A player that runs and jumps, one-way platforms, enemies to stomp',
+  shooting: 'A ship that shoots, waves of enemies, hits',
+  collision: 'Walls that stop the player, coins to take, slow ground',
+  physics: 'A pile of balls that a click pushes away',
+  camera: 'A camera that follows the player in a large world, and zooms',
+  sprites: 'An animated character from a spritesheet',
+  tween: 'Seven easings side by side',
+  input: 'A key that the player can change',
+  sound: 'Sounds that play on a key',
+  crowd: 'Enemies that chase the player and keep apart from each other',
 }
 
 const read = (path: string): string => readFileSync(ROOT + path, 'utf8')
@@ -98,7 +102,7 @@ function getIndex(site: string): string {
   return [
     intro,
     ...guides,
-    `## Complete examples\n\nEach one is a whole \`src/game.ts\`, to run with the \`main.ts\` above.\n\n${
+    `## Examples\n\nEach one is a whole \`src/game.ts\`, to run with the \`main.ts\` above.\n\n${
       Object.entries(GAMES).map(([name, text]) => `- [${name}](${site}examples/${name}.md): ${text}`).join('\n')}\n`,
     `## API reference\n\nEach file has everything that one package exports, with the types.\n\n${
       PACKAGES.map(({ name, text }) => `- [@ineka/${name}](${site}api/${name}.md): ${text}`).join('\n')}\n`,

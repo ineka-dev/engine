@@ -82,7 +82,7 @@ export const PACKAGES: Package[] = [
   { name: 'gamepad', guide: 'input', size: '1.8', text: 'Controllers, sticks and rumble' },
   { name: 'camera', guide: 'camera', size: '1.7', text: 'Follow, zoom and shake' },
   { name: 'keyboard', guide: 'input', size: '1.6', text: 'Keys, on any layout' },
-  { name: 'howler', guide: 'audio', text: 'Sounds and music, with howler' },
+  { name: 'howler', guide: 'audio', size: '3.9', text: 'Sounds and music, with howler' },
   { name: 'editor', guide: 'editor', text: 'The editor over the running game, commands and debug layers' },
   { name: 'test', guide: 'testing', text: 'Tests that play the game without a browser' },
   { name: 'agent', guide: 'agents', text: 'Tools for coding agents: MCP server, command line and chat' },

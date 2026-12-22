@@ -4,29 +4,27 @@ description: "Play a game from a test: hold keys, advance steps, read values, wa
 
 # Testing
 
-`@ineka/test` plays your game from a test. It needs no browser, runs one minute of play in less than a second for a small game, and gives the same result each time.
+You change the speed of the player, and three levels later a door no longer opens. A test finds this before your players do. `@ineka/test` plays your game without a browser: one minute of a small game takes less than a second, with the same result each time.
 
-<Example name="testing-coins" keys="Left and Right move. Take the three coins to open the door" touch="ArrowLeft ArrowRight" />
+<Example name="collision" region="player" keys="The arrows move the square" try="set 0.3 to 1, and the mud no longer slows you down" touch="ArrowLeft ArrowRight ArrowUp ArrowDown" />
 
 ```bash
 npm install -D @ineka/test vitest
 ```
 
-This test plays the game above. It holds the right arrow until one coin is left, checks that the door is closed, then goes on:
+This test plays the game above. It holds the up arrow, then the left one until a coin is gone:
 
 ```ts
 import { createTestGame } from '@ineka/test'
 import { expect, it } from 'vitest'
 import { setup } from '../src/game'
 
-it('opens the door after the last coin', async () => {
+it('takes the coin in the corner', async () => {
   using game = await createTestGame(setup)
+  expect(game.count('Coin')).toBe(8)
 
-  await game.until('count(Coin) == 1', { hold: ['keyboard:ArrowRight'] })
-  expect(game.get('Door.isOpen')).toBe(false)
-
-  await game.until('Door.isOpen', { hold: ['keyboard:ArrowRight'] })
-  expect(game.count('Coin')).toBe(0)
+  await game.until('Player.Transform.y < 70', { hold: ['keyboard:ArrowUp'] })
+  await game.until('count(Coin) == 7', { hold: ['keyboard:ArrowLeft'] })
 })
 ```
 
@@ -40,7 +38,6 @@ A test has no screen and no sound. Put the rest of the game in a function that b
 // src/game.ts
 export async function setup(engine: Engine): Promise<void> {
   engine.use(keyboardPlugin({ preventDefault: true }))
-  engine.use(actionsPlugin([Gameplay]))
   engine.use(collisionPlugin())
   engine.use(physicsPlugin({ gravity: 0 }))
   await switchScene(engine, Level)
@@ -62,6 +59,16 @@ If the game fetches its levels, tell where the files are. `fetch('/level-1.json'
 ```ts
 using game = await createTestGame(setup, { files: 'public' })
 ```
+
+::: details What is different from the real game
+`createTestGame` makes a real `Engine`, with your phases, plugins, collisions and physics. Three things change:
+
+- **No renderer**, so no `engine.context.view` and nothing in the `render` phase. Code that reads the size of a picture has nothing to read: give your colliders their size in numbers.
+- **No clock.** `requestAnimationFrame` never runs. Each step is a frame of exactly 1/60 s, so `fixed-step` and `step` both run once.
+- **No player.** `hold` and `press` write to the input devices, as the events of the browser do. Your systems see `isPressed` once, as usual.
+
+Between two steps, `advance` lets promises and events go on, and waits for a scene that loads. `game.step(3600)` does not wait between the steps, and is faster.
+:::
 
 ## Play
 
@@ -85,38 +92,44 @@ using game = await createTestGame(setup, { files: 'public' })
 
 ### Write a condition
 
-A condition is a function, or a short text:
+A condition is a function, or a short text such as:
 
 - `Player.Transform.x > 100`
-- `count(Brick) == 0`
-- `scene == "level"`
+- `count(Brick) == 0 && scene == "level"`
 - `!Player.isGrounded`
 
-Join several with `&&`.
+A text finds your typing mistakes: `count(Brik) == 0` fails with `did you mean Brick?`. It has no `||` and no arithmetic. For these, give a function:
+
+```ts
+const { x } = game.engine.get(Transform).data
+const player = game.find('Player')
+await game.until(() => x[player] > 500 || x[player] < 100)
+```
+
+A node that dies has no value, so `Boss.Health.value < 10` turns false when the boss disappears. Wait for `count(Boss) == 0`.
 
 ### Read what has happened
 
-`advance` returns a report. One second to the right in the game above gives:
+`advance` returns a report. In the game above, one second to the left ends at the wall:
 
 ```ts
 const report = await game.advance({
   steps: 60,
-  hold: ['keyboard:ArrowRight'],
+  hold: ['keyboard:ArrowLeft'],
   watch: ['Player.Transform.x'],
 })
 // {
 //   steps: 60,
-//   destroyed: { Coin: 1 },
 //   watched: {
 //     'Player.Transform.x': {
-//       from: 100, to: 300, min: 100, max: 300,
-//       samples: [[5, 116.6667], [10, 133.3333], …],
+//       from: 110, to: 23.95, min: 23.95, max: 110,
+//       samples: [[5, 88.3333], [10, 66.6666], [15, 45], [20, 23.95]],
 //     },
 //   },
 // }
 ```
 
-It also has `created`, `scene` when the scene has changed, and `errors`. `min` and `max` are good for a jump: compare its height with a number instead of looking at it.
+It also has `created` and `destroyed`, which count the nodes by their `Name`, `scene` when the scene has changed, and `errors`. Use `min` and `max` to check the height of a jump.
 
 ## Read and write values
 
@@ -137,33 +150,41 @@ game.find('Player') // The number of the node, for the functions of the engine
 | `#12`, `Ball#12` | One node, by its number |
 | `"Big boss"` | A name with spaces |
 
-You can leave out the trait when it is the one that finds the node: `Door.isOpen` is `Door.Door.isOpen`. Booleans are `true` and `false` here, not the `0` and `1` of the arrays.
+You can leave out the trait when it is the one that finds the node: `Door.isOpen` is `Door.Door.isOpen`. Booleans are `true` and `false` here, and `0` and `1` in the arrays.
 
-`set` saves a lot of time. Put the player where the test begins, and do not play up to that point:
+Use `set` to put the player where the test begins, in place of playing up to that point:
 
 ```ts
-it('stops at the edge of the screen', async () => {
+it('walks slowly in the mud', async () => {
   using game = await createTestGame(setup)
-  game.set('Player.Transform.x', 600)
-  await game.advance({ steps: 60, hold: ['keyboard:ArrowRight'] })
-  expect(game.get('Player.Transform.x')).toBe(620)
+  game.set('Player.Transform.x', 320)
+  await game.advance({ steps: 30, hold: ['keyboard:ArrowRight'] })
+  expect(game.get('Player.Transform.x')).toBeLessThan(370)
 })
 ```
-
-A mistake in an address fails with a hint: `No node or trait is called Playr: did you mean Player?`
 
 ## Get the same result each time
 
 - `Math.random` starts from a `seed`, which is `1`. Try other games with `createTestGame(setup, { seed: 2 })`.
 - Game time moves by exact steps, whatever the speed of your computer. Timers of the browser do not follow it: use [`wait`](./tween#animate-something-else) and not `setTimeout`.
-- A system that throws makes the test fail. In a real game, the engine logs the error and goes on. `throwErrors: false` gives you that behaviour.
+- A system that throws makes the test fail. `throwErrors: false` logs the error and goes on, as a real game does.
 - `using` destroys the game at the end of the test. If your tools do not know this keyword, call `game.destroy()`.
 
-::: tip What to test first
-Test the rules that you break without seeing it: the last coin opens the door, the player cannot leave the screen, the level can be won. Colors and the feel of a jump are for your eyes.
+::: details How far can you trust "the same result"?
+The same code, seed and steps give the same numbers, down to the last digit. The result can still change in these cases:
+
+- **You add a system that calls `Math.random`.** Each call moves the generator forward, so everything after it changes. Check a rule, such as "the ball stays in the room", and not the position after 500 steps.
+- **You read `Date.now()` or `performance.now()`.** They follow your computer. Add up `delta` in a trait.
+- **Another browser runs the test.** JavaScript does not fix the last digit of `Math.sin` and `Math.cos`.
+
+`Math.random` is replaced for the whole process until `game.destroy()`: do not play two games at the same time in one file.
 :::
 
-`game.findProblems()` lists mistakes that make no noise, such as a `Velocity` in a game without the physics plugin. One test that expects an empty list is worth having.
+::: tip What to test first
+Test the rules that you break without seeing it: the last coin opens the door, the player cannot leave the screen, the level can be won.
+:::
+
+`game.findProblems()` lists silent mistakes, such as a `Velocity` in a game without the physics plugin. Expect an empty list in one test.
 
 ## Drive a game in a page
 

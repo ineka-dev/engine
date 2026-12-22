@@ -50,8 +50,9 @@ export function toMarkdown(source: string, { link = href => href, site = SITE }:
       const title = words.join(' ')
       isGroup = kind === 'code-group'
       const isDeep = kind === 'details'
-      if (isDeep)
+      if (isDeep) {
         result.push(`**In depth: ${title}**`)
+      }
       else if (kind && !isGroup) {
         const name = kind[0].toUpperCase() + kind.slice(1)
         result.push(`> **${name}${title ? `: ${title}` : ''}**`, '>')

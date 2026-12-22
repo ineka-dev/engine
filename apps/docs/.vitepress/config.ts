@@ -42,6 +42,10 @@ export default defineConfigWithTheme<{ guides: NavGroup[], api: NavGroup[] }>({
     plugins: [tailwindcss() as any, watchExamples(), serveLlms(BASE)],
     // The examples are only opened in a browser.
     ssr: { noExternal: [/^@ark-ui/, /^@phosphor-icons/, /^@zag-js/] },
+    // Found at the start, or the first visit of a page that uses them would load it twice.
+    optimizeDeps: {
+      include: ['@codemirror/autocomplete', '@codemirror/commands', '@codemirror/lang-javascript', '@codemirror/language', '@codemirror/state', '@codemirror/view', '@lezer/highlight', 'codemirror', 'howler', 'pixi.js', 'sucrase'],
+    },
     build: { chunkSizeWarningLimit: 2000 },
   },
 })
