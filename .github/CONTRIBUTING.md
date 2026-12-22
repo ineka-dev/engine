@@ -8,7 +8,7 @@ If you want to contribute but don’t know what to do, take a look at these two 
 
 - Fork the repository and clone your fork.
 - Create a branch and name it explicitly, like so: `feature/name-of-the-feature`
-- Install dependencies: `npm install`.
+- Install dependencies with [pnpm](https://pnpm.io): `pnpm install`.
 
 ## Development workflow
 
@@ -18,24 +18,35 @@ Exceptions can be made for hotfixes but need to stay exceptionals.
 To build your changes run:
 
 ```bash
-npm run build
+pnpm build
 ```
 
 Or build in development mode:
 ```bash
-npm run dev
+pnpm dev
 ```
 
-Run linters:
+Try them in the example game:
+```bash
+pnpm example:dev
+```
+
+Run the linter, the type checks and the tests:
 
 ```bash
-npm run lint
+pnpm lint
+pnpm typecheck
+pnpm test
 ```
+
+The components in `packages/editor/src/components/ui` come from [fndn/ui](https://github.com/ColinEspinas/fndn-ui): update them with its command line, and do not edit them by hand.
+
+Describe a change that users will notice with `pnpm changeset`.
 
 **Don’t forget to update documentation for your changes.**
 As we are using TypeDoc for documentation generation we need you to use JSDoc/TSDoc as much as possible.
 
-**Please update npm lock file (`package-lock.json`) if you add or update dependencies.**
+**Please update the lock file (`pnpm-lock.yaml`) if you add or update dependencies.**
 
 ## Other notes
 

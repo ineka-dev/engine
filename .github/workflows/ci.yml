@@ -2,15 +2,14 @@ name: PR check
 on: pull_request
 jobs:
   build-and-test:
-    name: Build and lint
+    name: Build, lint and test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      # The version comes from "packageManager" in package.json.
       - name: Install pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 9
 
       - name: Use Node.js LTS
         uses: actions/setup-node@v4
@@ -26,3 +25,9 @@ jobs:
 
       - name: Lint
         run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test

@@ -3,10 +3,23 @@
     "packages/engine/src/index.ts",
     "packages/pixi/src/index.ts",
     "packages/howler/src/index.ts",
-    "packages/gamepad/src/index.ts"
+    "packages/keyboard/src/index.ts",
+    "packages/gamepad/src/index.ts",
+    "packages/pointer/src/index.ts",
+    "packages/actions/src/index.ts",
+    "packages/assets/src/index.ts",
+    "packages/camera/src/index.ts",
+    "packages/collision/src/index.ts",
+    "packages/physics/src/index.ts",
+    "packages/tween/src/index.ts",
+    "packages/scene/src/index.ts",
+    "packages/editor/src/index.ts"
   ],
   "out": "apps/docs/api",
-  "plugin": ["typedoc-plugin-markdown"],
+  "skipErrorChecking": true,
+  "plugin": [
+    "typedoc-plugin-markdown"
+  ],
   "hideGenerator": true,
   "readme": "none",
   "entryFileName": "index.md",
