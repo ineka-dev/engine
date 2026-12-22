@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { WindowId } from '../lib/settings'
 import type { CommandPaletteItem } from './ui/command-palette'
 import { Name } from '@ineka/engine'
 import { PhArrowCounterClockwise, PhCursorClick, PhGauge, PhPause, PhPlay, PhSelection, PhSidebarSimple, PhSkipForward, PhStack, PhTerminalWindow, PhWrench } from '@phosphor-icons/vue'
@@ -48,16 +49,16 @@ function getGameEntries(): Entry[] {
 
 function getEditorEntries(): Entry[] {
   const { isPaused } = engine
-  const windows = { scene: 'Scene', console: 'Console', performance: 'Performance' } as const
+  const windows: Partial<Record<WindowId, string>> = { scene: 'Scene', console: 'Console', performance: 'Performance', ...session.chat.link.value && { chat: 'Chat' } }
   const list: (Omit<Entry, 'value' | 'group'> & { value?: string })[] = [
     { value: 'pause', label: isPaused ? 'Resume the game' : 'Pause the game', keywords: ['play', 'stop', 'time'], icon: isPaused ? PhPlay : PhPause, run: session.togglePause },
     ...isPaused ? [{ label: 'Run one step', keywords: ['frame', 'next'], icon: PhSkipForward, run: () => engine.stepOnce() }] : [],
-    ...(Object.keys(windows) as (keyof typeof windows)[]).map((id) => {
+    ...(Object.keys(windows) as WindowId[]).map((id) => {
       const isShown = settings.isOpen && settings.windows[id]
       return {
         value: `window:${id}`,
         label: `${isShown ? 'Close' : 'Open'} ${windows[id]}`,
-        keywords: ['window', 'panel'],
+        keywords: ['window', 'panel', ...id === 'chat' ? ['agent', 'ask', 'ai'] : []],
         icon: PhSidebarSimple,
         run: () => isShown ? settings.windows[id] = false : session.reveal(id),
       }

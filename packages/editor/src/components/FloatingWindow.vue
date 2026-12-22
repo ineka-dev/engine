@@ -41,7 +41,7 @@ const HANDLES: { edges: Edges, place: string }[] = [
     <header class="flex h-9 shrink-0 cursor-grab touch-none items-center gap-0.5 ps-3 pe-1.5 select-none active:cursor-grabbing" @pointerdown="startMove">
       <slot name="title">
         <h2
-          class="min-w-0 truncate rounded-chip text-xs font-medium"
+          class="min-w-0 truncate rounded-chip pe-0.5 text-xs font-medium"
           tabindex="0"
           role="button"
           :aria-label="`${title}, move with the arrow keys, resize with Shift and the arrow keys`"

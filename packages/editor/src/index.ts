@@ -5,7 +5,7 @@ import { mountEditor } from './mount'
 
 export { addCommand } from './lib/commands'
 export type { CommandOptions } from './lib/commands'
-export type { EditorOptions } from './options'
+export type { EditorContext, EditorOptions } from './options'
 
 /**
  * An editor over the running game: scene tree, inspector, debug layers, console, command palette and performance.

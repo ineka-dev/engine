@@ -1,5 +1,18 @@
 import type { DebugLayer } from '@ineka/engine'
 
+/** What other tools can read of the editor, as `engine.context.editor`. */
+export interface EditorContext {
+  /** The addresses of the selected nodes, such as `Ball#12`. */
+  readonly selection: () => string[]
+}
+
+declare module '@ineka/engine' {
+  interface EngineContext {
+    /** Set by `@ineka/editor`, and never in production builds. */
+    editor?: EditorContext
+  }
+}
+
 export interface EditorOptions {
   /**
    * Whether the editor starts open. After that, it remembers how it was left.

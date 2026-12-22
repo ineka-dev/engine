@@ -10,7 +10,8 @@ import { useSession } from '../session'
 /** How close to a node that draws nothing a click has to be, in view units. */
 const PICK_DISTANCE = 10
 
-const { engine, settings, layers, selection, hovered, select, refresh, onFrame } = useSession()
+const { engine, settings, layers, selection, hovered, chat, select, refresh, onFrame } = useSession()
+const { isPicking } = chat
 
 const canvas = ref<HTMLCanvasElement>()
 let stopDrawing: (() => void) | undefined
@@ -30,7 +31,7 @@ onMounted(() => {
 onBeforeUnmount(() => stopDrawing?.())
 
 /** Where the pointer is in the game, in view and world coordinates. */
-function locate(event: PointerEvent): { x: number, y: number, world: { x: number, y: number } } {
+function locate(event: MouseEvent): { x: number, y: number, world: { x: number, y: number } } {
   const view = engine.context.view!
   const viewport = getViewport(view)
   const x = (event.clientX - viewport.x) / viewport.width * view.width
@@ -47,7 +48,7 @@ interface Grab {
 let grab: Grab | null = null
 
 function onPointerDown(event: PointerEvent): void {
-  if (event.button !== 0 || !engine.context.view)
+  if (event.button !== 0 || !engine.context.view || isPicking.value)
     return
   const { x, y, world } = locate(event)
   const node = pickNode(engine, x, y, PICK_DISTANCE)
@@ -68,6 +69,19 @@ function onPointerDown(event: PointerEvent): void {
   const moved = getTopmost(engine, selection.value).filter(id => engine.has(id, Transform))
   grab = { node, hasMoved: false, offsets: moved.map(id => ({ id, x: data.worldX[id] - world.x, y: data.worldY[id] - world.y })) }
   canvas.value!.setPointerCapture(event.pointerId)
+}
+
+/** Once the button is up: pressing it takes the focus away from the message. */
+function onClick(event: MouseEvent): void {
+  if (!isPicking.value || !engine.context.view)
+    return
+  const { x, y } = locate(event)
+  const node = pickNode(engine, x, y, PICK_DISTANCE)
+  if (node === NO_NODE)
+    return
+  isPicking.value = false
+  hovered.value = []
+  chat.askAbout([node])
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -100,12 +114,13 @@ function onPointerUp(): void {
   <canvas
     ref="canvas"
     class="fixed touch-none"
-    :class="settings.isSelecting && 'pointer-events-auto cursor-default'"
+    :class="[(settings.isSelecting || isPicking) && 'pointer-events-auto', isPicking ? 'cursor-crosshair' : 'cursor-default']"
     aria-hidden="true"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerleave="hovered = []"
     @pointerup="onPointerUp"
+    @click="onClick"
     @pointercancel="grab = null"
   />
 </template>

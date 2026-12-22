@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WindowId } from '../lib/settings'
 import type { MenuEntry } from './ui/menu'
-import { PhCursorClick, PhDotsSixVertical, PhGauge, PhMagnifyingGlass, PhPause, PhPlay, PhSkipForward, PhStack, PhTerminalWindow, PhTreeStructure, PhX } from '@phosphor-icons/vue'
+import { PhChatCircle, PhCursorClick, PhDotsSixVertical, PhGauge, PhMagnifyingGlass, PhPause, PhPlay, PhSkipForward, PhStack, PhTerminalWindow, PhTreeStructure, PhX } from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import { MARGIN, useFloating } from '../lib/floating'
 import { getShortcut } from '../lib/shortcut'
@@ -16,7 +16,8 @@ defineProps<{ hotkey: string, paletteHotkey: string | false }>()
 
 const SPEEDS = ['0.1', '0.25', '0.5', '1', '2', '4']
 
-const { engine, settings, isPaused, isPaletteOpen, speed, fps, frames, layers, logs, setLayer, setSpeed, togglePause } = useSession()
+const { engine, settings, isPaused, isPaletteOpen, speed, fps, frames, layers, logs, chat, setLayer, setSpeed, togglePause } = useSession()
+const { link, isWaiting } = chat
 
 const element = ref<HTMLElement>()
 const { style, startMove, moveWithKeys } = useFloating('toolbar', element, { initial: { side: 'center', x: 0, edge: 'bottom', y: MARGIN }, isRigid: true })
@@ -41,6 +42,7 @@ const errorCount = computed(() => logs.entries.value.reduce((sum, { level, count
 const windows = computed<{ id: WindowId, label: string, icon: typeof PhTreeStructure }[]>(() => [
   { id: 'scene', label: 'Scene', icon: PhTreeStructure },
   { id: 'console', label: errorCount.value > 0 ? `Console, errors: ${errorCount.value}` : 'Console', icon: PhTerminalWindow },
+  ...link.value ? [{ id: 'chat' as const, label: isWaiting.value ? 'Chat, the agent asks something' : 'Chat', icon: PhChatCircle }] : [],
 ])
 
 /** The last frames, on a scale that ends at two frames of 60 fps. */
@@ -131,6 +133,7 @@ const line = computed(() => frames.value.slice(-32).map((frame, index, all) => `
         </template>
       </Toggle>
       <span v-if="id === 'console' && errorCount > 0" class="pointer-events-none absolute end-0.5 top-0.5 size-2 rounded-pill bg-red" />
+      <span v-else-if="id === 'chat' && isWaiting" class="pointer-events-none absolute end-0.5 top-0.5 size-2 rounded-pill bg-accent" />
     </span>
     <Toggle v-model:pressed="settings.windows.performance" variant="ghost" size="sm" muted tooltip="Performance">
       <span class="flex items-center gap-1.5 text-xs tabular-nums">

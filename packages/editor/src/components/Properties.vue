@@ -6,6 +6,7 @@ import { PhPlus, PhTrash, PhX } from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import { getNodeName } from '../lib/scene'
 import { useSession } from '../session'
+import AskButton from './AskButton.vue'
 import TraitFields from './TraitFields.vue'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -13,7 +14,7 @@ import { Menu } from './ui/menu'
 import { Tooltip } from './ui/tooltip'
 
 /** What the selected nodes are made of. With several nodes, what they have in common. */
-const { engine, tick, selection, attempt } = useSession()
+const { engine, tick, selection, chat, attempt } = useSession()
 
 const hasRoot = computed(() => selection.value.includes(engine.rootNode))
 const name = computed(() => {
@@ -80,6 +81,7 @@ defineExpose({
       </h2>
       <Input v-else data-name size="xs" variant="ghost" class="-ms-1.5 min-w-0 flex-1 font-medium" aria-label="Name" autocomplete="off" :value="name" :placeholder="name ? '' : 'Mixed'" @input="rename" />
       <span class="shrink-0 text-xs text-ink-2 tabular-nums">{{ selection.length > 1 ? `${selection.length} nodes` : `#${selection[0]}` }}</span>
+      <AskButton class="-me-1" :label="selection.length > 1 ? 'Ask about these nodes' : 'Ask about this node'" @ask="chat.askAbout(selection)" />
     </div>
 
     <section v-for="trait in traits.withData" :key="trait.def.id" :aria-label="trait.def.name" class="group/trait">
@@ -87,16 +89,19 @@ defineExpose({
         <h3 class="truncate text-xs font-medium">
           {{ trait.def.name }}
         </h3>
-        <Tooltip :content="getRemoveLabel(trait.def)" placement="left">
-          <!-- The tooltip says why it is disabled, and a disabled button has no hover. -->
-          <span class="-me-1 opacity-0 motion-colors-fast group-focus-within/trait:opacity-100 group-hover/trait:opacity-100 pointer-coarse:opacity-100">
-            <Button variant="ghost" size="xs" square muted :aria-label="getRemoveLabel(trait.def)" :disabled="getDependent(trait.def) !== undefined" @click="remove(trait.def)">
-              <template #icon>
-                <PhTrash data-slot="icon" weight="bold" />
-              </template>
-            </Button>
-          </span>
-        </Tooltip>
+        <span class="-me-1 flex opacity-0 motion-colors-fast group-focus-within/trait:opacity-100 group-hover/trait:opacity-100 pointer-coarse:opacity-100">
+          <AskButton :label="`Ask about ${trait.def.name}`" @ask="chat.askAbout(selection, `.${trait.def.name}`)" />
+          <Tooltip :content="getRemoveLabel(trait.def)" placement="left">
+            <!-- The tooltip says why it is disabled, and a disabled button has no hover. -->
+            <span>
+              <Button variant="ghost" size="xs" square muted :aria-label="getRemoveLabel(trait.def)" :disabled="getDependent(trait.def) !== undefined" @click="remove(trait.def)">
+                <template #icon>
+                  <PhTrash data-slot="icon" weight="bold" />
+                </template>
+              </Button>
+            </span>
+          </Tooltip>
+        </span>
       </div>
       <TraitFields :trait="trait" :nodes="selection" />
     </section>

@@ -1,5 +1,6 @@
 import type { DebugLayer, Engine, NodeId } from '@ineka/engine'
 import type { InjectionKey, Ref, ShallowRef } from 'vue'
+import type { Chat } from './lib/chat'
 import type { Command } from './lib/commands'
 import type { Scope } from './lib/complete'
 import type { Desk } from './lib/floating'
@@ -7,10 +8,12 @@ import type { LogStore } from './lib/logs'
 import type { SystemTiming } from './lib/profiler'
 import type { SceneNode } from './lib/scene'
 import type { FloatingId, Settings, WindowId } from './lib/settings'
-import type { EditorOptions } from './options'
+import type { EditorContext, EditorOptions } from './options'
 import * as Ineka from '@ineka/engine'
+import { getAddress } from '@ineka/test'
 import { computed, inject, ref, shallowRef, watch } from 'vue'
-import { getAddedCommands, getUsage, needsArguments } from './lib/commands'
+import { createChat } from './lib/chat'
+import { getUsage, needsArguments } from './lib/commands'
 import { evaluate } from './lib/evaluate'
 import { createDesk } from './lib/floating'
 import { Profiler } from './lib/profiler'
@@ -71,7 +74,10 @@ export interface Session {
   launch: (command: Command) => void
   /** What the console starts with, until it takes it. */
   draft: Ref<string>
+  /** Whether the console was already open when the page was loaded: the keyboard then stays with the game. */
+  isConsoleRestored: boolean
   isPaletteOpen: Ref<boolean>
+  chat: Chat
   /** Opens a window, and the editor if needed. */
   reveal: (id: WindowId) => void
   /** How fast the game runs. */
@@ -124,6 +130,40 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
   })
   const selected = computed(() => selection.value.at(-1) ?? Ineka.NO_NODE)
 
+  const reveal = (id: WindowId): void => {
+    settings.windows[id] = true
+    settings.isOpen = true
+  }
+
+  const getCommands = (): Map<string, Command> => {
+    const commands = new Map<string, Command>()
+    const add = (command: Command): unknown => commands.set(command.name, command)
+    for (const [name, run] of Object.entries(options.commands ?? {})) {
+      if (typeof run === 'function')
+        add({ name, run: run as Command['run'] })
+    }
+    engine.commands.forEach(add)
+
+    // Of the console itself, unless the game has its own ones with the same names.
+    const list = (): string => Array.from(commands.values(), command => [getUsage(command), command.description].filter(Boolean).join('  ')).join('\n')
+    const builtIns: Command[] = [
+      { name: 'help', description: 'List the commands', group: 'Editor', run: list },
+      // Once the result of the command is written.
+      { name: 'clear', description: 'Clear the console', group: 'Editor', run: () => queueMicrotask(() => logs.clear()) },
+    ]
+    builtIns.filter(({ name }) => !commands.has(name)).forEach(add)
+    return commands
+  }
+
+  const chat = createChat(engine, () => ({ engine, logs: logs.entries.value, selection: selection.value, commands: getCommands() }), () => reveal('chat'), settings.isOpen && settings.windows.chat)
+  chat.connect()
+
+  const context: EditorContext = {
+    // Not from `selection`, which is not updated while the editor is closed.
+    selection: () => selectedRefs.value.map(node => engine.graph.resolveRef(node)).filter(id => id !== Ineka.NO_NODE).map(id => getAddress(engine, id)),
+  }
+  engine.context.editor = context
+
   // The game as it was left. A closed editor never changes it.
   if (settings.isOpen && settings.speed > 0) {
     engine.time.scale = settings.speed
@@ -169,6 +209,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
   const sample = (): void => {
     turnSystemsOff()
     restoreSelection()
+    chat.connect()
     isPaused.value = engine.isPaused
     speed.value = engine.time.scale
     fps.value = Math.round(profiler.fps)
@@ -231,31 +272,6 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     start()
 
   let lastResult: unknown
-
-  const reveal = (id: WindowId): void => {
-    settings.windows[id] = true
-    settings.isOpen = true
-  }
-
-  const getCommands = (): Map<string, Command> => {
-    const commands = new Map<string, Command>()
-    const add = (command: Command): unknown => commands.set(command.name, command)
-    for (const [name, run] of Object.entries(options.commands ?? {})) {
-      if (typeof run === 'function')
-        add({ name, run: run as Command['run'] })
-    }
-    getAddedCommands(engine).forEach(add)
-
-    // Of the console itself, unless the game has its own ones with the same names.
-    const list = (): string => Array.from(commands.values(), command => [getUsage(command), command.description].filter(Boolean).join('  ')).join('\n')
-    const builtIns: Command[] = [
-      { name: 'help', description: 'List the commands', group: 'Editor', run: list },
-      // Once the result of the command is written.
-      { name: 'clear', description: 'Clear the console', group: 'Editor', run: () => queueMicrotask(() => logs.clear()) },
-    ]
-    builtIns.filter(({ name }) => !commands.has(name)).forEach(add)
-    return commands
-  }
 
   const getScope = (): Scope => {
     const commands = getCommands()
@@ -371,7 +387,9 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       run(`${command.name}()`, value => value !== undefined && show(), show)
     },
     draft,
+    isConsoleRestored: settings.isOpen && settings.windows.console,
     isPaletteOpen,
+    chat,
     reveal,
     speed,
     setSpeed(value) {
@@ -398,6 +416,9 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     dispose() {
       if (settings.isOpen)
         stop()
+      chat.dispose()
+      if (engine.context.editor === context)
+        delete engine.context.editor
       store.dispose()
     },
   }

@@ -4,6 +4,7 @@ import { PhCaretRight } from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import { formatValue } from '../lib/format'
 import { useSession } from '../session'
+import AskButton from './AskButton.vue'
 import NumberField from './NumberField.vue'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -16,7 +17,7 @@ const props = defineProps<{ trait: TraitInstance, nodes: readonly NodeId[] }>()
 /** A longer name does not leave enough room for the number in half a line. */
 const MAX_HALF_NAME = 8
 
-const { tick, refresh } = useSession()
+const { tick, chat, refresh } = useSession()
 
 const fields = computed(() => {
   void tick.value
@@ -41,6 +42,11 @@ const editable = computed(() => fields.value.filter(({ hint }) => !hint.readonly
 const computedFields = computed(() => fields.value.filter(({ hint }) => hint.readonly))
 const isComputedShown = ref(false)
 
+/** The keyboard has the `@` of the message for this: one more stop at each field would be too many. */
+function ask(key: string): void {
+  chat.askAbout(props.nodes, `.${props.trait.def.name}.${key}`)
+}
+
 function set(key: string, getValue: (current: any) => unknown): void {
   const column = props.trait.data[key]
   for (const node of props.nodes)
@@ -57,15 +63,18 @@ function setNumber(key: string, { min = Number.NEGATIVE_INFINITY, max = Number.P
   <div class="grid grid-cols-2 gap-1">
     <template v-for="{ key, kind, hint, label, value, isMixed, range } in editable" :key="key">
       <template v-if="kind === 'number'">
-        <NumberField
-          :class="!range && key.length > MAX_HALF_NAME && 'col-span-2'"
-          :value="isMixed ? undefined : value as number"
-          :name="key"
-          :label="label"
-          :step="hint.step"
-          @change="next => setNumber(key, hint, () => next)"
-          @shift="amount => setNumber(key, hint, current => current + amount)"
-        />
+        <div class="group/field relative flex min-w-0" :class="!range && key.length > MAX_HALF_NAME && 'col-span-2'">
+          <NumberField
+            class="flex-1"
+            :value="isMixed ? undefined : value as number"
+            :name="key"
+            :label="label"
+            :step="hint.step"
+            @change="next => setNumber(key, hint, () => next)"
+            @shift="amount => setNumber(key, hint, current => current + amount)"
+          />
+          <AskButton :label="`Ask about ${label}`" tabindex="-1" class="absolute end-0.5 top-0.5 size-5 min-h-5 bg-surface opacity-0 group-hover/field:opacity-100 pointer-coarse:hidden" @ask="ask(key)" />
+        </div>
         <Slider
           v-if="range"
           size="sm"
@@ -78,14 +87,16 @@ function setNumber(key: string, { min = Number.NEGATIVE_INFINITY, max = Number.P
           @value-change="([next]) => setNumber(key, hint, () => next)"
         />
       </template>
-      <div v-else-if="kind === 'boolean'" class="flex h-6 min-w-0 items-center justify-between gap-2 ps-1.5 text-xs">
-        <span class="truncate text-ink-2">{{ key }}{{ isMixed ? ' (mixed)' : '' }}</span>
+      <div v-else-if="kind === 'boolean'" class="group/field flex h-6 min-w-0 items-center justify-between gap-2 ps-1.5 text-xs">
+        <span class="min-w-0 flex-1 truncate text-ink-2">{{ key }}{{ isMixed ? ' (mixed)' : '' }}</span>
+        <AskButton :label="`Ask about ${label}`" tabindex="-1" class="-me-1.5 size-5 min-h-5 bg-surface opacity-0 group-hover/field:opacity-100 pointer-coarse:hidden" @ask="ask(key)" />
         <Switch size="sm" :label="label" :checked="!isMixed && Boolean(value)" @checked-change="next => set(key, () => next ? 1 : 0)" />
       </div>
-      <label v-else class="col-span-2 flex h-6 min-w-0 items-center gap-2 ps-1.5 text-xs">
+      <label v-else class="group/field relative col-span-2 flex h-6 min-w-0 items-center gap-2 ps-1.5 text-xs">
         <span class="shrink-0 text-ink-2">{{ key }}</span>
         <Input v-if="typeof value === 'string'" size="xs" variant="subtle" class="min-w-0 flex-1" :aria-label="label" :value="isMixed ? '' : value" :placeholder="isMixed ? 'Mixed' : ''" @input="next => set(key, () => next)" />
         <span v-else class="min-w-0 truncate font-mono" :title="formatValue(value)">{{ isMixed ? 'Mixed' : formatValue(value, 2) }}</span>
+        <AskButton :label="`Ask about ${label}`" tabindex="-1" class="absolute end-0.5 top-0.5 size-5 min-h-5 bg-surface opacity-0 group-hover/field:opacity-100 pointer-coarse:hidden" @ask="ask(key)" />
       </label>
     </template>
 
@@ -97,13 +108,14 @@ function setNumber(key: string, { min = Number.NEGATIVE_INFINITY, max = Number.P
         Computed
       </Button>
       <dl v-if="isComputedShown" class="m-0 grid grid-cols-2 gap-x-3 px-1.5 text-xs leading-5">
-        <div v-for="{ key, value, isMixed } in computedFields" :key="key" class="flex min-w-0 justify-between gap-2">
+        <div v-for="{ key, label, value, isMixed } in computedFields" :key="key" class="group/field relative flex min-w-0 justify-between gap-2">
           <dt class="truncate text-ink-2">
             {{ key }}
           </dt>
           <dd class="m-0 tabular-nums">
             {{ isMixed ? 'Mixed' : typeof value === 'number' ? Number(value.toFixed(2)) : formatValue(value, 2) }}
           </dd>
+          <AskButton :label="`Ask about ${label}`" tabindex="-1" class="absolute end-0 top-0 size-5 min-h-5 bg-surface opacity-0 group-hover/field:opacity-100 pointer-coarse:hidden" @ask="ask(key)" />
         </div>
       </dl>
     </div>

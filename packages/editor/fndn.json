@@ -6,6 +6,8 @@
   "shape": "rounded",
   "components": [
     "button",
+    "chip",
+    "collapsible",
     "command-palette",
     "empty-state",
     "input",
@@ -13,8 +15,10 @@
     "kbd",
     "menu",
     "separator",
+    "shimmer",
     "slider",
     "switch",
+    "textarea",
     "toggle",
     "tooltip",
     "tree-view"
@@ -88,6 +92,17 @@
     "search/Search.vue": "e3bbe8e35133dab2",
     "search/index.ts": "4fbb09a539ce5168",
     "search/search.logic.ts": "9187a4596e68354d",
-    "search/search.recipe.ts": "80af397626347095"
+    "search/search.recipe.ts": "80af397626347095",
+    "chip/Chip.vue": "763371a9e145889b",
+    "chip/chip.recipe.ts": "5a4014bae6e17fa7",
+    "chip/index.ts": "4b6a040e07c0b57d",
+    "collapsible/Collapsible.vue": "3f6a4cb9adf99014",
+    "collapsible/index.ts": "7cef5f78af9b9b07",
+    "shimmer/Shimmer.vue": "9e68ff70d9fcb8c4",
+    "shimmer/index.ts": "26fa5d21540f870e",
+    "shimmer/shimmer.recipe.ts": "3b0558638ce6bd00",
+    "textarea/Textarea.vue": "2437a9370a2f5c05",
+    "textarea/index.ts": "c2e0bc2516527fca",
+    "textarea/textarea.recipe.ts": "e84320258341c317"
   }
 }

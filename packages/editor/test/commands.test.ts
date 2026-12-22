@@ -1,7 +1,7 @@
 import type { Scope } from '../src/lib/complete'
 import { Engine, Name, Transform } from '@ineka/engine'
 import { describe, expect, it, vi } from 'vitest'
-import { addCommand, getAddedCommands, getCommandLabel, getUsage, needsArguments } from '../src/lib/commands'
+import { addCommand, getCommandLabel, getUsage, needsArguments } from '../src/lib/commands'
 import { complete, getCallHint } from '../src/lib/complete'
 import { getSignature } from '../src/lib/signature'
 import { addCommand as addNothing } from '../src/stub'
@@ -12,17 +12,17 @@ describe('commands', () => {
     const removeFirst = addCommand(engine, 'win', () => 1)
     const removeSecond = addCommand(engine, 'win', () => 2, { description: 'Win the level' })
     removeFirst()
-    expect(getAddedCommands(engine).get('win')!.run()).toBe(2)
+    expect(engine.commands.get('win')!.run()).toBe(2)
     removeSecond()
-    expect(getAddedCommands(engine).size).toBe(0)
+    expect(engine.commands.size).toBe(0)
   })
 
   it('leave with the plugin or the scene that added them', () => {
     const engine = new Engine()
     engine.use({ id: 'level', install: () => void addCommand(engine, 'win', () => {}) })
-    expect(getAddedCommands(engine).has('win')).toBe(true)
+    expect(engine.commands.has('win')).toBe(true)
     engine.uninstall('level')
-    expect(getAddedCommands(engine).has('win')).toBe(false)
+    expect(engine.commands.has('win')).toBe(false)
   })
 
   it('refuse a name that the console could not call', () => {

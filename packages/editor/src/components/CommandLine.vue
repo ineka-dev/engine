@@ -8,7 +8,8 @@ import { InputGroup } from './ui/input-group'
 /** Where the code of the console is typed. Tab completes a word, Enter runs the line. */
 const emit = defineEmits<{ run: [code: string] }>()
 
-const { settings, draft, getScope } = useSession()
+const session = useSession()
+const { settings, draft, getScope } = session
 
 const code = ref('')
 const completion = ref<Completion | null>(null)
@@ -132,7 +133,9 @@ watch(draft, takeDraft)
 
 onMounted(() => {
   // Opened to type in it, most of the time.
-  getInput().focus()
+  if (!session.isConsoleRestored)
+    getInput().focus()
+  session.isConsoleRestored = false
   takeDraft()
 })
 </script>

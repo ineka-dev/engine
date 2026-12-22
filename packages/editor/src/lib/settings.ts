@@ -2,7 +2,7 @@ import type { Frame } from './layout'
 import { reactive, watch } from 'vue'
 
 /** The windows that can be opened over the game. */
-export type WindowId = 'scene' | 'console' | 'performance'
+export type WindowId = 'scene' | 'console' | 'performance' | 'chat'
 
 /** Everything that floats over the game and can be moved. */
 export type FloatingId = WindowId | 'toolbar'
@@ -25,6 +25,10 @@ export interface GameSettings {
   layers: string[]
   /** What was typed in the console, the oldest first. */
   history: string[]
+  /** The message that is being written. */
+  chatDraft: string
+  /** Whether it was being typed: the page loads again each time an agent changes the game. */
+  isChatFocused: boolean
   /** What was last chosen in the command palette, the latest first. */
   recent: string[]
   /** The speed chosen in the editor, or 0 to leave the one of the game. */
@@ -46,14 +50,14 @@ function getLayoutDefaults(): LayoutSettings {
   return {
     isOpen: false,
     // The game comes first: nothing covers it until it is asked for.
-    windows: { scene: false, console: false, performance: false },
+    windows: { scene: false, console: false, performance: false, chat: false },
     frames: {},
     listHeight: 240,
     isSelecting: true,
     isProblemsOnly: false,
   }
 }
-const getGameDefaults = (): GameSettings => ({ layers: [], history: [], recent: [], speed: 0, systemsOff: [], selection: [], expanded: [] })
+const getGameDefaults = (): GameSettings => ({ layers: [], history: [], chatDraft: '', isChatFocused: false, recent: [], speed: 0, systemsOff: [], selection: [], expanded: [] })
 
 export interface SettingsStore {
   settings: Settings

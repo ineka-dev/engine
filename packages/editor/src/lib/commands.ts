@@ -1,4 +1,4 @@
-import type { Engine } from '@ineka/engine'
+import type { Command, Engine } from '@ineka/engine'
 import { getSignature } from './signature'
 
 export interface CommandOptions {
@@ -11,23 +11,10 @@ export interface CommandOptions {
   group?: string
 }
 
-export interface Command extends CommandOptions {
-  readonly name: string
-  readonly run: (...args: any[]) => unknown
-}
-
-const registries = new WeakMap<Engine, Map<string, Command>>()
+export type { Command }
 
 /** Names that the console gives to something else. */
 const TAKEN_NAMES = new Set(['engine', 'node', 'nodes', '$_'])
-
-/** The commands added to a game, by name. */
-export function getAddedCommands(engine: Engine): Map<string, Command> {
-  let commands = registries.get(engine)
-  if (!commands)
-    registries.set(engine, commands = new Map())
-  return commands
-}
 
 /**
  * Adds a command to the console and to the command palette of the editor.
@@ -51,8 +38,8 @@ export function addCommand(engine: Engine, name: string, run: (...args: any[]) =
   if (!isCallableName(name))
     throw new TypeError(`"${name}" cannot be the name of a command: the console has to be able to call it, as in spawnBall()`)
 
-  const commands = getAddedCommands(engine)
-  const command: Command = { ...options, name, run }
+  const { commands } = engine
+  const command: Command = { ...options, name, run, usage: `${name}${getSignature(run) ?? '()'}` }
   commands.set(name, command)
   const remove = (): void => {
     // Another one may have taken the name since.

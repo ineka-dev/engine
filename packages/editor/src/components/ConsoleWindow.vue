@@ -3,13 +3,14 @@ import type { LogEntry, LogLevel } from '../lib/logs'
 import { PhBroom } from '@phosphor-icons/vue'
 import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue'
 import { useSession } from '../session'
+import AskButton from './AskButton.vue'
 import CommandLine from './CommandLine.vue'
 import FloatingWindow from './FloatingWindow.vue'
 import { Button } from './ui/button'
 import { Toggle } from './ui/toggle'
 import { Tooltip } from './ui/tooltip'
 
-const { logs, settings, runCode } = useSession()
+const { logs, settings, chat, runCode } = useSession()
 
 const STYLES: Record<LogLevel, string> = {
   debug: 'text-ink-2',
@@ -42,6 +43,13 @@ async function follow(): Promise<void> {
 }
 watch(entries, follow)
 
+const MAX_QUOTE = 300
+
+function ask({ level, text }: LogEntry): void {
+  const [line] = text.split('\n')
+  chat.ask(`This ${level === 'error' ? 'error' : 'warning'}: \`${line.length > MAX_QUOTE ? `${line.slice(0, MAX_QUOTE)}…` : line}\` @logs`)
+}
+
 function run(code: string): void {
   isAtEnd = true
   runCode(code)
@@ -67,10 +75,11 @@ onMounted(follow)
 
     <div class="flex min-h-0 flex-1 flex-col">
       <div ref="list" role="log" aria-label="Messages" tabindex="0" class="min-h-0 flex-1 overflow-auto px-1.5 font-mono text-xs leading-5" @scroll.passive="onScroll">
-        <div v-for="entry in entries" :key="entry.id" class="mb-px flex gap-2 rounded-chip px-1.5" :class="STYLES[entry.level]" :title="entry.time.toLocaleTimeString()">
+        <div v-for="entry in entries" :key="entry.id" class="group/entry mb-px flex gap-2 rounded-chip px-1.5" :class="STYLES[entry.level]" :title="entry.time.toLocaleTimeString()">
           <span class="shrink-0 text-ink-2" :class="!MARKS[entry.level] && 'hidden'">{{ MARKS[entry.level] }}</span>
           <span class="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">{{ entry.text }}</span>
           <span v-if="entry.count > 1" class="shrink-0 text-ink-2">×{{ entry.count }}</span>
+          <AskButton v-if="isProblem(entry)" label="Ask about this" class="-me-1.5 size-5 min-h-5 opacity-0 group-hover/entry:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" @ask="ask(entry)" />
         </div>
       </div>
       <div class="shrink-0 p-1.5">
