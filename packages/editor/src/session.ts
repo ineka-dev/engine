@@ -217,7 +217,11 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     isSceneOutdated = true
   }
 
+  let isDisposed = false
   const sample = (): void => {
+    // The command that has removed the editor asks for it once it is done.
+    if (isDisposed)
+      return
     turnSystemsOff()
     restoreSelection()
     chat.connect()
@@ -246,17 +250,17 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       lastRefresh = now
       sample()
     }
+    // Before they are drawn: the layer of a plugin that is gone would fail.
+    updateLayers()
     for (const callback of frameCallbacks)
       callback()
   }
 
-    // Before they are drawn: the layer of a plugin that is gone would fail.
-    updateLayers()
   // The game must draw first, or the debug layer would be one frame late.
   // Callbacks run in the order they were requested, so ask again when the game starts after us.
   const requestAfterGame = (): void => queueMicrotask(() => {
     cancelAnimationFrame(frameId)
-    if (settings.isOpen)
+    if (settings.isOpen && !isDisposed)
       frameId = requestAnimationFrame(onFrame)
   })
 
@@ -267,11 +271,11 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     engine.on('start', requestAfterGame)
     for (const event of STRUCTURE_EVENTS)
       engine.on(event, invalidateScene)
+    updateLayers()
     refresh()
     frameId = requestAnimationFrame(onFrame)
   }
   const stop = (): void => {
-    updateLayers()
     desk.stop()
     cancelAnimationFrame(frameId)
     profiler.stop()
@@ -280,10 +284,24 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       engine.off(event, invalidateScene)
   }
 
-  watch(() => settings.isOpen, isOpen => isOpen ? start() : stop(), { flush: 'sync' })
-  watch(filter, refresh)
+  const watchers = [
+    watch(() => settings.isOpen, isOpen => isOpen ? start() : stop(), { flush: 'sync' }),
+    watch(filter, refresh),
+  ]
   if (settings.isOpen)
     start()
+
+  /** Whether the pause comes from the editor, and not from the game. */
+  let isPausedHere = false
+  /** Undoes what the editor has changed in how the game runs. */
+  const releaseGame = (): void => {
+    if (settings.speed > 0)
+      engine.time.scale = 1
+    for (const system of engine.systems) {
+      if (settings.systemsOff.includes(system.name))
+        system.enabled = true
+    }
+  }
 
   let lastResult: unknown
 
@@ -348,12 +366,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     desk,
     resetLayout: store.resetLayout,
     resetSettings() {
-      if (settings.speed > 0)
-        engine.time.scale = 1
-      for (const system of engine.systems) {
-        if (settings.systemsOff.includes(system.name))
-          system.enabled = true
-      }
+      releaseGame()
       store.reset()
       refresh()
     },
@@ -369,6 +382,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     selected,
     hovered,
     layers,
+    ownLayers,
     select: (ids) => {
       selectedRefs.value = ids.map(id => engine.graph.getRef(id))
       settings.selection = ids.slice(0, MAX_SAVED_NODES).map(id => ({ id, name: getNodeName(engine, id) }))
@@ -382,7 +396,6 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
         change()
       }
       catch (error) {
-    ownLayers,
         logs.add('error', [error])
         settings.windows.console = true
       }
@@ -413,10 +426,17 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       speed.value = value
     },
     togglePause() {
-      if (engine.isPaused)
+      if (engine.isPaused) {
         engine.resume()
-      else
+      }
+      else {
         engine.pause()
+        isPausedHere = true
+        const off = engine.on('resume', () => {
+          isPausedHere = false
+          off()
+        })
+      }
       refresh()
     },
     setLayer(name, isShown) {
@@ -429,8 +449,16 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       return () => frameCallbacks.delete(callback)
     },
     dispose() {
+      isDisposed = true
+      watchers.forEach(unwatch => unwatch())
       if (settings.isOpen)
         stop()
+      // The game goes on without the editor. The settings stay, for the next time.
+      if (!engine.isDestroyed) {
+        releaseGame()
+        if (isPausedHere)
+          engine.resume()
+      }
       chat.dispose()
       if (engine.context.editor === context)
         delete engine.context.editor

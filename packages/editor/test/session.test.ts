@@ -2,7 +2,7 @@ import type { DebugLayer, Plugin } from '@ineka/engine'
 import type { Session } from '../src/session'
 import { Engine } from '@ineka/engine'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LogStore } from '../src/lib/logs'
+import { captureLogs, LogStore } from '../src/lib/logs'
 import { createSession } from '../src/session'
 
 let frames: Map<number, (now: number) => void>
@@ -93,5 +93,65 @@ describe('debug layers', () => {
     expect(Object.keys(session.layers.value)).toEqual([])
     session.settings.isOpen = true
     expect(Object.keys(session.layers.value)).toEqual(['Wind'])
+  })
+})
+
+describe('the end of a session', () => {
+  it('gives the game back as it was', () => {
+    const engine = new Engine()
+    const system = engine.addSystem('step', () => {}, { name: 'wind' })
+    const session = open(engine)
+    session.setSpeed(0.25)
+    session.settings.systemsOff = ['wind']
+    system.enabled = false
+    session.togglePause()
+
+    session.dispose()
+    expect([engine.time.scale, system.enabled, engine.isPaused, engine.profiler, engine.context.editor]).toEqual([1, true, false, null, undefined])
+    expect(engine.hasListeners('afterStep') || engine.hasListeners('nodeCreated') || engine.hasListeners('start') || engine.hasListeners('resume')).toBe(false)
+    expect(frames.size).toBe(0)
+
+    // It is remembered all the same.
+    open(engine)
+    expect(engine.time.scale).toBe(0.25)
+  })
+
+  it('leaves a pause of the game itself', () => {
+    const engine = new Engine()
+    const session = open(engine)
+    session.togglePause()
+    engine.resume()
+    engine.pause()
+    session.dispose()
+    expect(engine.isPaused).toBe(true)
+  })
+
+  it('stays the end when a command of its console has caused it', async () => {
+    const engine = new Engine()
+    const session = open(engine)
+    engine.use({ id: 'editor', install: () => () => session.dispose() })
+    session.runCode('engine.uninstall("editor")')
+    session.reveal('console')
+    session.settings.isOpen = false
+    session.settings.isOpen = true
+    engine.emit('start', undefined)
+    await Promise.resolve()
+    expect([engine.profiler, frames.size]).toEqual([null, 0])
+  })
+})
+
+describe('captured logs', () => {
+  it('stop, even when another tool has wrapped the console since', () => {
+    vi.stubGlobal('window', new EventTarget())
+    const written: unknown[] = []
+    const target = { ...console, log: (value: unknown) => written.push(value) } as unknown as Console
+    const logs = captureLogs(target)
+    const { log } = target
+    target.log = value => log(value)
+    target.log('a')
+    logs.stop()
+    target.log('b')
+    expect(written).toEqual(['a', 'b'])
+    expect(logs.store.entries.value.map(({ text }) => text)).toEqual(['a'])
   })
 })
