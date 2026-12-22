@@ -10,7 +10,7 @@ import { useSession } from '../session'
 /** How close to a node that draws nothing a click has to be, in view units. */
 const PICK_DISTANCE = 10
 
-const { engine, settings, layers, selection, hovered, chat, select, refresh, onFrame } = useSession()
+const { engine, settings, layers, ownLayers, selection, hovered, chat, select, refresh, onFrame } = useSession()
 const { isPicking } = chat
 
 const canvas = ref<HTMLCanvasElement>()
@@ -21,7 +21,7 @@ onMounted(() => {
   const getColor = (name: string): string => styles.getPropertyValue(`--fndn-${name}`).trim()
   const colors: DebugColors = { accent: getColor('accent'), onAccent: getColor('on-accent'), green: getColor('green'), orange: getColor('orange'), red: getColor('red') }
 
-  layers.value = { ...createLayers(engine, colors), ...layers.value }
+  ownLayers.value = createLayers(colors)
   const debug = new DebugCanvas(canvas.value!, engine, colors)
   stopDrawing = onFrame(() => {
     const shown = settings.layers.flatMap(name => layers.value[name] ?? [])

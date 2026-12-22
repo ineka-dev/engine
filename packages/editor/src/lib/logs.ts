@@ -63,13 +63,15 @@ export interface LogCapture {
 export function captureLogs(target: Console = console): LogCapture {
   const store = new LogStore()
   const originals = new Map<keyof typeof METHODS, (...values: unknown[]) => void>()
+  let isStopped = false
   const replacements = new Map<keyof typeof METHODS, (...values: unknown[]) => void>()
 
   for (const method of Object.keys(METHODS) as (keyof typeof METHODS)[]) {
     const original = target[method]
     const replacement = (...values: unknown[]): void => {
       original.apply(target, values)
-      store.add(METHODS[method], values)
+      if (!isStopped)
+        store.add(METHODS[method], values)
     }
     originals.set(method, original)
     replacements.set(method, replacement)
@@ -84,8 +86,9 @@ export function captureLogs(target: Console = console): LogCapture {
   return {
     store,
     stop() {
+      isStopped = true
       for (const [method, original] of originals) {
-        // Another tool may have replaced it since: leave that one in place.
+        // Another tool may have replaced it since: leave that one in place, which may still call ours.
         if (target[method] === replacements.get(method))
           target[method] = original
       }

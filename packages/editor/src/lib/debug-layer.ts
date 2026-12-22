@@ -197,8 +197,8 @@ export class DebugCanvas {
   }
 }
 
-/** The layers that work in any game, and the ones that the plugins have added. */
-export function createLayers(engine: Engine, colors: DebugColors): Record<string, DebugLayer> {
+/** The layers that work in any game. */
+export function createLayers(colors: DebugColors): Record<string, DebugLayer> {
   const forEachNode = (engine: Engine, callback: (id: NodeId, x: number, y: number) => void): void => {
     const nodes = engine.query(Transform)
     const { worldX, worldY } = engine.get(Transform).data
@@ -209,8 +209,6 @@ export function createLayers(engine: Engine, colors: DebugColors): Record<string
   }
 
   return {
-    // Those of the plugins, which know what their data means.
-    ...Object.fromEntries(engine.debugLayers),
     Bounds: ({ engine, line }) => {
       const view = engine.context.view!
       forEachNode(engine, (id) => {

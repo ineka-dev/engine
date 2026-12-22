@@ -29,10 +29,11 @@ export function editorPlugin(options: EditorOptions = {}): Plugin {
 
       const logs = captureLogs()
       const unmount = mountEditor(engine, options, logs)
-      engine.on('destroy', () => {
+      // Not on the `destroy` event: a plugin loses its listeners when it is removed.
+      return () => {
         unmount()
         logs.stop()
-      })
+      }
     },
   }
 }

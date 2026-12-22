@@ -15,6 +15,33 @@ function teleportToEditor(): Plugin {
   }
 }
 
+/** Leaves out what would listen to the page for good: `src/lib/modality.ts` does it for the editor. */
+function dropModality(): Plugin {
+  return {
+    name: 'drop-modality',
+    enforce: 'pre',
+    load(id) {
+      if (id.endsWith('/components/ui/lib/modality.ts'))
+        return 'export function trackModality() {}'
+    },
+  }
+}
+
+/** Ends what the components listen to on the page when the editor is removed, and not only when the page closes. */
+function stopFocusTracking(): Plugin {
+  const end = 'win.addEventListener("beforeunload"'
+  return {
+    name: 'stop-focus-tracking',
+    transform(code, id) {
+      if (!id.includes('/@zag-js/focus-visible/dist/'))
+        return
+      if (!code.includes(end))
+        this.error('@zag-js/focus-visible has changed: check that nothing listens to the page once the editor is uninstalled')
+      return code.replace(end, 'win.addEventListener("ineka-editor-removed"')
+    },
+  }
+}
+
 /** Makes the page-wide rules of fndn/ui apply to the editor, which lives in a shadow root. */
 const scopeToEditor = {
   postcssPlugin: 'scope-to-editor',
@@ -34,7 +61,7 @@ const scopeToEditor = {
 }
 
 export default defineConfig({
-  plugins: [teleportToEditor(), vue(), tailwindcss()],
+  plugins: [teleportToEditor(), dropModality(), stopFocusTracking(), vue(), tailwindcss()],
   css: { postcss: { plugins: [scopeToEditor] } },
   // Vue is part of the bundle: it does not depend on the mode of the game's bundler.
   define: {

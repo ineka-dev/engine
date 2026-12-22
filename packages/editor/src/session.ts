@@ -57,7 +57,9 @@ export interface Session {
   /** What the pointer is over, in the scene list or in the game: each shows it for the other. */
   hovered: ShallowRef<readonly NodeId[]>
   /** The debug layers that can be shown, by name. */
-  layers: ShallowRef<Record<string, DebugLayer>>
+  layers: Readonly<Ref<Record<string, DebugLayer>>>
+  /** Those of the editor, which need the colors of its page. */
+  ownLayers: ShallowRef<Record<string, DebugLayer>>
   /** Selects nodes in place of the current ones, and shows their properties. */
   select: (ids: readonly NodeId[]) => void
   /** Reads the engine now, after a change made by the editor. */
@@ -116,7 +118,9 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
   const front = ref<FloatingId | null>(null)
   const selectedRefs = shallowRef<Ineka.NodeRef[]>([])
   const hovered = shallowRef<readonly NodeId[]>([])
-  const layers = shallowRef<Record<string, DebugLayer>>(options.layers ?? {})
+  const pluginLayers = shallowRef<ReadonlyMap<string, DebugLayer>>(new Map())
+  const ownLayers = shallowRef<Record<string, DebugLayer>>({})
+  const layers = computed<Record<string, DebugLayer>>(() => ({ ...Object.fromEntries(pluginLayers.value), ...ownLayers.value, ...options.layers }))
   const speed = ref(engine.time.scale)
   const draft = ref('')
   const isPaletteOpen = ref(false)
@@ -201,12 +205,23 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       toSelect = []
   }
 
+  /** Plugins come and go while the editor is open. They add a few layers at most: comparing them on each frame costs nothing. */
+  const updateLayers = (): void => {
+    const [known, { debugLayers }] = [pluginLayers.value, engine]
+    if (known.size !== debugLayers.size || Array.from(debugLayers).some(([name, layer]) => known.get(name) !== layer))
+      pluginLayers.value = new Map(debugLayers)
+  }
+
   let isSceneOutdated = true
   const invalidateScene = (): void => {
     isSceneOutdated = true
   }
 
+  let isDisposed = false
   const sample = (): void => {
+    // The command that has removed the editor asks for it once it is done.
+    if (isDisposed)
+      return
     turnSystemsOff()
     restoreSelection()
     chat.connect()
@@ -235,6 +250,8 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       lastRefresh = now
       sample()
     }
+    // Before they are drawn: the layer of a plugin that is gone would fail.
+    updateLayers()
     for (const callback of frameCallbacks)
       callback()
   }
@@ -243,7 +260,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
   // Callbacks run in the order they were requested, so ask again when the game starts after us.
   const requestAfterGame = (): void => queueMicrotask(() => {
     cancelAnimationFrame(frameId)
-    if (settings.isOpen)
+    if (settings.isOpen && !isDisposed)
       frameId = requestAnimationFrame(onFrame)
   })
 
@@ -254,6 +271,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     engine.on('start', requestAfterGame)
     for (const event of STRUCTURE_EVENTS)
       engine.on(event, invalidateScene)
+    updateLayers()
     refresh()
     frameId = requestAnimationFrame(onFrame)
   }
@@ -266,10 +284,24 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       engine.off(event, invalidateScene)
   }
 
-  watch(() => settings.isOpen, isOpen => isOpen ? start() : stop(), { flush: 'sync' })
-  watch(filter, refresh)
+  const watchers = [
+    watch(() => settings.isOpen, isOpen => isOpen ? start() : stop(), { flush: 'sync' }),
+    watch(filter, refresh),
+  ]
   if (settings.isOpen)
     start()
+
+  /** Whether the pause comes from the editor, and not from the game. */
+  let isPausedHere = false
+  /** Undoes what the editor has changed in how the game runs. */
+  const releaseGame = (): void => {
+    if (settings.speed > 0)
+      engine.time.scale = 1
+    for (const system of engine.systems) {
+      if (settings.systemsOff.includes(system.name))
+        system.enabled = true
+    }
+  }
 
   let lastResult: unknown
 
@@ -334,12 +366,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     desk,
     resetLayout: store.resetLayout,
     resetSettings() {
-      if (settings.speed > 0)
-        engine.time.scale = 1
-      for (const system of engine.systems) {
-        if (settings.systemsOff.includes(system.name))
-          system.enabled = true
-      }
+      releaseGame()
       store.reset()
       refresh()
     },
@@ -355,6 +382,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     selected,
     hovered,
     layers,
+    ownLayers,
     select: (ids) => {
       selectedRefs.value = ids.map(id => engine.graph.getRef(id))
       settings.selection = ids.slice(0, MAX_SAVED_NODES).map(id => ({ id, name: getNodeName(engine, id) }))
@@ -398,10 +426,17 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       speed.value = value
     },
     togglePause() {
-      if (engine.isPaused)
+      if (engine.isPaused) {
         engine.resume()
-      else
+      }
+      else {
         engine.pause()
+        isPausedHere = true
+        const off = engine.on('resume', () => {
+          isPausedHere = false
+          off()
+        })
+      }
       refresh()
     },
     setLayer(name, isShown) {
@@ -414,8 +449,16 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       return () => frameCallbacks.delete(callback)
     },
     dispose() {
+      isDisposed = true
+      watchers.forEach(unwatch => unwatch())
       if (settings.isOpen)
         stop()
+      // The game goes on without the editor. The settings stay, for the next time.
+      if (!engine.isDestroyed) {
+        releaseGame()
+        if (isPausedHere)
+          engine.resume()
+      }
       chat.dispose()
       if (engine.context.editor === context)
         delete engine.context.editor
