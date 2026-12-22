@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Like a game: the examples use what is published.
+    "customConditions": [],
+    "types": ["vitepress/client"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["examples", ".vitepress/*.ts", ".vitepress/theme", ".vitepress/plugins"]
+}

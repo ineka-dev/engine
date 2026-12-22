@@ -1,0 +1,81 @@
+/* Only the theme: VitePress has temporary folders that come and go. */
+@import "tailwindcss" source(none);
+@import "./ui/styles/index.css";
+
+@source "./";
+
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+@layer base {
+  html { scroll-padding-top: 4rem; }
+  body { overflow-x: clip; }
+  * { scrollbar-width: thin; scrollbar-color: var(--fndn-line-strong) transparent; }
+}
+
+/* The text of the guides. Markdown gives plain elements, so they are styled here by name. */
+@layer components {
+  .prose { max-width: 46rem; font-size: 15px; line-height: 1.65; color: var(--fndn-ink-2); }
+  .prose > div > :first-child { margin-top: 0; }
+  .prose h1 { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; color: var(--fndn-ink); margin-bottom: 0.75rem; }
+  .prose h1 + p { font-size: 17px; line-height: 1.55; }
+  .prose h2 { font-size: 20px; line-height: 1.3; font-weight: 600; letter-spacing: -0.015em; color: var(--fndn-ink); margin: 3rem 0 0.75rem; }
+  .prose h3 { font-size: 16px; line-height: 1.4; font-weight: 600; color: var(--fndn-ink); margin: 2rem 0 0.5rem; }
+  .prose h4 { font-size: 14px; font-weight: 600; color: var(--fndn-ink); margin: 1.5rem 0 0.5rem; }
+  .prose :is(h1, h2, h3, h4) { position: relative; }
+  .prose .header-anchor { position: absolute; inset-inline-start: -1.1em; padding-inline-end: 0.4em; color: var(--fndn-ink-3); text-decoration: none; opacity: 0; }
+  .prose .header-anchor::before { content: "#"; }
+  .prose :is(h1, h2, h3, h4):hover .header-anchor, .prose .header-anchor:focus-visible { opacity: 1; }
+  .prose p { margin: 0.85rem 0; }
+  .prose :is(ul, ol) { margin: 0.85rem 0; padding-inline-start: 1.35rem; }
+  .prose ul { list-style: disc; }
+  .prose ol { list-style: decimal; }
+  .prose li { margin: 0.35rem 0; }
+  .prose li::marker { color: var(--fndn-ink-3); }
+  .prose strong { font-weight: 600; color: var(--fndn-ink); }
+  .prose a:not(.header-anchor, [data-plain]) { font-weight: 500; color: var(--fndn-ink); text-decoration: underline; text-decoration-color: var(--fndn-line-strong); text-underline-offset: 4px; }
+  .prose a:not(.header-anchor, [data-plain]):hover { text-decoration-color: var(--fndn-ink-3); }
+  .prose a:focus-visible { outline: 2px solid var(--fndn-accent); outline-offset: 2px; border-radius: 4px; }
+  .prose :not(pre) > code { font-size: 0.86em; color: var(--fndn-ink); background: var(--fndn-hover); border-radius: 5px; padding: 0.15em 0.35em; overflow-wrap: anywhere; }
+  .prose hr { margin: 2.5rem 0; border: 0; border-top: 1px solid var(--fndn-line); }
+  .prose blockquote { margin: 1rem 0; padding-inline-start: 1rem; border-inline-start: 2px solid var(--fndn-line-strong); }
+  .prose img { max-width: 100%; border-radius: var(--fndn-radius-card); }
+
+  /* A wide table scrolls by itself, and never moves the page. */
+  .prose table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; margin: 1.25rem 0; font-size: 13.5px; line-height: 1.5; border-radius: var(--fndn-radius-card); background: var(--fndn-surface); box-shadow: var(--fndn-shadow-card); }
+  .prose :is(th, td) { padding: 0.5rem 0.85rem; text-align: start; vertical-align: top; border-bottom: 1px solid var(--fndn-line-soft); }
+  .prose th { font-size: 12.5px; font-weight: 500; color: var(--fndn-ink-2); border-bottom-color: var(--fndn-line); }
+  .prose thead:not(:has(th:not(:empty))) { display: none; }
+  .prose tr:last-child > td { border-bottom: 0; }
+  .prose td code { white-space: nowrap; }
+}
+
+/* Code. It is colored when the site is built: these are only the boxes. */
+@layer components {
+  .prose div[class*="language-"] { position: relative; color: var(--fndn-ink); margin: 1.25rem 0; border-radius: var(--fndn-radius-card); background: var(--fndn-surface); box-shadow: var(--fndn-shadow-card); }
+  .prose div[class*="language-"] pre { overflow-x: auto; padding: 0.9rem 0; border-radius: inherit; background: transparent !important; }
+  .prose div[class*="language-"] pre:focus-visible { outline: 2px solid var(--fndn-accent); outline-offset: 2px; }
+  .prose div[class*="language-"] code { display: block; width: fit-content; min-width: 100%; padding: 0 1.1rem; font-size: 13px; line-height: 1.65; }
+  .prose div[class*="language-"] .lang { display: none; }
+  .prose .line.highlighted { display: inline-block; width: calc(100% + 2.2rem); margin: 0 -1.1rem; padding: 0 1.1rem; background: var(--fndn-accent-tint); box-shadow: inset 2px 0 var(--fndn-accent); }
+  .prose button.copy { position: absolute; top: 0.5rem; inset-inline-end: 0.5rem; z-index: 2; width: 28px; height: 28px; border-radius: var(--fndn-radius-control); background: var(--fndn-surface); box-shadow: var(--fndn-shadow-btn); opacity: 0; transition: opacity var(--fndn-duration-fast) ease; }
+  .prose div[class*="language-"]:hover > button.copy, .prose button.copy:focus-visible { opacity: 1; }
+  .prose button.copy::before { content: ""; position: absolute; inset: 6px; background: var(--fndn-ink-2); mask: var(--copy) center / contain no-repeat; }
+  .prose button.copy { --copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216 32H88a8 8 0 0 0-8 8v40H40a8 8 0 0 0-8 8v128a8 8 0 0 0 8 8h128a8 8 0 0 0 8-8v-40h40a8 8 0 0 0 8-8V40a8 8 0 0 0-8-8Zm-56 176H48V96h112Zm48-48h-32V88a8 8 0 0 0-8-8H96V48h112Z'/%3E%3C/svg%3E"); }
+  .prose button.copy.copied { opacity: 1; --copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='m229.7 77.7-128 128a8 8 0 0 1-11.4 0l-56-56a8 8 0 0 1 11.4-11.4L96 188.7 218.3 66.3a8 8 0 0 1 11.4 11.4Z'/%3E%3C/svg%3E"); }
+  .prose button.copy.copied::before { background: var(--fndn-green); }
+  @media (hover: none) { .prose button.copy { opacity: 1; } }
+
+  html:not(.dark) .shiki span { color: var(--shiki-light); }
+  html.dark .shiki span { color: var(--shiki-dark); }
+}

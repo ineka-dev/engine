@@ -1,0 +1,172 @@
+/* The system's Tailwind preset. In a Tailwind v4 stylesheet, after `@import "tailwindcss"` and
+ * tokens.css: bg-surface, text-ink-2, shadow-card, rounded-control, text-sm (size only),
+ * ease-out-strong, duration-fast, z-popup, scale-press, animate-fade-up, the motion-* utilities
+ * (motion-colors-fast, motion-transform-press) and the variants below. */
+@theme inline {
+  --color-page: var(--fndn-page);
+  --color-canvas: var(--fndn-canvas);
+  --color-surface: var(--fndn-surface);
+  --color-inset: var(--fndn-inset);
+  --color-hover: var(--fndn-hover);
+  --color-hover-2: var(--fndn-hover-2);
+  --color-ink: var(--fndn-ink);
+  --color-ink-2: var(--fndn-ink-2);
+  --color-ink-3: var(--fndn-ink-3);
+  --color-on-ink: var(--fndn-on-ink);
+  --color-on-accent: var(--fndn-on-accent);
+  --color-line: var(--fndn-line);
+  --color-line-strong: var(--fndn-line-strong);
+  --color-line-soft: var(--fndn-line-soft);
+  --color-field: var(--fndn-field);
+  --color-stripe: var(--fndn-stripe);
+  --color-stripe-bg: var(--fndn-stripe-bg);
+  --color-accent: var(--fndn-accent);
+  --color-accent-ink: var(--fndn-accent-ink);
+  --color-accent-tint: var(--fndn-accent-tint);
+  --color-green: var(--fndn-green);
+  --color-green-tint: var(--fndn-green-tint);
+  --color-orange: var(--fndn-orange);
+  --color-orange-tint: var(--fndn-orange-tint);
+  --color-red: var(--fndn-red);
+  --color-red-tint: var(--fndn-red-tint);
+  --color-tooltip-bg: var(--fndn-tooltip-bg);
+  --color-tooltip-fg: var(--fndn-tooltip-fg);
+  --color-tooltip-muted: var(--fndn-tooltip-muted);
+  --color-tooltip-border: var(--fndn-tooltip-border);
+  --color-scrim: var(--fndn-scrim);
+  --color-tag-blue: var(--fndn-tag-blue);
+  --color-tag-green: var(--fndn-tag-green);
+  --color-tag-orange: var(--fndn-tag-orange);
+  --color-tag-red: var(--fndn-tag-red);
+  --color-tag-purple: var(--fndn-tag-purple);
+  --color-tag-cyan: var(--fndn-tag-cyan);
+  --color-tag-yellow: var(--fndn-tag-yellow);
+  --color-tag-pink: var(--fndn-tag-pink);
+  --shadow-hairline: var(--fndn-shadow-hairline);
+  --shadow-btn: var(--fndn-shadow-btn);
+  --shadow-card: var(--fndn-shadow-card);
+  --shadow-raised: var(--fndn-shadow-raised);
+  --shadow-overlay: var(--fndn-shadow-overlay);
+  --radius-chip: var(--fndn-radius-chip);
+  --radius-control: var(--fndn-radius-control);
+  --radius-card: var(--fndn-radius-card);
+  --radius-window: var(--fndn-radius-window);
+  --radius-pill: var(--fndn-radius-pill);
+  --radius-shape: var(--fndn-radius-shape);
+  --radius-shape-sm: var(--fndn-radius-shape-sm);
+  --font-sans: var(--fndn-font-sans);
+  --font-mono: var(--fndn-font-mono);
+  --text-2xs: var(--fndn-text-2xs);
+  --text-xs: var(--fndn-text-xs);
+  --text-xs--line-height: initial;
+  --text-dense: var(--fndn-text-dense);
+  --text-sm: var(--fndn-text-sm);
+  --text-sm--line-height: initial;
+  --text-md: var(--fndn-text-md);
+  --text-lg: var(--fndn-text-lg);
+  --text-lg--line-height: initial;
+  --text-xl: var(--fndn-text-xl);
+  --text-xl--line-height: initial;
+  --ease-out-strong: var(--fndn-easing-out-strong);
+  --ease-in-out-strong: var(--fndn-easing-in-out-strong);
+  --ease-move: var(--fndn-easing-move);
+  --ease-drawer: var(--fndn-easing-drawer);
+  --ease-link: var(--fndn-easing-link);
+  --motion-fast: var(--fndn-duration-fast) ease;
+  --motion-base: var(--fndn-duration-base) ease;
+  --motion-slow: var(--fndn-duration-slow) ease;
+  --motion-press: var(--fndn-duration-press) var(--fndn-easing-out-strong);
+  --motion-move: var(--fndn-duration-move) var(--fndn-easing-out-strong);
+  --motion-glide: var(--fndn-duration-move) var(--fndn-easing-move);
+  --motion-reveal: var(--fndn-duration-reveal) var(--fndn-easing-out-strong);
+  --motion-popup: var(--fndn-duration-popup) var(--fndn-easing-out-strong);
+  --motion-tooltip: var(--fndn-duration-tooltip) var(--fndn-easing-out-strong);
+  --motion-enter: var(--fndn-duration-enter) var(--fndn-easing-out-strong);
+  --motion-fast-out: var(--fndn-duration-fast) var(--fndn-easing-out-strong);
+  --motion-base-out: var(--fndn-duration-base) var(--fndn-easing-out-strong);
+  --motion-slow-out: var(--fndn-duration-slow) var(--fndn-easing-out-strong);
+  --animate-fade-up: fndn-fade-up var(--fndn-duration-enter) var(--fndn-easing-out-strong) both;
+  --animate-fade-in: fndn-fade-in var(--fndn-duration-base) ease both;
+  --animate-pop-in: fndn-pop-in var(--fndn-duration-popup) var(--fndn-easing-out-strong) both;
+}
+
+@utility duration-fast { --tw-duration: var(--fndn-duration-fast); transition-duration: var(--fndn-duration-fast); }
+@utility delay-fast { transition-delay: var(--fndn-duration-fast); }
+@utility duration-base { --tw-duration: var(--fndn-duration-base); transition-duration: var(--fndn-duration-base); }
+@utility delay-base { transition-delay: var(--fndn-duration-base); }
+@utility duration-press { --tw-duration: var(--fndn-duration-press); transition-duration: var(--fndn-duration-press); }
+@utility delay-press { transition-delay: var(--fndn-duration-press); }
+@utility duration-tooltip { --tw-duration: var(--fndn-duration-tooltip); transition-duration: var(--fndn-duration-tooltip); }
+@utility delay-tooltip { transition-delay: var(--fndn-duration-tooltip); }
+@utility duration-popup { --tw-duration: var(--fndn-duration-popup); transition-duration: var(--fndn-duration-popup); }
+@utility delay-popup { transition-delay: var(--fndn-duration-popup); }
+@utility duration-reveal { --tw-duration: var(--fndn-duration-reveal); transition-duration: var(--fndn-duration-reveal); }
+@utility delay-reveal { transition-delay: var(--fndn-duration-reveal); }
+@utility duration-move { --tw-duration: var(--fndn-duration-move); transition-duration: var(--fndn-duration-move); }
+@utility delay-move { transition-delay: var(--fndn-duration-move); }
+@utility duration-slow { --tw-duration: var(--fndn-duration-slow); transition-duration: var(--fndn-duration-slow); }
+@utility delay-slow { transition-delay: var(--fndn-duration-slow); }
+@utility duration-enter { --tw-duration: var(--fndn-duration-enter); transition-duration: var(--fndn-duration-enter); }
+@utility delay-enter { transition-delay: var(--fndn-duration-enter); }
+@utility duration-stagger { --tw-duration: var(--fndn-duration-stagger); transition-duration: var(--fndn-duration-stagger); }
+@utility delay-stagger { transition-delay: var(--fndn-duration-stagger); }
+@utility duration-sweep { --tw-duration: var(--fndn-duration-sweep); transition-duration: var(--fndn-duration-sweep); }
+@utility delay-sweep { transition-delay: var(--fndn-duration-sweep); }
+@utility scale-press { transform: scale(var(--fndn-motion-press-scale)); }
+@utility squeeze-press { scale: var(--fndn-motion-press-scale); }
+@utility scale-press-sm { transform: scale(var(--fndn-motion-press-scale-sm)); }
+@utility squeeze-press-sm { scale: var(--fndn-motion-press-scale-sm); }
+@utility scale-popup { transform: scale(var(--fndn-motion-popup-scale)); }
+@utility squeeze-popup { scale: var(--fndn-motion-popup-scale); }
+@utility scale-y-popup { transform: scaleY(var(--fndn-motion-popup-scale)); }
+@utility scale-carousel-depth { transform: scale(var(--fndn-motion-carousel-depth-scale)); }
+@utility squeeze-carousel-depth { scale: var(--fndn-motion-carousel-depth-scale); }
+@utility z-popup { z-index: var(--fndn-z-popup); }
+@utility z-dialog { z-index: var(--fndn-z-dialog); }
+@utility z-toast { z-index: var(--fndn-z-toast); }
+@utility z-tooltip { z-index: var(--fndn-z-tooltip); }
+
+/* motion-<what>-<timing>: what = colors | opacity | shadow | transform | filter | size | radius; timing = fast | base | slow | press | move | glide | reveal | popup | tooltip | enter | fast-out | base-out | slow-out */
+@property --fndn-m-colors { syntax: "*"; inherits: false; }
+@property --fndn-m-opacity { syntax: "*"; inherits: false; }
+@property --fndn-m-shadow { syntax: "*"; inherits: false; }
+@property --fndn-m-transform { syntax: "*"; inherits: false; }
+@property --fndn-m-filter { syntax: "*"; inherits: false; }
+@property --fndn-m-size { syntax: "*"; inherits: false; }
+@property --fndn-m-radius { syntax: "*"; inherits: false; }
+@property --fndn-m-also { syntax: "*"; inherits: false; }
+@utility motion-colors-* { --fndn-m-colors: color --value(--motion-*), background-color --value(--motion-*), border-color --value(--motion-*), text-decoration-color --value(--motion-*), fill --value(--motion-*), stroke --value(--motion-*); transition: var(--fndn-m-colors, _ 0s), var(--fndn-m-opacity, _ 0s), var(--fndn-m-shadow, _ 0s), var(--fndn-m-transform, _ 0s), var(--fndn-m-filter, _ 0s), var(--fndn-m-size, _ 0s), var(--fndn-m-radius, _ 0s), var(--fndn-m-also, _ 0s); }
+@utility motion-opacity-* { --fndn-m-opacity: opacity --value(--motion-*); transition: var(--fndn-m-colors, _ 0s), var(--fndn-m-opacity, _ 0s), var(--fndn-m-shadow, _ 0s), var(--fndn-m-transform, _ 0s), var(--fndn-m-filter, _ 0s), var(--fndn-m-size, _ 0s), var(--fndn-m-radius, _ 0s), var(--fndn-m-also, _ 0s); }
+@utility motion-shadow-* { --fndn-m-shadow: box-shadow --value(--motion-*); transition: var(--fndn-m-colors, _ 0s), var(--fndn-m-opacity, _ 0s), var(--fndn-m-shadow, _ 0s), var(--fndn-m-transform, _ 0s), var(--fndn-m-filter, _ 0s), var(--fndn-m-size, _ 0s), var(--fndn-m-radius, _ 0s), var(--fndn-m-also, _ 0s); }
+@utility motion-transform-* { --fndn-m-transform: transform --value(--motion-*), translate --value(--motion-*), scale --value(--motion-*), rotate --value(--motion-*); transition: var(--fndn-m-colors, _ 0s), var(--fndn-m-opacity, _ 0s), var(--fndn-m-shadow, _ 0s), var(--fndn-m-transform, _ 0s), var(--fndn-m-filter, _ 0s), var(--fndn-m-size, _ 0s), var(--fndn-m-radius, _ 0s), var(--fndn-m-also, _ 0s); }
+@utility motion-filter-* { --fndn-m-filter: filter --value(--motion-*), backdrop-filter --value(--motion-*); transition: var(--fndn-m-colors, _ 0s), var(--fndn-m-opacity, _ 0s), var(--fndn-m-shadow, _ 0s), var(--fndn-m-transform, _ 0s), var(--fndn-m-filter, _ 0s), var(--fndn-m-size, _ 0s), var(--fndn-m-radius, _ 0s), var(--fndn-m-also, _ 0s); }
+@utility motion-size-* { --fndn-m-size: width --value(--motion-*), height --value(--motion-*), grid-template-rows --value(--motion-*), grid-template-columns --value(--motion-*); transition: var(--fndn-m-colors, _ 0s), var(--fndn-m-opacity, _ 0s), var(--fndn-m-shadow, _ 0s), var(--fndn-m-transform, _ 0s), var(--fndn-m-filter, _ 0s), var(--fndn-m-size, _ 0s), var(--fndn-m-radius, _ 0s), var(--fndn-m-also, _ 0s); }
+@utility motion-radius-* { --fndn-m-radius: border-radius --value(--motion-*); transition: var(--fndn-m-colors, _ 0s), var(--fndn-m-opacity, _ 0s), var(--fndn-m-shadow, _ 0s), var(--fndn-m-transform, _ 0s), var(--fndn-m-filter, _ 0s), var(--fndn-m-size, _ 0s), var(--fndn-m-radius, _ 0s), var(--fndn-m-also, _ 0s); }
+@utility motion-also-* { --fndn-m-also: --value([*]); transition: var(--fndn-m-colors, _ 0s), var(--fndn-m-opacity, _ 0s), var(--fndn-m-shadow, _ 0s), var(--fndn-m-transform, _ 0s), var(--fndn-m-filter, _ 0s), var(--fndn-m-size, _ 0s), var(--fndn-m-radius, _ 0s), var(--fndn-m-also, _ 0s); }
+
+/* Tailwind's preflight hides [hidden] with !important in the base layer, and among important rules
+ * the EARLIER layer wins. A collapsible region that keeps its layout while closed (keepLayout: so the
+ * entrances inside it do not replay on reopen) must stay displayed, so its rule lives in the theme
+ * layer, the only one before base. */
+@layer theme {
+  [data-keep-layout] > [hidden]:where(.fndn-collapsible__content, [data-slot="collapsible-content"]) { display: grid !important; }
+}
+
+/* keyboard-initiated changes are instant: kbd:duration-0 (html[data-fndn-input], set by trackModality) */
+@custom-variant kbd (&:where(:root[data-fndn-input="keyboard"] *));
+/* kbd-instant: the element skips its transitions (durations and delays) while the last input was the
+ * keyboard, whatever its motion utilities say: popups, sliding thumbs, indicators, carets */
+@utility kbd-instant {
+  &:where(:root[data-fndn-input="keyboard"] *) {
+    transition-duration: 0ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+/* hover only where there is a real pointer; group-hover and peer-hover follow */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
