@@ -57,7 +57,9 @@ export interface Session {
   /** What the pointer is over, in the scene list or in the game: each shows it for the other. */
   hovered: ShallowRef<readonly NodeId[]>
   /** The debug layers that can be shown, by name. */
-  layers: ShallowRef<Record<string, DebugLayer>>
+  layers: Readonly<Ref<Record<string, DebugLayer>>>
+  /** Those of the editor, which need the colors of its page. */
+  ownLayers: ShallowRef<Record<string, DebugLayer>>
   /** Selects nodes in place of the current ones, and shows their properties. */
   select: (ids: readonly NodeId[]) => void
   /** Reads the engine now, after a change made by the editor. */
@@ -116,7 +118,9 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
   const front = ref<FloatingId | null>(null)
   const selectedRefs = shallowRef<Ineka.NodeRef[]>([])
   const hovered = shallowRef<readonly NodeId[]>([])
-  const layers = shallowRef<Record<string, DebugLayer>>(options.layers ?? {})
+  const pluginLayers = shallowRef<ReadonlyMap<string, DebugLayer>>(new Map())
+  const ownLayers = shallowRef<Record<string, DebugLayer>>({})
+  const layers = computed<Record<string, DebugLayer>>(() => ({ ...Object.fromEntries(pluginLayers.value), ...ownLayers.value, ...options.layers }))
   const speed = ref(engine.time.scale)
   const draft = ref('')
   const isPaletteOpen = ref(false)
@@ -201,6 +205,13 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       toSelect = []
   }
 
+  /** Plugins come and go while the editor is open. They add a few layers at most: comparing them on each frame costs nothing. */
+  const updateLayers = (): void => {
+    const [known, { debugLayers }] = [pluginLayers.value, engine]
+    if (known.size !== debugLayers.size || Array.from(debugLayers).some(([name, layer]) => known.get(name) !== layer))
+      pluginLayers.value = new Map(debugLayers)
+  }
+
   let isSceneOutdated = true
   const invalidateScene = (): void => {
     isSceneOutdated = true
@@ -239,6 +250,8 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
       callback()
   }
 
+    // Before they are drawn: the layer of a plugin that is gone would fail.
+    updateLayers()
   // The game must draw first, or the debug layer would be one frame late.
   // Callbacks run in the order they were requested, so ask again when the game starts after us.
   const requestAfterGame = (): void => queueMicrotask(() => {
@@ -258,6 +271,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     frameId = requestAnimationFrame(onFrame)
   }
   const stop = (): void => {
+    updateLayers()
     desk.stop()
     cancelAnimationFrame(frameId)
     profiler.stop()
@@ -368,6 +382,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
         change()
       }
       catch (error) {
+    ownLayers,
         logs.add('error', [error])
         settings.windows.console = true
       }
