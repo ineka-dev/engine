@@ -1,0 +1,59 @@
+{
+  "name": "@ineka/agent",
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Connects coding agents to a running Ineka game: MCP server, command line, skills and the chat of the editor",
+  "author": "Colin Espinas",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ineka-dev/engine.git",
+    "directory": "packages/agent"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "typedoc": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./protocol": {
+      "typedoc": "./src/protocol.ts",
+      "types": "./dist/protocol.d.ts"
+    }
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "ineka": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "rolldown -c rolldown.config.ts -w",
+    "build": "rolldown -c rolldown.config.ts && node copy-docs.mjs",
+    "typecheck": "tsc -p ."
+  },
+  "peerDependencies": {
+    "@ineka/engine": "workspace:^",
+    "vite": ">=6"
+  },
+  "devDependencies": {
+    "@ineka/engine": "workspace:*",
+    "@ineka/test": "workspace:*",
+    "@types/node": "^24.0.0",
+    "rolldown": "^1.1.1",
+    "rolldown-plugin-dts": "^0.25.2",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.12"
+  }
+}
