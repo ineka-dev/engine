@@ -16,6 +16,7 @@ export const Velocity = defineTrait({
   angular: 0,
 }, {
   name: 'Velocity',
+  plugin: 'physics',
   requires: [Transform],
   editor: { fields: { angular: { step: 0.1 } } },
 })
@@ -59,6 +60,7 @@ export const Body = defineTrait({
   lockRotation: false,
 }, {
   name: 'Body',
+  plugin: 'physics',
   requires: [Transform],
   autoAdd: [Velocity],
   editor: {

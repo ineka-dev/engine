@@ -4,7 +4,7 @@ import type { Action, ActionBindings, ActionSet, ButtonAction, Control, Directio
 import { EngineError } from '@ineka/engine'
 import { ActionsReader } from './ActionsReader'
 
-export type { SavedBindings, WaitForControlOptions } from './ActionsReader'
+export type { ActionInfo, SavedBindings, WaitForControlOptions } from './ActionsReader'
 export { defineActions } from './definition'
 export type { Action, ActionBindings, ActionSet, ButtonAction, Control, Direction, VectorAction, VectorBindings } from './definition'
 

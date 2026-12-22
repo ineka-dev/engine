@@ -32,6 +32,7 @@ export const Sprite = defineTrait({
   flipY: false,
 }, {
   name: 'Sprite',
+  plugin: 'pixi',
   requires: [Transform],
   autoAdd: [Transform],
   editor: { fields: { anchorX: ANCHOR_HINT, anchorY: ANCHOR_HINT } },

@@ -12,4 +12,9 @@ export interface InputDevice {
   getValue: (control: string) => number
   /** The controls in use right now, to let players choose one. */
   getActive: () => string[]
+  /**
+   * Moves a control as if a player did, for tests and tools: 1 holds a button and 0 releases it.
+   * The pointer also takes `X` and `Y`, its position in the view. The systems see it from the next frame.
+   */
+  simulate?: (control: string, value: number) => void
 }

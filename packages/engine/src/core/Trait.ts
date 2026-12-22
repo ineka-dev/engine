@@ -56,6 +56,8 @@ export interface TraitConfig {
    * a trait that only makes sense while the game runs.
    */
   transient?: true | string[]
+  /** The ID of the plugin that gives it an effect: tools can tell when it is not installed. */
+  plugin?: string
   editor?: TraitEditorHints
 }
 
@@ -85,6 +87,7 @@ export interface TraitDefinition<T extends TraitDataSchema> {
   readonly requires: readonly TraitDefinition<any>[]
   readonly autoAdd: readonly TraitDefinition<any>[]
   readonly transient: true | readonly string[]
+  readonly plugin?: string
   readonly editor?: TraitEditorHints
   /** Factory function to attach the trait to a node during creation */
   (initial?: Partial<TraitValues<T>>): TraitInitializer
@@ -136,6 +139,7 @@ export function defineTrait<T extends TraitDataSchema>(
     requires: { value: config.requires ?? [] },
     autoAdd: { value: config.autoAdd ?? [] },
     transient: { value: config.transient ?? [] },
+    plugin: { value: config.plugin },
     editor: { value: config.editor },
   })
   if (config.name)

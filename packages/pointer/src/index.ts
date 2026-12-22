@@ -59,6 +59,7 @@ export function pointerPlugin({ blockContextMenu = false, preventScroll = false 
         isReleased: control => reader.isReleased(check(control)),
         getValue: control => reader.isDown(check(control)) ? 1 : 0,
         getActive: () => controls.filter(control => reader.isDown(control)),
+        simulate: (control, value) => reader.simulate(control === 'X' || control === 'Y' ? control : check(control), value),
       })
 
       return () => {

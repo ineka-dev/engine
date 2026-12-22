@@ -37,6 +37,7 @@ export const SpriteAnimation = defineTrait({
   finished: false,
 }, {
   name: 'SpriteAnimation',
+  plugin: 'pixi',
   requires: [Transform, Sprite],
   autoAdd: [Transform, Sprite],
   transient: ['frame', 'finished'],

@@ -36,6 +36,7 @@ export const Collider = defineTrait({
   isSensor: false,
 }, {
   name: 'Collider',
+  plugin: 'collision',
   requires: [Transform],
   editor: {
     fields: {

@@ -41,6 +41,7 @@ export const Audio = defineTrait({
   soundId: i32(-1),
 }, {
   name: 'Audio',
+  plugin: 'howler',
   transient: ['sound', 'soundId'],
   editor: {
     fields: {

@@ -71,6 +71,8 @@ export class PointerReader {
   private _pointers: TrackedPointer[] = []
   /** The pointers that are there, by the ID of the browser, which can use it again later. */
   private readonly _byBrowserId = new Map<number, TrackedPointer>()
+  /** The mouse moved by tests and tools, which works without a page. */
+  private _simulated: TrackedPointer | null = null
   private _nextId: number = 1
   private _useCount: number = 0
   private _stepCount: number = 0
@@ -122,6 +124,36 @@ export class PointerReader {
 
   public isReleased(control: string, pointer?: Pointer): boolean {
     return this._someKey(control, pointer, key => this._state.isReleased(key))
+  }
+
+  /** Moves the pointer to `X` and `Y` in the view, holds or releases a button, or turns the wheel. */
+  public simulate(control: string, value: number): void {
+    if (!this._simulated) {
+      this._simulated = new TrackedPointer(this._engine, this._nextId++, 'mouse')
+      this._simulated.isPrimary = true
+      this._pointers.push(this._simulated)
+    }
+    const pointer = this._simulated
+    pointer.usedAt = ++this._useCount
+
+    const button = BUTTONS.indexOf(control as PointerButton)
+    const wheel = WHEEL_CONTROLS.indexOf(control as typeof WHEEL_CONTROLS[number])
+    if (control === 'X' || control === 'Y') {
+      pointer.view[control === 'X' ? 'x' : 'y'] = value
+    }
+    else if (wheel !== -1 && value) {
+      this._turnWheel(value * (wheel === 0 ? -100 : 100))
+    }
+    else if (button !== -1 && value) {
+      this._state.press(pointer.getKey(button))
+      if (button === 0)
+        pointer.pressedAt = { ...pointer.view }
+    }
+    else if (button !== -1) {
+      this._state.release(pointer.getKey(button))
+      if (button === 0 && pointer.pressedAt)
+        pointer.click = { from: pointer.pressedAt, to: { ...pointer.view } }
+    }
   }
 
   public detach(): void {
@@ -247,9 +279,13 @@ export class PointerReader {
   private _onWheel(event: WheelEvent): void {
     if (this._options.preventScroll)
       event.preventDefault()
-    this._wheel.pending += event.deltaY * (WHEEL_UNITS[event.deltaMode] ?? 1)
-    if (event.deltaY !== 0) {
-      const key = event.deltaY < 0 ? 0 : 1
+    this._turnWheel(event.deltaY * (WHEEL_UNITS[event.deltaMode] ?? 1))
+  }
+
+  private _turnWheel(distance: number): void {
+    this._wheel.pending += distance
+    if (distance !== 0) {
+      const key = distance < 0 ? 0 : 1
       this._state.press(key)
       this._state.release(key)
     }

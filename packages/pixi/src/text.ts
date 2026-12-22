@@ -33,6 +33,7 @@ export const Text = defineTrait({
   anchorY: 0.5,
 }, {
   name: 'Text',
+  plugin: 'pixi',
   requires: [Transform],
   autoAdd: [Transform],
   editor: { fields: { size: { min: 1 }, wrapWidth: { min: 0 }, anchorX: ANCHOR_HINT, anchorY: ANCHOR_HINT } },

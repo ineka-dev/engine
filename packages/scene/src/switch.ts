@@ -1,6 +1,22 @@
 import type { Engine, NodeRef } from '@ineka/engine'
 import { EngineError, getNodeRef } from '@ineka/engine'
 
+declare module '@ineka/engine' {
+  interface EngineContext {
+    /** Set by `@ineka/scene`, for tools: a game uses `getScene` and the other functions. */
+    scenes?: SceneInfo
+  }
+}
+
+/** What tools can know about the scenes. */
+export interface SceneInfo {
+  /** The name of the current scene. */
+  readonly current: string | null
+  /** The name of the scene that is loading. */
+  readonly pending: string | null
+  readonly restart: () => Promise<boolean>
+}
+
 /** A part of the game that is shown on its own: a menu, a level, a game over screen. */
 export interface Scene<Data = any, Loaded = any> {
   /** Shown in errors. */
@@ -43,9 +59,17 @@ function getState(engine: Engine): SceneState {
   // As a plugin, to hear about the end of the engine even when another plugin makes the first switch.
   engine.use({
     id: 'scenes',
-    install: () => () => {
-      state.isClosed = true
-      state.active = null
+    install: () => {
+      engine.context.scenes = {
+        get current() { return state.active?.scene.name ?? null },
+        get pending() { return state.pending?.scene.name ?? null },
+        restart: () => restartScene(engine),
+      }
+      return () => {
+        state.isClosed = true
+        state.active = null
+        delete engine.context.scenes
+      }
     },
   })
   return state

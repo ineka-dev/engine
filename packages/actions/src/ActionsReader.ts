@@ -41,6 +41,15 @@ export interface WaitForControlOptions {
   signal?: AbortSignal
 }
 
+/** An action as tools see it. */
+export interface ActionInfo {
+  /** With its set, as in `gameplay.jump`. */
+  name: string
+  kind: Action['kind']
+  isEnabled: boolean
+  bindings: ActionBindings
+}
+
 /** Bindings as plain JSON, by set then by action. */
 export type SavedBindings = Record<string, Record<string, ActionBindings>>
 
@@ -117,6 +126,16 @@ export class ActionsReader {
     // Two keys at once would go 1.4 times as fast as one.
     const length = Math.max(1, Math.hypot(x, y))
     return { x: x / length, y: y / length }
+  }
+
+  /** What the player can do, for tools. */
+  public describe(): ActionInfo[] {
+    return Array.from(this._states.values(), ({ action, isEnabled }) => ({
+      name: `${action.set}.${action.name}`,
+      kind: action.kind,
+      isEnabled,
+      bindings: this.getBindings(action),
+    }))
   }
 
   public setEnabled(set: ActionSet, isEnabled: boolean): void {

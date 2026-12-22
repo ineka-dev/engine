@@ -32,6 +32,7 @@ export const Shape = defineTrait({
   anchorY: 0.5,
 }, {
   name: 'Shape',
+  plugin: 'pixi',
   requires: [Transform],
   autoAdd: [Transform],
   editor: { fields: { width: { min: 0 }, height: { min: 0 }, cornerRadius: { min: 0 }, outlineWidth: { min: 0 }, anchorX: ANCHOR_HINT, anchorY: ANCHOR_HINT } },

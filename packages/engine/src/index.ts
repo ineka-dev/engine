@@ -51,6 +51,7 @@ export { getTransformParent, setWorldPosition, setWorldRotation, Transform, worl
 
 // Types:
 export type { AssetLoader, AssetSource } from './types/assets'
+export type { Command } from './types/command'
 export type { EngineErrorCode } from './types/errors'
 export type { InputDevice } from './types/input'
 export * from './types/node'

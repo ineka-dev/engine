@@ -125,6 +125,7 @@ export function keyboardPlugin({ preventDefault = false }: KeyboardPluginOptions
         isReleased: code => keyboard.isReleased(check(code)),
         getValue: code => keyboard.isDown(check(code)) ? 1 : 0,
         getActive: () => [...seen].filter(code => keyboard.isDown(code)),
+        simulate: (code, value) => value ? press(check(code)) : release(check(code)),
       })
 
       const listeners = new AbortController()

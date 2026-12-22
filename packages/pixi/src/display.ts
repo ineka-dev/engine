@@ -27,6 +27,7 @@ export const Display = defineTrait({
   fixed: false,
 }, {
   name: 'Display',
+  plugin: 'pixi',
   // Both: the Transform given to `createNode` is used first, and one is only added without it.
   requires: [Transform],
   autoAdd: [Transform],

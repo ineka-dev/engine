@@ -37,6 +37,7 @@ export const Camera = defineTrait({
   bounds: null as Bounds | null,
 }, {
   name: 'Camera',
+  plugin: 'camera',
   // Both: the Transform given to `createNode` is used first, and one is only added without it.
   requires: [Transform],
   autoAdd: [Transform],

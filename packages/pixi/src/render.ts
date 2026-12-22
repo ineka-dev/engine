@@ -19,6 +19,7 @@ export const Render = defineTrait({
   container: null as PIXI.Container | null,
 }, {
   name: 'Render',
+  plugin: 'pixi',
   requires: [Transform],
   transient: true,
 })

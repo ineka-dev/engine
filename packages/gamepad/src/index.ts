@@ -105,6 +105,8 @@ interface Slot {
 class GamepadReader {
   private readonly _state: InputState<number>
   private readonly _slots: Slot[] = []
+  /** A gamepad that only exists here, moved by tests and tools. It comes before the real ones. */
+  private _simulated: { axes: number[], buttons: number[] } | null = null
 
   constructor(private readonly _engine: Engine, private readonly _deadzone: number) {
     this._state = new InputState<number>(_engine, { name: 'gamepad', poll: () => this._poll() })
@@ -134,8 +136,32 @@ class GamepadReader {
     return this._slots[getSlot(pad)]?.buttons[BUTTONS[button]] ?? 0
   }
 
+  public simulate(control: string, value: number): void {
+    const { axes, buttons } = this._simulated ??= { axes: [0, 0, 0, 0], buttons: [] }
+    if (control in BUTTONS)
+      buttons[BUTTONS[control as ButtonName]] = value
+    else if (control in AXES)
+      axes[AXES[control as AxisName]] = value
+    else
+      axes[AXES[control.slice(0, -1) as AxisName]] = control.endsWith('-') ? -value : value
+  }
+
+  private _read(): readonly (Gamepad | null)[] {
+    if (!this._simulated)
+      return readGamepads()
+    const { axes, buttons } = this._simulated
+    const pad = {
+      index: 0,
+      id: 'Simulated gamepad',
+      connected: true,
+      axes,
+      buttons: Array.from({ length: BUTTON_COUNT }, (_, i) => ({ value: buttons[i] ?? 0, pressed: (buttons[i] ?? 0) > 0.5, touched: false })),
+    }
+    return [pad as unknown as Gamepad, ...readGamepads().slice(1)]
+  }
+
   private _poll(): void {
-    const pads = readGamepads()
+    const pads = this._read()
     const wasConnected = this.pads
     this._update(DEFAULT_SLOT, pads.find(pad => pad?.connected))
     // The slots of the gamepads that are gone have to be cleared too.
@@ -264,6 +290,10 @@ export function gamepadPlugin({ deadzone = 0.15 }: GamepadPluginOptions = {}): P
           return value || (gamepad.isDown(control) ? 1 : 0)
         },
         getActive: () => CONTROLS.filter(control => gamepad.isDown(control)),
+        simulate: (control, value) => {
+          if (CONTROLS.includes(check(control)) || control in AXES)
+            gamepad.simulate(control, value)
+        },
       })
 
       return () => {

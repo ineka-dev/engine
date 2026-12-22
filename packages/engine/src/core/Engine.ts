@@ -1,4 +1,5 @@
 import type { AssetSource } from '../types/assets'
+import type { Command } from '../types/command'
 import type { InputDevice } from '../types/input'
 import type { NodeId } from '../types/node'
 import type { EngineOptions } from '../types/options'
@@ -110,6 +111,9 @@ export class Engine extends EventEmitter<EngineEvents> {
    */
   public readonly debugLayers: Map<string, DebugLayer> = new Map()
 
+  /** What tools can run in the game, by name. The `addCommand` function of `@ineka/editor` adds them in development. */
+  public readonly commands: Map<string, Command> = new Map()
+
   /** The input devices, by the ID of their plugin: `keyboard`, `gamepad`, `pointer`... */
   public readonly inputs: Map<string, InputDevice> = new Map()
 
@@ -184,6 +188,8 @@ export class Engine extends EventEmitter<EngineEvents> {
     this.graph.root = this.rootNode
     this.use(transformPlugin())
     this._interpolation = options.interpolate === false ? null : new Interpolation(this)
+    // Development tools are told about each game, which then needs no code for them.
+    ;(globalThis as { __INEKA_DEVTOOLS__?: (engine: Engine) => void }).__INEKA_DEVTOOLS__?.(this)
   }
 
   /** Whether the loop is running. A paused engine is still running. */
