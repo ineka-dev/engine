@@ -57,4 +57,4 @@ pnpm release:setup
 
 Merge "Version Packages" in the 2 days that follow, or npm forgets the permission.
 
-A package starts at 0.1.0: set `"version": "0.0.0"` and write a `minor` changeset. When the engine gets a new version, the packages that depend on it get a patch. If one of them no longer works with the older engine, write a changeset for it too.
+A package starts at 0.1.0: set `"version": "0.0.0"` and write a `minor` changeset. A minor version of the engine changes nothing for the other packages, and a major one gives them a patch. If one of them needs the newer engine, write a changeset for it too.

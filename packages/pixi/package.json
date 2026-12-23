@@ -8,7 +8,7 @@
   "homepage": "https://ineka-dev.github.io/engine/guide/rendering",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ineka-dev/engine.git",
+    "url": "git+https://github.com/ineka-dev/engine.git",
     "directory": "packages/pixi"
   },
   "bugs": "https://github.com/ineka-dev/engine/issues",

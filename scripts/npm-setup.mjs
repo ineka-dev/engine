@@ -45,8 +45,7 @@ function run(args, cwd) {
 function reserve({ name, description, license, homepage, repository }) {
   const empty = mkdtempSync(join(tmpdir(), 'ineka-npm-'))
   try {
-    const { url } = repository
-    writeFileSync(join(empty, 'package.json'), JSON.stringify({ name, version: '0.0.0', description, license, homepage, repository: { ...repository, url: `git+${url}` } }, null, 2))
+    writeFileSync(join(empty, 'package.json'), JSON.stringify({ name, version: '0.0.0', description, license, homepage, repository }, null, 2))
     writeFileSync(join(empty, 'README.md'), `# ${name}\n\nThis version is empty. The first one comes soon: ${homepage}\n`)
     return run(['publish', '--access', 'public', ...isDryRun ? ['--dry-run'] : []], empty)
   }
