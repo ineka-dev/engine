@@ -68,6 +68,12 @@ createNode(engine, [Transform({ x: 3, y: 8 }), Walk(), Instance({ mesh: 'creatur
 
 The order of the copies changes when nodes come and go. In a shader, tell them apart with an attribute.
 
+- `levels: [{ geometry: near, until: 22 }, { geometry: far }]`, in place of `geometry`, draws simpler copies far from the camera.
+- `cull: true` leaves out the copies out of view. Their shadows stay in the picture.
+- `before: true` gives the shader `instanceMatrixBefore`, and `aPhaseBefore` for `aPhase`: what each copy had in the last frame.
+
+In `render`, `withCopies({ simpler: 1 }, draw)` draws a mirror or a shadow map with all the copies and simpler levels, and `getMatrixBefore(object)` gives the last `matrixWorld` of an object.
+
 ## Options
 
 - `renderer`, `scene`, `camera`: yours. What you add to the scene yourself is left alone.

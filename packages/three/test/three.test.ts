@@ -1,4 +1,4 @@
-import type { ThreeContext, ThreePluginOptions } from '../src'
+import type { InstancesOptions, ThreeContext, ThreePluginOptions } from '../src'
 import { addChild, createNode, defineTrait, destroyNode, Engine, removeTrait, Transform } from '@ineka/engine'
 import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -258,6 +258,380 @@ describe('instances', () => {
     expect(warn.mock.calls[0][0]).toContain('Did you mean "creature"?')
     expect(() => defineInstances(engine, 'b', { ...options, attributes: { aPhase: [Walk, 'phaze'] } })).toThrow('did you mean "phase"?')
     expect(() => defineInstances(engine, 'b', { ...options, attributes: { aPhase: [Walk] } })).toThrow('1 to 4 fields')
+  })
+})
+
+describe('levels and culling', () => {
+  const Life = defineTrait({ value: 0 }, { name: 'Life' })
+  const [near, middle, far] = [new THREE.BoxGeometry(1, 1, 1, 4, 4, 4), new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), new THREE.BoxGeometry()]
+  const material = new THREE.MeshBasicMaterial()
+  const levels = [{ geometry: near, until: 20 }, { geometry: middle, until: 50 }, { geometry: far }]
+
+  /** The camera is at the origin and looks towards +x, on the ground. */
+  function setupFlat(options: Parameters<typeof setup>[0] = {}) {
+    const game = setup(options)
+    game.camera.position.set(0, 0, 0)
+    game.camera.lookAt(1, 0, 0)
+    const create = (x: number, y = 0): number => createNode(game.engine, [Transform({ x, y }), Life({ value: x }), Instance({ mesh: 'tree' })])
+    let time = 0
+    const step = (): void => game.engine.step(time += 16)
+    return { ...game, create, step }
+  }
+
+  /** For each level, where its copies are, and what the shader reads for them. */
+  function read(mesh: THREE.InstancedMesh, count = (each: THREE.InstancedMesh) => each.count) {
+    return [mesh, ...mesh.children as THREE.InstancedMesh[]].map(each => Array.from({ length: each.visible ? count(each) : 0 }, (_, i) => {
+      const x = each.instanceMatrix.array[i * 16 + 12]
+      const life = each.geometry.getAttribute('aLife')
+      if (life)
+        expect(life.array[i]).toBe(x)
+      return x
+    }).sort((a, b) => a - b))
+  }
+
+  it('gives each copy the level of its distance, in one mesh for each level', () => {
+    const { engine, scene, create, step } = setupFlat()
+    const cheap = new THREE.MeshBasicMaterial()
+    const mesh = defineInstances(engine, 'tree', { levels: [levels[0], levels[1], { geometry: far, material: cheap }], material, capacity: 1, attributes: { aLife: [Life, 'value'] } })
+    for (const x of [5, 10, 30, 60, 90, 120])
+      create(x)
+    mesh.castShadow = true
+    mesh.layers.set(2)
+    step()
+    expect(scene.children).toEqual([mesh])
+    expect(read(mesh)).toEqual([[5, 10], [30], [60, 90, 120]])
+    const meshes = [mesh, ...mesh.children as THREE.InstancedMesh[]]
+    expect(meshes.map(({ geometry }) => geometry.getAttribute('position'))).toEqual([near, middle, far].map(geometry => geometry.getAttribute('position')))
+    expect(meshes.map(({ castShadow }) => castShadow)).toEqual([true, true, true])
+    expect(meshes.map(({ layers }) => layers.mask)).toEqual([4, 4, 4])
+    const other = mesh.material = new THREE.MeshBasicMaterial()
+    step()
+    expect(meshes.map(({ material }) => material)).toEqual([other, other, cheap])
+    expect(Object.keys(near.attributes)).toEqual(['position', 'normal', 'uv'])
+  })
+
+  it('does not go back and forth at a limit, and forgets who was there', () => {
+    const { engine, create, step } = setupFlat()
+    const mesh = defineInstances(engine, 'tree', { levels, material })
+    const node = create(19)
+    const { x } = engine.get(Transform).data
+    const { visible } = engine.get(Instance).data
+    const getLevel = (): number => {
+      step()
+      return read(mesh).findIndex(copies => copies.length > 0)
+    }
+    expect(getLevel()).toBe(0)
+    x[node] = 20.5
+    expect(getLevel()).toBe(1)
+    // It has to come back by 10 %.
+    x[node] = 18.5
+    expect(getLevel()).toBe(1)
+    x[node] = 17.5
+    expect(getLevel()).toBe(0)
+    x[node] = 60
+    expect(getLevel()).toBe(2)
+    x[node] = 18.5
+    expect(getLevel()).toBe(1)
+
+    // Nobody has seen it change.
+    visible[node] = 0
+    step()
+    visible[node] = 1
+    expect(getLevel()).toBe(0)
+    x[node] = 21
+    expect(getLevel()).toBe(1)
+    destroyNode(engine, node)
+    expect(create(18.5)).toBe(node)
+    expect(getLevel()).toBe(0)
+  })
+
+  it('draws nothing farther than the last level', () => {
+    const { engine, create, step } = setupFlat()
+    const mesh = defineInstances(engine, 'tree', { levels: [levels[0], { geometry: far, until: 40 }], material })
+    const nodes = [create(10), create(30), create(50)]
+    step()
+    expect(read(mesh)).toEqual([[10], [30]])
+    expect(nodes.map(node => engine.context.view!.getBounds(node) !== null)).toEqual([true, true, false])
+  })
+
+  it('leaves out what the camera does not see, with the size of each copy and a margin', () => {
+    const { engine, camera, create, step } = setupFlat()
+    const mesh = defineInstances(engine, 'tree', { geometry: near, material, cull: true })
+    create(10)
+    create(-10)
+    const side = create(10, 9)
+    step()
+    expect(read(mesh)).toEqual([[10]])
+    engine.get(Transform).data.scaleX[side] = 10
+    step()
+    expect(read(mesh)).toEqual([[10, 10]])
+
+    const wide = defineInstances(engine, 'tree', { geometry: near, material, cull: { margin: 8 } })
+    engine.get(Transform).data.scaleX[side] = 1
+    step()
+    expect(read(wide)).toEqual([[10, 10]])
+    // A system that runs before the drawing has turned the camera.
+    engine.addSystem('render', () => camera.lookAt(-1, 0, 0), { before: 'three' })
+    step()
+    expect(read(wide)).toEqual([[-10]])
+  })
+
+  it('sorts in the space of a mesh that the game has moved', () => {
+    const { engine, create, step } = setupFlat()
+    const mesh = defineInstances(engine, 'tree', { levels, material, cull: true })
+    mesh.position.set(40, 0, 0)
+    mesh.scale.setScalar(2)
+    // In the world, they are at 30, 60 and -20.
+    for (const x of [-5, 10, -30])
+      create(x)
+    step()
+    expect(read(mesh)).toEqual([[], [-5], [10]])
+  })
+
+  it('keeps the shadows of what is out of view, in a shadow map', () => {
+    const { engine, create, step } = setupFlat()
+    const mesh = defineInstances(engine, 'tree', { levels, material, cull: true, attributes: { aLife: [Life, 'value'] } })
+    for (const x of [5, 10, 30, -5, -60])
+      create(x)
+    const readShadow = (): number[][] => read(mesh, (each) => {
+      // What three.js calls around the drawing of a shadow.
+      each.onBeforeShadow(...[] as unknown as Parameters<typeof each.onBeforeShadow>)
+      const { count } = each
+      each.onAfterShadow(...[] as unknown as Parameters<typeof each.onAfterShadow>)
+      return count
+    })
+    step()
+    expect(readShadow()).toEqual([[5, 10], [30], []])
+    mesh.castShadow = true
+    step()
+    expect(read(mesh)).toEqual([[5, 10], [30], []])
+    expect(readShadow()).toEqual([[-5, 5, 10], [30], [-60]])
+    expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 48 }])
+  })
+
+  it('draws all the copies in a pass that asks for it, with simpler levels', () => {
+    const render = vi.fn<NonNullable<ThreePluginOptions['render']>>()
+    const { engine, create, step } = setupFlat({ render })
+    const cheap = new THREE.MeshBasicMaterial()
+    const mesh = defineInstances(engine, 'tree', { levels: [...levels.slice(0, 2), { geometry: far, material: cheap }], material, cull: true, attributes: { aLife: [Life, 'value'] } })
+    const getName = (each: THREE.InstancedMesh): string => {
+      const level = [near, middle, far].findIndex(source => source.getAttribute('position') === each.geometry.getAttribute('position'))
+      expect(each.material).toBe(level === 2 ? cheap : material)
+      return ['near', 'middle', 'far'][level]
+    }
+    const drawn: Record<string, unknown> = {}
+    const note = (name: string) => (): void => {
+      drawn[name] = read(mesh).map((copies, i) => [copies, getName([mesh, ...mesh.children as THREE.InstancedMesh[]][i])])
+    }
+    render.mockImplementation((_, { withCopies }) => {
+      note('scene')()
+      drawn.sent = { ...mesh.instanceMatrix.updateRanges }
+      withCopies({}, note('all'))
+      withCopies({ simpler: 1 }, () => {
+        note('simpler')()
+        withCopies({ level: Number.POSITIVE_INFINITY, inView: true }, note('simplest'))
+        note('simpler again')()
+      })
+      withCopies({ level: 1 }, note('from the second'))
+      note('scene again')()
+      expect(() => withCopies({ simpler: 2 }, () => {
+        throw new Error('from the game')
+      })).toThrow('from the game')
+    })
+    for (const x of [5, 30, 60, -5, -30, -60])
+      create(x)
+    for (let i = 0; i < 2; i++) {
+      step()
+      const all = [[-5, 5], [-30, 30], [-60, 60]]
+      expect(drawn).toEqual({
+        'scene': [[[5], 'near'], [[30], 'middle'], [[60], 'far']],
+        // The second time, what the pass needs leaves with the rest.
+        'sent': { 0: { start: 0, count: i === 0 ? 16 : 32 } },
+        'all': [[all[0], 'near'], [all[1], 'middle'], [all[2], 'far']],
+        'simpler': [[all[0], 'middle'], [all[1], 'far'], [all[2], 'far']],
+        'simplest': [[[5], 'far'], [[30], 'far'], [[60], 'far']],
+        'simpler again': [[all[0], 'middle'], [all[1], 'far'], [all[2], 'far']],
+        'from the second': [[all[0], 'middle'], [all[1], 'middle'], [all[2], 'far']],
+        'scene again': [[[5], 'near'], [[30], 'middle'], [[60], 'far']],
+      })
+      expect(getName(mesh)).toBe('near')
+    }
+  })
+
+  it('grows, and follows the nodes that come and go', () => {
+    const { engine, camera, create, step } = setupFlat()
+    const mesh = defineInstances(engine, 'tree', { levels, material, capacity: 2, cull: true, attributes: { aLife: [Life, 'value'] } })
+    let nodes: number[] = []
+    mesh.castShadow = true
+    for (let frame = 0; frame < 8; frame++) {
+      for (const node of nodes.splice(frame, 30))
+        destroyNode(engine, node)
+      nodes = [...nodes, ...Array.from({ length: 45 }, (_, i) => create((i * 37 + frame * 11) % 200 - 100))]
+      camera.lookAt(frame % 2 ? 1 : -1, 0, 0)
+      step()
+      const { x } = engine.get(Transform).data
+      const all = nodes.map(node => x[node]).sort((a, b) => a - b)
+      expect(read(mesh, each => (each as { shadowCount?: number }).shadowCount!).flat().sort((a, b) => a - b)).toEqual(all)
+      // The ones at the camera are on both sides.
+      expect(read(mesh).flat().sort((a, b) => a - b)).toEqual(all.filter(value => frame % 2 ? value >= 0 : value <= 0))
+    }
+  })
+
+  it('finds the nodes that have a level, and what is out of view has a box too', () => {
+    const { engine, create, step } = setupFlat()
+    defineInstances(engine, 'tree', { levels, material, cull: true })
+    const behind = create(60)
+    const tree = create(30)
+    const hidden = create(-30)
+    step()
+    const view = engine.context.view!
+    expect(pick(engine, 400, 300)?.node).toBe(tree)
+    expect(pick(engine, 400, 300, { where: node => node !== tree })?.node).toBe(behind)
+    expect(view.getBounds(tree)!.width).toBeGreaterThan(view.getBounds(behind)!.width)
+    expect(view.getBounds(hidden)).toBeNull()
+    expect(view.getHeight!(hidden)).toBe(0)
+  })
+
+  it('explains what is wrong with the levels', () => {
+    const engine = new Engine()
+    const define = (options: object) => () => defineInstances(engine, 'tree', { material, ...options } as unknown as InstancesOptions)
+    expect(define({})).toThrow('need a geometry, or levels')
+    expect(define({ geometry: near, levels })).toThrow('put the geometry in the first level')
+    expect(define({ levels: [] })).toThrow('1 to 100 levels, not 0')
+    expect(define({ levels: [{ geometry: near }, { geometry: far }] })).toThrow('The level 1 of "tree" needs "until"')
+    expect(define({ levels: [{ geometry: near, until: 20 }, { geometry: far, until: 10 }] })).toThrow('The level 2 of "tree" ends at 10, which is not farther than 20')
+  })
+})
+
+describe('the last frame', () => {
+  const Life = defineTrait({ value: 0, x: 0 }, { name: 'Life' })
+  const geometry = new THREE.BoxGeometry()
+  const material = new THREE.MeshBasicMaterial()
+
+  /** For each node, what its copy has now and what it had before. */
+  function read(mesh: THREE.InstancedMesh, nodes: number[], ids: string) {
+    const all: Record<number, number[]> = {}
+    for (const each of [mesh, ...mesh.children as THREE.InstancedMesh[]]) {
+      const get = (name: string): ArrayLike<number> => each.geometry.getAttribute(name).array
+      for (let i = 0; i < each.count; i++)
+        all[nodes.indexOf(get(ids)[i * 2])] = [each.instanceMatrix.array[i * 16 + 12], get('instanceMatrixBefore')[i * 16 + 12], get(ids)[i * 2 + 1], get(`${ids}Before`)[i * 2 + 1]]
+    }
+    return all
+  }
+
+  it.each([
+    ['one mesh', { geometry }],
+    ['levels', { levels: [{ geometry, until: 45 }, { geometry }], cull: true }],
+  ])('gives the shader what each copy had, whatever its place in %s', (_, options) => {
+    const { engine } = setup()
+    const { x } = engine.get(Transform).data
+    const life = engine.get(Life).data
+    const create = (at: number): number => {
+      const node = createNode(engine, [Transform({ x: at }), Life({ x: at }), Instance({ mesh: 'tree' })])
+      life.value[node] = node
+      return node
+    }
+    const mesh = defineInstances(engine, 'tree', { ...options, material, capacity: 1, before: true, attributes: { aLife: [Life, 'value', 'x'] } } as InstancesOptions)
+    const nodes = [create(1), create(2), create(3)]
+    engine.step(0)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [1, 1, 1, 1], 1: [2, 2, 2, 2], 2: [3, 3, 3, 3] })
+
+    const move = (by: number): void => nodes.forEach((node) => {
+      x[node] += by
+      life.x[node] += by
+    })
+    move(10)
+    engine.step(16)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [11, 1, 11, 1], 1: [12, 2, 12, 2], 2: [13, 3, 13, 3] })
+
+    // The first one goes, so the others are packed elsewhere. Another node takes its number.
+    destroyNode(engine, nodes[0])
+    nodes[0] = create(5)
+    move(1)
+    engine.get(Instance).data.visible[nodes[1]] = 0
+    engine.step(32)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [6, 6, 6, 6], 2: [14, 13, 14, 13] })
+    engine.get(Instance).data.visible[nodes[1]] = 1
+    move(-20)
+    engine.step(48)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [-14, 6, -14, 6], 1: [-7, -7, -7, -7], 2: [-6, 14, -6, 14] })
+    engine.step(64)
+    expect(Object.values(read(mesh, nodes, 'aLife')).every(([now, before]) => now === before)).toBe(true)
+  })
+
+  it('keeps it when the engine makes room for more nodes, and not when the plugin was away', () => {
+    const camera = new THREE.OrthographicCamera(-500, 500, 500, -500)
+    camera.position.set(0, 50, 0)
+    camera.lookAt(0, 0, 0)
+    const engine = new Engine({ initialCapacity: 4 })
+    const plugin = (): Parameters<Engine['use']>[0] => threePlugin({ renderer: createRenderer(), scene: new THREE.Scene(), camera })
+    engine.use(plugin())
+    const mesh = defineInstances(engine, 'tree', { geometry, material, before: true, attributes: { aLife: [Life, 'value', 'x'] } })
+    const nodes = [createNode(engine, [Transform({ x: 1 }), Life({ x: 1 }), Instance({ mesh: 'tree' })])]
+    engine.get(Life).data.value[nodes[0]] = nodes[0]
+    engine.step(0)
+    for (let i = 0; i < 20; i++)
+      createNode(engine)
+    engine.get(Transform).data.x[nodes[0]] = 2
+    engine.get(Life).data.x[nodes[0]] = 2
+    engine.step(16)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [2, 1, 2, 1] })
+
+    engine.uninstall('three')
+    engine.use(plugin())
+    engine.get(Transform).data.x[nodes[0]] = 3
+    engine.step(32)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [3, 3, 2, 2] })
+  })
+
+  it('does not take an old value for a copy that comes back from too far', () => {
+    const { engine, camera } = setup()
+    camera.position.set(0, 0, 0)
+    const mesh = defineInstances(engine, 'tree', { levels: [{ geometry, until: 40 }], material, before: true, attributes: { aLife: [Life, 'value', 'x'] } })
+    const node = createNode(engine, [Life(), Instance({ mesh: 'tree' })])
+    const { x } = engine.get(Transform).data
+    const life = engine.get(Life).data
+    life.value[node] = node
+    const seen = [10, 60, 38, 30, 31].map((at, i) => {
+      x[node] = life.x[node] = at
+      engine.step(i * 16)
+      return read(mesh, [node], 'aLife')[0]
+    })
+    expect(seen).toEqual([[10, 10, 10, 10], undefined, undefined, [30, 30, 30, 30], [31, 30, 31, 30]])
+  })
+
+  it('gives where an object was, once it is asked for', () => {
+    const seen: number[][] = []
+    const [body, turret] = [createBox(), createBox()]
+    body.add(turret)
+    turret.position.x = 100
+    const { engine, scene } = setup({
+      render: (_, { getMatrixBefore }) => {
+        seen.push([body, turret].map(object => getMatrixBefore(object).elements[12]))
+      },
+    })
+    const node = createNode(engine, [Model({ object: body })])
+    const { x } = engine.get(Transform).data
+    for (let i = 1; i < 4; i++) {
+      x[node] = i
+      // The game can compute the matrices before the plugin does.
+      turret.position.x += 10
+      turret.updateWorldMatrix(true, false)
+      engine.step(i * 16)
+    }
+    expect(seen).toEqual([[1, 111], [1, 111], [2, 122]])
+    body.visible = false
+    engine.step(64)
+    body.visible = true
+    x[node] = 9
+    engine.step(80)
+    expect(seen.at(-1)).toEqual([9, 139])
+    expect(scene.children).toContain(body)
+  })
+
+  it('explains a name that is taken', () => {
+    const attributes = { aLife: [Life, 'x'], aLifeBefore: [Life, 'x'] } as const
+    expect(() => defineInstances(new Engine(), 'tree', { geometry, material, attributes, before: true })).toThrow('has an attribute aLifeBefore')
   })
 })
 

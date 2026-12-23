@@ -109,7 +109,7 @@ createNode(engine, [
 ])
 ```
 
-All the nodes with the same `mesh` leave in one order. For 2,500 of them, the plugin works for 0.23 ms per frame on a Ryzen 7 7800X3D.
+All the nodes with the same `mesh` leave in one order. For 2,500 of them, the plugin works for 0.26 ms per frame on a Ryzen 7 7800X3D.
 
 A shader can read the fields of your traits. This one makes each creature walk at its own rhythm:
 
@@ -133,9 +133,41 @@ defineInstances(engine, 'creature', {
 - A node without the trait gives `0`.
 - The plugin packs the copies again at each frame. `gl_InstanceID` can point to another node in the next frame, so use an attribute to tell them apart.
 - `color` arrives in `instanceColor`. For a color that changes at each frame, use an attribute: the plugin compares the text of each color, and sends all of them when one is different.
-- The plugin sends every copy, also the ones out of view. Give what is far away `visible: false`, or destroy it.
+- WebGL gives a shader 16 places for attributes. The matrix of the copy takes 4, its color 1, and `position`, `normal` and `uv` 1 each.
 
-Source: [`instances.ts`](https://github.com/ineka-dev/engine/blob/main/packages/three/src/instances.ts).
+Source: [`pool.ts`](https://github.com/ineka-dev/engine/blob/main/packages/three/src/pool.ts).
+:::
+
+### Make far copies simpler
+
+A tree at the end of the map does not need the triangles of the one next to the camera. Replace `geometry` with `levels`, the closest one first:
+
+```ts
+const trees = defineInstances(engine, 'tree', {
+  levels: [
+    { geometry: near, until: 22 },
+    { geometry: middle, until: 50 },
+    { geometry: far },
+  ],
+  material,
+  cull: true,
+})
+trees.castShadow = true
+```
+
+`until` is the distance to the camera, in 3D. With a camera 40 above the ground, a level that ends at 22 is never used.
+
+`cull: true` leaves out the copies that the camera does not see. Their shadows still fall into the picture. If your shader moves the vertices out of the geometry, write `cull: { margin: 3 }` to keep the copies that are up to 3 out of view.
+
+With 2,500 copies of a shape with 1,728 triangles, we went from 4.3 million triangles to 48,000. The plugin works 0.15 ms longer for it.
+
+::: details Rules for the levels
+- Each level in view is one order to the graphics card.
+- `defineInstances` returns the mesh of the closest level. The others are its children, and follow its shadows, layers, material and order at each frame.
+- A level can have a `material` of its own, for example without a normal map.
+- With `until` on the last level, the plugin does not draw what is farther.
+- A copy that comes back changes at 90 % of the distance: at 19.8 for a limit of 22. It does not flicker between two levels when it stays around the limit.
+- A shadow map of three.js uses the same levels as the picture, also for the copies out of view. For cheaper shadows, draw them [in a pass of your own](#draw-in-several-passes).
 :::
 
 ## Find what is under the pointer
@@ -204,6 +236,65 @@ engine.use(threePlugin({
 
 `onResize` runs before the first frame, then each time the size changes.
 
+### Give a pass its own copies
+
+The [levels](#make-far-copies-simpler) and `cull` follow the camera of the game. The camera of a mirror or of a light sees other copies. Draw such a pass in `withCopies`:
+
+```ts
+render: (delta, { renderer, scene, camera, measure, withCopies }) => {
+  measure('water', () => withCopies({ simpler: 1 }, () => {
+    renderer.setRenderTarget(target)
+    renderer.render(scene, waterCamera)
+  }))
+  // …
+}
+```
+
+| Option | What the pass draws |
+| --- | --- |
+| `{}` | All the copies, with their level |
+| `{ simpler: 1 }` | All the copies, one level simpler than in the scene |
+| `{ level: 1 }` | All the copies, with the second level or a simpler one |
+| `{ level: Infinity }` | All the copies, with the simplest level |
+| `inView: true`, with any of them | Only the copies that the camera of the game sees, with the `margin` of `cull` |
+
+### Know where things were one frame ago
+
+Motion blur and temporal smoothing need the movement of each pixel. For the copies, `before: true` gives the last frame to the shader:
+
+```ts
+defineInstances(engine, 'creature', {
+  geometry,
+  material,
+  attributes: { aPhase: [Walk, 'phase'] },
+  before: true,
+})
+```
+
+```glsl
+attribute mat4 instanceMatrixBefore;
+attribute float aPhase;
+attribute float aPhaseBefore;
+```
+
+Each of your attributes gets a second one with `Before` in its name. A copy that was not there in the last frame gets its present values, so it does not move.
+
+For a `Model` or another object of the scene, ask for its last `matrixWorld`:
+
+```ts
+const velocity = new THREE.ShaderMaterial({
+  uniforms: { matrixBefore: { value: new THREE.Matrix4() } },
+  vertexShader,
+  fragmentShader,
+})
+velocity.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
+  velocity.uniforms.matrixBefore.value = engine.context.three!.getMatrixBefore(object)
+  velocity.uniformsNeedUpdate = true
+}
+```
+
+Objects can share this material, for example as `scene.overrideMaterial`. three.js only reads `uniformsNeedUpdate` on a `ShaderMaterial`: the materials that it provides cannot get a value for each object this way. `getMatrixBefore` does not know the bones and the morph targets, so an animated character moves as one block. Keep the last matrices of the camera yourself.
+
 ## Keep it fast
 
 A 3D game waits for the graphics card more often than for your systems. Test on a laptop without a graphics card, and see [Draw less in 3D](./performance#draw-less-in-3d). With the `adaptive` option, the plugin [lowers the number of pixels](./performance#let-the-plugin-choose-the-number-of-pixels) on a computer that is too slow.
@@ -213,8 +304,8 @@ The `three` system runs at the end of the `render` phase:
 
 1. follows the size of the window, and calls `onResize` if it has changed
 2. puts each `Model` in the object of its closest parent that has one, or in the scene, and copies its place
-3. computes the matrix of each `Instance`, and copies it with the color and the attributes to one array for each mesh
-4. applies the `Camera` node
+3. applies the `Camera` node
+4. computes the matrix of each `Instance`, finds its level, and copies it with the color and the attributes to one array for each mesh
 5. updates the matrices of the scene once, then calls `render`
 
 The passes of `render` use these matrices again. If you move an object between two passes, call its `updateMatrixWorld()`.

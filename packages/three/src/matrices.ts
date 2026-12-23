@@ -9,6 +9,8 @@ import { getPlacement, writeLocalMatrix } from './transform3d'
  */
 export class WorldMatrices {
   public values: Float32Array = new Float32Array(0)
+  /** The ones of the frame before, when `begin` was asked to keep them. */
+  public before: Float32Array = new Float32Array(0)
   /** The frame in which each one was computed. */
   private _computedAt = new Uint32Array(0)
   private _frame = 0
@@ -20,11 +22,18 @@ export class WorldMatrices {
     this._placement = getPlacement(_engine)
   }
 
-  /** Forgets the ones of the last frame. */
-  public begin(): void {
+  /** Forgets the ones of the last frame, or keeps them in `before`. */
+  public begin(keepsLast = false): void {
     const { maxNodes } = this._engine.graph
+    if (keepsLast) {
+      const last = this.values
+      this.values = this.before.length === last.length ? this.before : new Float32Array(last.length)
+      this.before = last
+    }
     if (this._computedAt.length < maxNodes) {
       this.values = new Float32Array(maxNodes * 16)
+      if (keepsLast)
+        this.before = extend(this.before, new Float32Array(maxNodes * 16))
       this._computedAt = new Uint32Array(maxNodes)
       this._frame = 0
     }
@@ -56,6 +65,12 @@ export class WorldMatrices {
     multiply(this.values, parentOffset, this._local, this.values, offset)
     return offset
   }
+}
+
+/** The values of an array in a larger one. */
+export function extend<T extends { set: (values: T) => void }>(values: T, larger: T): T {
+  larger.set(values)
+  return larger
 }
 
 /** Multiplies two matrices that only move, turn and scale: their last row is always 0, 0, 0, 1. */

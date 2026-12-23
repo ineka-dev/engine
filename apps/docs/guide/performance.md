@@ -117,7 +117,7 @@ With [`@ineka/three`](./three), your systems can take 2 ms and the graphics card
 1. **Fewer pixels.** A sharp screen has a pixel ratio of 2 or more, which means four times the pixels. Set `maxPixelRatio: 1` to see what they cost. If the game becomes fast, choose something between, such as `1.5`, or let the plugin [choose for each computer](#let-the-plugin-choose-the-number-of-pixels).
 2. **Fewer passes.** Shadows, reflections and glow draw the scene again. Give each pass a name with [`measure`](./three#draw-in-several-passes), and look at the most expensive one. A smaller shadow map or a reflection at half the size is often enough.
 3. **Fewer orders.** Each `Model` is at least one. Use an [`Instance`](./three#draw-thousands-of-copies) for what you repeat.
-4. **Fewer triangles.** A creature that is 40 pixels high does not need 10,000 of them.
+4. **Fewer triangles.** A creature that is 40 pixels high does not need 10,000 of them. Give your copies [simpler levels far away](./three#make-far-copies-simpler) and `cull: true`. A mirror and a shadow map draw them again, so [give these passes a simpler level](./three#give-a-pass-its-own-copies) too.
 
 If fewer pixels change nothing, the card is not what is slow: look at the systems again.
 

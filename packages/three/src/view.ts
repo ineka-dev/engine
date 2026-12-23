@@ -3,6 +3,7 @@ import type { InstancePools } from './instances'
 import type { WorldMatrices } from './matrices'
 import type { Models } from './models'
 import type { ThreeContext } from './plugin'
+import type { InstancePool } from './pool'
 import { NO_NODE } from '@ineka/engine'
 import * as THREE from 'three'
 import { Instance } from './instances'
@@ -100,9 +101,10 @@ export class ThreeView implements EngineView {
           this._addBox(area, geometry, part.matrixWorld)
       })
     }
-    if (pool && this._isShown(pool.mesh)) {
+    const mesh = pool?.getMesh(nodeId)
+    if (mesh && this._isShown(pool!.mesh)) {
       this._updateCamera()
-      this._addBox(area, pool.mesh.geometry, this._readMatrix(nodeId).premultiply(pool.mesh.matrixWorld))
+      this._addBox(area, mesh.geometry, this._readMatrix(nodeId).premultiply(pool!.mesh.matrixWorld))
     }
     return area.toBounds()
   }
@@ -142,17 +144,18 @@ export class ThreeView implements EngineView {
     }
 
     const copy = this._copy
-    for (const { mesh, nodes, count } of this._pools.byName.values()) {
+    for (const pool of this._pools.byName.values()) {
+      const { mesh, nodes, count } = pool
       if (!mesh.layers.test(raycaster.layers) || !this._isShown(mesh))
         continue
-      copy.geometry = mesh.geometry
-      copy.material = mesh.material
       for (let i = 0; i < count; i++) {
+        const drawn = pool.getMesh(nodes[i])
         // It can be destroyed since the last frame.
-        if (!this._engine.has(nodes[i], Instance) || (where && !where(nodes[i])))
+        if (!drawn || !this._engine.has(nodes[i], Instance) || (where && !where(nodes[i])))
           continue
-        mesh.getMatrixAt(i, copy.matrixWorld)
-        copy.matrixWorld.premultiply(mesh.matrixWorld)
+        copy.geometry = drawn.geometry
+        copy.material = drawn.material
+        copy.matrixWorld.multiplyMatrices(mesh.matrixWorld, this._readMatrix(nodes[i]))
         copy.raycast(raycaster, hits)
         keepClosest(nodes[i])
       }
@@ -206,8 +209,8 @@ export class ThreeView implements EngineView {
     camera.quaternion.copy(quaternion).premultiply(turn)
   }
 
-  /** The mesh that draws a node, when it was there in the last frame. */
-  private _getPool(nodeId: NodeId): { mesh: THREE.InstancedMesh } | null {
+  /** What draws a node, when it was there in the last frame. */
+  private _getPool(nodeId: NodeId): InstancePool | null {
     if (!this._engine.has(nodeId, Instance) || !this._matrices.isComputed(nodeId))
       return null
     const { mesh, visible } = this._engine.get(Instance).data

@@ -1,12 +1,14 @@
 import type { Plugin } from '@ineka/engine'
 import type { AdaptiveScale } from './adaptive-scale'
 import type { ViewSize } from './fit'
+import type { CopiesOptions } from './pool'
 import { GraphicsTimer } from '@ineka/engine'
 import * as THREE from 'three'
 import { CanvasFit } from './fit'
 import { getInstancePools } from './instances'
 import { WorldMatrices } from './matrices'
 import { Models } from './models'
+import { ObjectsBefore } from './objects'
 import { setThreeView, ThreeView } from './view'
 
 /** What the plugin needs from a renderer: `WebGLRenderer` and `WebGPURenderer` have it. */
@@ -27,6 +29,34 @@ export interface ThreeContext<R extends ThreeRenderer = ThreeRenderer> {
    * then shows how long the graphics card works on it. It only draws when nobody measures.
    */
   readonly measure: (pass: string, draw: () => void) => void
+  /**
+   * Draws a part of a frame in `render` for another camera than the one of the game: the copies that
+   * `cull` leaves out are there too, and they can have simpler `levels`.
+   *
+   * @example
+   * ```ts
+   * measure('mirror', () => withCopies({ simpler: 1 }, () => renderer.render(scene, mirrorCamera)))
+   * measure('shadows', () => withCopies({ level: Infinity }, () => renderer.render(scene, lightCamera)))
+   * ```
+   */
+  readonly withCopies: (options: CopiesOptions, draw: () => void) => void
+  /**
+   * Gets the `matrixWorld` that an object of the scene had in the last frame, for a shader that needs
+   * its movement. It is the present one for an object that was not there. For the copies, use the
+   * `before` option of `defineInstances`.
+   *
+   * The first call only starts to keep them: call it in each frame. It knows nothing of the bones and
+   * of the morph targets.
+   *
+   * @example
+   * ```ts
+   * velocity.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
+   *   velocity.uniforms.matrixBefore.value = three.getMatrixBefore(object)
+   *   velocity.uniformsNeedUpdate = true
+   * }
+   * ```
+   */
+  readonly getMatrixBefore: (object: THREE.Object3D) => THREE.Matrix4
 }
 
 export interface ThreePluginOptions<R extends ThreeRenderer = ThreeRenderer> {
@@ -109,10 +139,20 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
     id: 'three',
     install(engine) {
       const timer = new GraphicsTimer(engine, () => (renderer as Partial<THREE.WebGLRenderer>).getContext?.())
-      const three: ThreeContext<R> = { renderer, scene, camera, maxPixelRatio, adaptive: adaptive ?? null, measure: (pass, draw) => timer.measurePass(pass, draw) }
+      const pools = getInstancePools(engine)
+      const objects = new ObjectsBefore()
+      const three: ThreeContext<R> = {
+        renderer,
+        scene,
+        camera,
+        maxPixelRatio,
+        adaptive: adaptive ?? null,
+        measure: (pass, draw) => timer.measurePass(pass, draw),
+        withCopies: (options, draw) => pools.withCopies(options, draw),
+        getMatrixBefore: object => objects.getMatrix(object),
+      }
       const matrices = new WorldMatrices(engine)
       const models = new Models(engine, scene)
-      const pools = getInstancePools(engine)
       pools.setScene(scene)
       // The canvas changes just before the next drawing, which `fit` takes care of.
       three.adaptive?.watch(engine, () => {})
@@ -136,10 +176,11 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
         if (next.width !== shown.width || next.height !== shown.height || next.pixelRatio !== shown.pixelRatio)
           onResize?.(shown = next)
 
-        matrices.begin()
+        matrices.begin(pools.keepsLast)
         models.update()
-        pools.update(matrices)
+        // Before the instances, which have a level that depends on it.
         view.applyCamera()
+        pools.update(matrices, three.camera)
 
         // Once, and not for each pass.
         scene.updateMatrixWorld()
@@ -155,6 +196,7 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
         }
         finally {
           scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate
+          objects.keep(scene)
         }
       }, { name: 'three' })
 
