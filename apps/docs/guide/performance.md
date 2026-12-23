@@ -16,6 +16,8 @@ The list has the time of each system. In this game, `spread` takes about ten tim
 
 At 60 frames per second, a frame has 16.7 ms for everything. Test on the slowest device you want to support: a phone from five years ago can need ten times longer than your computer.
 
+A coding agent gets the same numbers with `npx ineka performance`, from [`@ineka/agent`](./agents).
+
 ::: details What does the editor not count?
 The editor reads the clock before and after each system. Some of the work is elsewhere:
 

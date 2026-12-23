@@ -122,4 +122,6 @@ export const EVENTS = {
   chat: 'ineka:chat',
   /** Server to page: a `ChatChange`. */
   chatChange: 'ineka:chat-change',
+  /** Server to page: what the project has not set up, as sentences. Not sent when the hints are turned off. */
+  hints: 'ineka:hints',
 } as const

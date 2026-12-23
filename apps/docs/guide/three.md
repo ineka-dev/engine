@@ -11,13 +11,14 @@ description: Draw a game with three.js, put models on nodes, draw thousands of c
 This fits a tower defense, a racing game or a shooter seen from above. For a game where the player jumps from one roof to another, use an engine with physics in 3D.
 
 ```bash
-npm install @ineka/three three
+npm install @ineka/three @ineka/editor three
 npm install --save-dev @types/three
 ```
 
 You create the renderer, the scene, the lights and the camera with three.js, then give them to the plugin:
 
 ```ts
+import { editorPlugin } from '@ineka/editor'
 import { Engine } from '@ineka/engine'
 import { threePlugin } from '@ineka/three'
 import * as THREE from 'three'
@@ -36,6 +37,7 @@ camera.lookAt(0, 0, 0)
 
 const engine = new Engine()
 engine.use(threePlugin({ renderer, scene, camera, fitTo: window }))
+engine.use(editorPlugin()) // F2 opens it
 engine.run()
 ```
 

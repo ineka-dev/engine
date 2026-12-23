@@ -9,9 +9,11 @@ import { mkdirSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { styleText } from 'node:util'
 import { findAgents } from './chat/agents'
 import { Chat } from './chat/chat'
 import { describeTool } from './chat/claude'
+import { checkSetup } from './init'
 import { EVENTS } from './protocol'
 import { ENDPOINT } from './server/call'
 import { Pages } from './server/pages'
@@ -34,6 +36,12 @@ export interface InekaAgentOptions {
    * that speaks the Agent Client Protocol. By default, the first one that is installed.
    */
   agent?: string | CustomAgent
+  /**
+   * Whether to say what the project has not set up: the files of `npx ineka init` and the editor. It is said once,
+   * in the terminal of the server, in the console of the page and in `game_status`.
+   * @default true
+   */
+  hints?: boolean
 }
 
 const SCRIPT = '/@ineka/agent/page'
@@ -51,7 +59,7 @@ const MAX_BODY = 5_000_000
  * export default defineConfig({ plugins: [inekaAgent()] })
  * ```
  */
-export function inekaAgent({ chat: hasChat = true, agent }: InekaAgentOptions = {}): Plugin {
+export function inekaAgent({ chat: hasChat = true, agent, hints: hasHints = true }: InekaAgentOptions = {}): Plugin {
   /** Proves that a page was served by this server to this machine. */
   const pageToken = randomBytes(24).toString('base64url')
   /** Proves that a program can read the files of this user. */
@@ -108,8 +116,11 @@ export function inekaAgent({ chat: hasChat = true, agent }: InekaAgentOptions = 
       listen<{ token: string, info: PageInfo }>(EVENTS.hello, ({ info }, client) => {
         const isNew = !pages.clients.includes(client)
         pages.update(client, info)
-        if (isNew)
-          client.send(EVENTS.chatChange, { type: 'state', state: chat.state } satisfies ChatChange)
+        if (!isNew)
+          return
+        client.send(EVENTS.chatChange, { type: 'state', state: chat.state } satisfies ChatChange)
+        if (hasHints)
+          client.send(EVENTS.hints, checkSetup(root))
       })
       listen<{ token: string, id: number, result: ToolResult }>(EVENTS.result, ({ id, result }, client) => pages.answer(client, id, result))
       listen<{ token: string, request: ChatRequest }>(EVENTS.chat, ({ request }) => chat.handle(request))
@@ -134,6 +145,16 @@ export function inekaAgent({ chat: hasChat = true, agent }: InekaAgentOptions = 
           permission: async ({ tool, input }) => ({ text: String(await askPermission(chat, tool, input, root)) }),
         })
       })
+
+      if (hasHints) {
+        // Under the addresses of the server, where it is seen.
+        const { printUrls } = server
+        server.printUrls = () => {
+          printUrls.call(server)
+          for (const hint of checkSetup(root))
+            server.config.logger.info(`  ${styleText('yellow', '➜')}  ${styleText('bold', 'Ineka')}:   ${hint}`)
+        }
+      }
 
       const stopFollowing = followAddress(server, url => register({ url, token: programToken, pid: process.pid, root, startedAt: Date.now() }))
       const stop = (): void => {

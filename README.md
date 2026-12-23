@@ -30,6 +30,12 @@ Install the engine, and the packages that your game needs:
 npm install @ineka/engine @ineka/pixi pixi.js
 ```
 
+Add the editor, and the package that lets coding agents play your game. A release contains neither of them:
+```bash
+npm install @ineka/editor
+npm install -D @ineka/agent
+```
+
 Then use a bundler like [Vite](https://vite.dev/) to run and build your game. The [installation guide](https://ineka-dev.github.io/engine/guide/installation) has a complete setup.
 
 ## Packages

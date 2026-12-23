@@ -6,6 +6,7 @@ import { Transform } from '@ineka/engine'
 import { drive } from '@ineka/test'
 import { EVENTS } from '../protocol'
 import { createBadge } from './badge'
+import { Hints } from './hints'
 import { recordLogs } from './logs'
 import { runTool } from './run'
 
@@ -21,6 +22,7 @@ const START_TIMEOUT = 5000
 /** Connects the games of this page to the server. The Vite plugin calls it before the code of the game. */
 export function start(hot: Hot, token: string): void {
   const logs: Log[] = recordLogs()
+  const hints = new Hints()
   let driver: GameDriver | null = null
   /** Whether the game has something in it. */
   let isReady = false
@@ -50,6 +52,7 @@ export function start(hot: Hot, token: string): void {
     driver = drive(engine)
     isReady = false
     engine.context.agent = link
+    hints.setEngine(engine)
     engine.on('start', () => badge.show(false))
     engine.on('destroy', () => {
       if (driver?.engine !== engine)
@@ -83,7 +86,7 @@ export function start(hot: Hot, token: string): void {
         if (!isReady && name !== 'game_logs')
           await waitForScene(driver.engine)
         isReady = true
-        result = await runTool({ driver, logs }, name, args)
+        result = await runTool({ driver, logs, hints }, name, args)
       }
     }
     catch (error) {
@@ -98,6 +101,8 @@ export function start(hot: Hot, token: string): void {
     for (const listener of listeners)
       listener()
   })
+
+  hot.on(EVENTS.hints, (project: string[]) => hints.setProject(project))
 
   // Also after the server has started again.
   hot.on('vite:ws:connect', sayHello)

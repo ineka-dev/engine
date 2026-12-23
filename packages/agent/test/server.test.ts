@@ -1,9 +1,12 @@
 import type { IncomingMessage } from 'node:http'
 import type { RunningServer } from '../src/server/registry'
 import type { Tool } from '../src/tools'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { askDocs, searchDocs, splitSections } from '../src/docs'
-import { addBlock, addServer } from '../src/init'
+import { addBlock, addServer, checkSetup, init } from '../src/init'
 import { createMcpServer, readLines, serveLines } from '../src/mcp'
 import { EVENTS } from '../src/protocol'
 import { Pages } from '../src/server/pages'
@@ -171,4 +174,39 @@ it('keeps what others wrote in the files of a project', () => {
   expect(text).toBe('# Mine\n\n<!-- ineka:start -->\none\n<!-- ineka:end -->\n')
   expect(addBlock(`${text}\nAfter\n`, 'two')).toBe('# Mine\n\n<!-- ineka:start -->\ntwo\n<!-- ineka:end -->\n\nAfter\n')
   expect(addBlock(text, 'one')).toBe(text)
+})
+
+it('tells the developer what the agents of the project miss', () => {
+  const project = mkdtempSync(join(tmpdir(), 'ineka-setup-'))
+  const game = join(project, 'games', 'snake')
+  mkdirSync(join(project, '.git'))
+  mkdirSync(game, { recursive: true })
+  const change = (file: string, edit: (text: string) => string): void => writeFileSync(join(project, file), edit(readFileSync(join(project, file), 'utf8')))
+  try {
+    expect(checkSetup(game)).toEqual([expect.stringMatching(/run "npx ineka init" in .*snake/)])
+    // An AGENTS.md about something else says nothing of the game.
+    writeFileSync(join(project, 'AGENTS.md'), '# Mine\n')
+    expect(checkSetup(game)).toHaveLength(1)
+
+    // The files of a monorepo are often at its root.
+    init(project)
+    expect(checkSetup(game)).toEqual([])
+    expect(checkSetup(project)).toEqual([])
+
+    // A formatter, Git on Windows, and a skill that nobody wants.
+    change('AGENTS.md', text => text.replaceAll('\n', '\r\n'))
+    rmSync(join(project, '.agents'), { recursive: true })
+    expect(checkSetup(game)).toEqual([])
+
+    change('.claude/skills/ineka-debug/SKILL.md', text => `${text}\nMore`)
+    expect(checkSetup(game)).toEqual([expect.stringContaining('from another version')])
+    init(project)
+    expect(checkSetup(game)).toEqual([])
+
+    change('AGENTS.md', text => text.replace('made with Ineka', 'made with an older Ineka'))
+    expect(checkSetup(game)).toEqual([expect.stringContaining('from another version')])
+  }
+  finally {
+    rmSync(project, { recursive: true, force: true })
+  }
 })

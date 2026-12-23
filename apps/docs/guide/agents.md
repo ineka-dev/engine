@@ -48,9 +48,11 @@ The page finds your engine without your help: the plugin adds a script before yo
 | `.mcp.json` | The MCP server `ineka`, next to the ones you have |
 | `AGENTS.md` | A few lines about the engine, between two markers |
 | `CLAUDE.md` | A link to `AGENTS.md`, if you do not have this file |
-| `.claude/skills`, `.agents/skills` | Three skills: write gameplay, playtest, debug |
+| `.claude/skills`, `.agents/skills` | Four skills: write gameplay, playtest, debug, make it faster |
 
 It keeps the rest of these files. Commit them, and run `init` again after an update of the package.
+
+Until you do, the development server reminds you in three places: the terminal, the console of the page and `game_status`. The last two also say when the game has no [editor](./editor), because an agent that does not know about it writes its own frame counter. To hear nothing, use `inekaAgent({ hints: false })`.
 
 ### Other agents
 
@@ -90,6 +92,7 @@ Each tool of the MCP server is also a command, so you can try them yourself in a
 | `game_advance` | `npx ineka advance '{"steps": 60, "hold": ["gameplay.jump"]}'` | Plays exact steps, and tells what has changed |
 | `game_control` | `npx ineka control '{"action": "restart"}'` | Play, hold, restart, reload |
 | `game_command` | `npx ineka command '{"name": "win"}'` | Your own [commands](./editor#your-own-commands) |
+| `game_performance` | `npx ineka performance` | Frames per second, and the time of each system and of the graphics card |
 | `game_screenshot` | `npx ineka screenshot` | How it looks |
 | `game_logs` | `npx ineka logs` | The console of the page |
 | `ineka_docs` | `npx ineka docs raycast` | These guides, for the installed version |

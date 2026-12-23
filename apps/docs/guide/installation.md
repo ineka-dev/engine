@@ -99,6 +99,32 @@ Vite asks for the `development` condition while you work, and gets the editor. `
 Import `@ineka/editor/always` to ship the editor, for example in a build for your testers. With another bundler, add the `development` condition to its configuration. Without it, <kbd>F2</kbd> does nothing.
 :::
 
+## Let a coding agent play the game
+
+Do you write your game with Claude Code, Codex, Cursor or another agent? `@ineka/agent` lets it look at the running game, hold its keys and measure its speed.
+
+```bash
+npm install -D @ineka/agent
+```
+
+Create `vite.config.ts`:
+
+```ts
+// vite.config.ts
+import { inekaAgent } from '@ineka/agent'
+import { defineConfig } from 'vite'
+
+export default defineConfig({ plugins: [inekaAgent()] })
+```
+
+Then write the files that agents read, `AGENTS.md` and a few skills:
+
+```bash
+npx ineka init
+```
+
+A build contains nothing of it. [The guide about agents](./agents) has the list of tools.
+
 ## Add packages as you need them
 
 | You need | Install |
@@ -112,6 +138,7 @@ Import `@ineka/editor/always` to ship the editor, for example in a build for you
 | Movement over time | [`@ineka/tween`](./tween) |
 | Images and sounds, loaded by name | [`@ineka/assets`](./assets) |
 | Sound | [`@ineka/howler` and `howler`](./audio) |
+| 3D, in place of `@ineka/pixi` | [`@ineka/three` and `three`](./three) |
 | Tests | [`@ineka/test`](./testing), as a dev dependency |
 
 Next: [build a complete game](./tutorial).

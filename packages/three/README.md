@@ -3,11 +3,12 @@
 Draws the nodes of an [Ineka](https://github.com/ineka-dev/engine) game in 3D with [three.js](https://threejs.org).
 
 ```bash
-npm install @ineka/three three
+npm install @ineka/engine @ineka/three @ineka/editor three
 npm install --save-dev @types/three
 ```
 
 ```ts
+import { editorPlugin } from '@ineka/editor'
 import { addChild, createNode, Engine, Transform } from '@ineka/engine'
 import { Model, threePlugin, Transform3D } from '@ineka/three'
 import * as THREE from 'three'
@@ -23,6 +24,7 @@ camera.lookAt(0, 0, 0)
 
 const engine = new Engine()
 engine.use(threePlugin({ renderer, scene, camera, fitTo: window }))
+engine.use(editorPlugin()) // F2 opens it. A release does not contain it.
 
 function createBox(width: number, height: number, depth: number, color: string): THREE.Mesh {
   return new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), new THREE.MeshLambertMaterial({ color }))
