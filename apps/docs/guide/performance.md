@@ -105,7 +105,7 @@ PixiJS puts sprites in one group while they use few different textures, up to 16
 
 ## Draw less in 3D
 
-With [`@ineka/three`](./three), your systems can take 2 ms and the graphics card 50 ms. A fast card hides this, so test on the slowest computer you want to support. Then try these, from the most useful:
+With [`@ineka/three`](./three), your systems can take 2 ms and the graphics card 50 ms. A fast card hides this, so test on the slowest computer you want to support. A fast card also lowers its own speed when it has little to do: it can show 9 ms for work that it would finish sooner if it had to. Trust the number of the slow computer. Then try these, from the most useful:
 
 1. **Fewer pixels.** A sharp screen has a pixel ratio of 2 or more, which means four times the pixels. Set `maxPixelRatio: 1` to see what they cost. If the game becomes fast, choose something between, such as `1.5`.
 2. **Fewer passes.** Shadows, reflections and glow draw the scene again. Give each pass a name with [`measure`](./three#draw-in-several-passes), and look at the most expensive one. A smaller shadow map or a reflection at half the size is often enough.
