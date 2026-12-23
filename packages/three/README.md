@@ -24,9 +24,11 @@ camera.lookAt(0, 0, 0)
 const engine = new Engine()
 engine.use(threePlugin({ renderer, scene, camera, fitTo: window }))
 
-const box = new THREE.BoxGeometry()
-const tank = createNode(engine, [Transform({ x: 4, scaleX: 3, scaleY: 2 }), Model({ object: new THREE.Mesh(box, new THREE.MeshLambertMaterial()) })])
-const turret = createNode(engine, [Transform3D({ height: 1 }), Model({ object: new THREE.Mesh(box, new THREE.MeshLambertMaterial({ color: '#ff6f61' })) })])
+function createBox(width: number, height: number, depth: number, color: string): THREE.Mesh {
+  return new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), new THREE.MeshLambertMaterial({ color }))
+}
+const tank = createNode(engine, [Transform({ x: 4, rotation: 0.5 }), Model({ object: createBox(5, 1.5, 3, '#7780a3') })])
+const turret = createNode(engine, [Transform({ rotation: 0.6 }), Transform3D({ height: 1.2 }), Model({ object: createBox(3, 0.8, 1, '#ff6f61') })])
 addChild(engine, tank, turret)
 
 engine.run()

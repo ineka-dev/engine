@@ -63,7 +63,7 @@ function setNumber(key: string, { min = Number.NEGATIVE_INFINITY, max = Number.P
   <div class="grid grid-cols-2 gap-1">
     <template v-for="{ key, kind, hint, label, value, isMixed, range } in editable" :key="key">
       <template v-if="kind === 'number'">
-        <div class="group/field relative flex min-w-0" :class="!range && key.length > MAX_HALF_NAME && 'col-span-2'">
+        <div class="group/field relative flex min-w-0" :class="range ? 'col-start-1' : key.length > MAX_HALF_NAME && 'col-span-2'">
           <NumberField
             class="flex-1"
             :value="isMixed ? undefined : value as number"
