@@ -1,7 +1,7 @@
 {
   "name": "@ineka/collision",
   "type": "module",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Collision detection for Ineka Engine",
   "author": "Colin Espinas",
   "license": "MIT",

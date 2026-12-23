@@ -1,7 +1,7 @@
 {
   "name": "@ineka/editor",
   "type": "module",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Editor, debug layer and console overlay for Ineka Engine",
   "author": "Colin Espinas",
   "license": "MIT",

@@ -1,7 +1,7 @@
 {
   "name": "@ineka/physics",
   "type": "module",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "2D physics for Ineka Engine",
   "author": "Colin Espinas",
   "license": "MIT",

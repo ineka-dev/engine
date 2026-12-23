@@ -1,7 +1,7 @@
 {
   "name": "@ineka/agent",
   "type": "module",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Connects coding agents to a running Ineka game: MCP server, command line, skills and the chat of the editor",
   "author": "Colin Espinas",
   "license": "MIT",

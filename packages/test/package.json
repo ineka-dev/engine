@@ -1,7 +1,7 @@
 {
   "name": "@ineka/test",
   "type": "module",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Play an Ineka game from tests and tools, with or without a browser",
   "author": "Colin Espinas",
   "license": "MIT",
