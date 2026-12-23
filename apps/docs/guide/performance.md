@@ -124,18 +124,24 @@ If fewer pixels change nothing, the card is not what is slow: look at the system
 With `adaptive`, the plugin draws fewer pixels while the graphics card is late, and more again when it has time:
 
 ```ts
-engine.use(threePlugin({ renderer, scene, camera, fitTo: window, adaptive: true }))
+import { AdaptiveScale, threePlugin } from '@ineka/three'
+
+engine.use(threePlugin({
+  renderer,
+  scene,
+  camera,
+  fitTo: window,
+  adaptive: new AdaptiveScale(),
+}))
 ```
 
 The canvas keeps its size on the page, and `maxPixelRatio` stays the most. It is off by default because you can see it work: the edges get softer or sharper from one frame to the next. On a sharp screen the change is small. On a screen with a pixel ratio of 1, you notice it in a scene that stands still.
 
-Two options set the limits: `adaptive: { least: 0.7, framerate: 60 }`. `least` is the smallest width and height, as a part of the full size. The default is `0.6`, which draws 36 % of the pixels. `framerate` is the aim, 60 by default, also on a screen that shows 120.
+Two options set the limits: `new AdaptiveScale({ least: 0.7, framerate: 60 })`. `least` is the smallest width and height, as a part of the full size. The default is `0.6`, which draws 36 % of the pixels. `framerate` is the aim, 60 by default, also on a screen that shows 120.
 
 If you draw in several passes, scale the scene alone. Keep the canvas, the texts and the frames that you blend with the new one at the full size, and the change is harder to see:
 
 ```ts
-import { AdaptiveScale } from '@ineka/three'
-
 const resolution = new AdaptiveScale({ least: 0.5 })
 resolution.watch(engine, (scale) => {
   sceneTarget.setSize(width * scale, height * scale)

@@ -158,7 +158,7 @@ describe('the adaptive option', () => {
     vi.stubGlobal('cancelAnimationFrame', () => {})
     const renderer = createRenderer()
     const onResize = vi.fn()
-    const engine = new Engine().use(threePlugin({ renderer, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), fitTo: page as unknown as Window, adaptive: { least: 0.5 }, onResize }))
+    const engine = new Engine().use(threePlugin({ renderer, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), fitTo: page as unknown as Window, adaptive: new AdaptiveScale({ least: 0.5 }), onResize }))
     expect(engine.graphicsListeners.map(({ passes }) => passes)).toEqual([false])
     engine.run()
     let now = 0
@@ -192,6 +192,6 @@ describe('the adaptive option', () => {
     const engine = new Engine().use(threePlugin(options))
     expect(engine.context.three!.adaptive).toBeNull()
     expect(engine.graphicsListeners).toEqual([])
-    expect(() => threePlugin({ ...options, adaptive: true })).toThrow('set fitTo too')
+    expect(() => threePlugin({ ...options, adaptive: new AdaptiveScale() })).toThrow('set fitTo too')
   })
 })

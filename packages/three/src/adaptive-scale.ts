@@ -78,7 +78,7 @@ const LIGHTER = 0.85
  * the card is late, and up again when there is room. When the systems of the game are what is slow, it
  * changes nothing: fewer pixels would not help.
  *
- * `threePlugin({ adaptive: true })` uses one for the canvas. Make one yourself to scale only a part of
+ * Give it to `threePlugin` for the pixels of the canvas. Or watch it yourself to scale only a part of
  * your pipeline, such as the scene but not the texts over it.
  *
  * @example
