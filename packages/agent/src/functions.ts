@@ -35,9 +35,10 @@ export interface FunctionTiming {
   at?: string
   /** Without what it calls. */
   own?: number
-  total: number
-  /** The part of the total for each system that has called it. */
-  systems: Record<string, number>
+  /** With what it calls. Not there when it is the same. */
+  total?: number
+  /** The system that has called it, or the part of the total for each one when there are several. */
+  systems: string | Record<string, number>
   /** How many times it was seen, itself for its own time, or with what it calls. */
   samples: number
 }
@@ -123,13 +124,14 @@ export async function explainFunctions(trace: Trace, { start, end, runs, frameCo
     const { at, text } = origins.get(trace.functions[id]) ?? {}
     // The last one: pnpm puts folders of packages in other ones.
     const [, owner] = at?.match(/.*node_modules\/((?:@[^/]+\/)?[^/]+)/) ?? []
+    const callers = [...systems].filter(([, time]) => time >= total * MIN_PART).sort(([, a], [, b]) => b - a)
     return {
       name: name || text || '(anonymous)',
       ...owner && { package: owner },
       ...at && { at },
       ...hasOwn && { own: round(own) },
-      total: round(total),
-      systems: Object.fromEntries([...systems].filter(([, time]) => time >= total * MIN_PART).sort(([, a], [, b]) => b - a).map(([system, time]) => [system, round(time)])),
+      ...!(hasOwn && round(own) === round(total)) && { total: round(total) },
+      systems: callers.length === 1 ? callers[0][0] : Object.fromEntries(callers.map(([system, time]) => [system, round(time)])),
       samples: hasOwn ? ownSamples : samples,
     }
   }

@@ -183,8 +183,7 @@ Times are in milliseconds, and the counts are for one frame. The agent counts af
       "name": "findClosest",
       "at": "src/systems/enemies.ts:9",
       "own": 4.61,
-      "total": 4.61,
-      "systems": { "think": 4.61 },
+      "systems": "think",
       "samples": 33
     }
   ],
@@ -194,14 +193,14 @@ Times are in milliseconds, and the counts are for one frame. The agent counts af
       "package": "three",
       "at": "node_modules/three/build/three.module.js:16843",
       "total": 2.97,
-      "systems": { "three": 2.97 },
+      "systems": "three",
       "samples": 18
     }
   ]
 }
 ```
 
-Times are in milliseconds per frame. `own` is the time of the function without what it calls, and `total` is with it. `at` leads to your file, before Vite changed it.
+Times are in milliseconds per frame. `own` is the time of the function without what it calls. `total` is with it, and is left out when it is the same. When several systems call a function, `systems` has its time for each one. `at` leads to your file, before Vite changed it.
 
 This works in Chrome and Edge, and you have nothing to set up. The browser notes which function runs about every 10 ms, so a measure of 5 seconds, the default, finds the big ones. For smaller ones, measure for longer: `npx ineka performance '{"seconds": 20}'`.
 

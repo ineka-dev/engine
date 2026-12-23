@@ -131,13 +131,13 @@ describe('the functions that take the time', () => {
     )), recording, '/')
     expect(byOwnTime).toEqual([
       // The only thing in `think`, and a quarter of `three`.
-      { name: 'findClosest', at: 'src/findClosest.ts:1', own: 6, total: 6, systems: { think: 4, three: 2 }, samples: 15 },
-      { name: 'add', at: 'src/add.ts:1', own: 4, total: 4, systems: { three: 4 }, samples: 10 },
-      { name: 'interpolate', at: 'src/interpolate.ts:1', own: 4, total: 4, systems: { '(outside of the systems)': 4 }, samples: 10 },
-      { name: 'project', at: 'src/project.ts:1', own: 2, total: 2, systems: { three: 2 }, samples: 5 },
+      { name: 'findClosest', at: 'src/findClosest.ts:1', own: 6, systems: { think: 4, three: 2 }, samples: 15 },
+      { name: 'add', at: 'src/add.ts:1', own: 4, systems: 'three', samples: 10 },
+      { name: 'interpolate', at: 'src/interpolate.ts:1', own: 4, systems: '(outside of the systems)', samples: 10 },
+      { name: 'project', at: 'src/project.ts:1', own: 2, systems: 'three', samples: 5 },
     ])
     // Not `update` and `sort`, which only pass the work on, nor `think` and `draw`, which are the systems.
-    expect(byTotalTime).toEqual([{ name: 'render', at: 'src/render.ts:1', total: 4, systems: { three: 4 }, samples: 10 }])
+    expect(byTotalTime).toEqual([{ name: 'render', at: 'src/render.ts:1', total: 4, systems: 'three', samples: 10 }])
     expect(note).toMatch(/^From 40 samples, one each 4 ms\. .* sure\.$/)
   })
 
@@ -153,7 +153,7 @@ describe('the functions that take the time', () => {
       // Before and after the measure.
       [[-5, 'step > early'], [170, 'step > after']],
     )), recording, '/')
-    expect(byOwnTime).toEqual([{ name: '(garbage collector)', own: 8, total: 8, systems: { three: 8 }, samples: 10 }])
+    expect(byOwnTime).toEqual([{ name: '(garbage collector)', own: 8, systems: 'three', samples: 10 }])
     expect(note).toContain('7 of the 10 samples of think')
     expect(note).not.toContain('of three')
   })
@@ -213,7 +213,7 @@ describe('the profiler of the page', () => {
       engine.step(clock)
       clock += 14
     }
-    expect(await stop()).toMatchObject({ byOwnTime: [{ name: 'think', own: 2, samples: 6, systems: { think: 2 } }], byTotalTime: [] })
+    expect(await stop()).toMatchObject({ byOwnTime: [{ name: 'think', own: 2, samples: 6, systems: 'think' }], byTotalTime: [] })
     expect(engine.systemListeners).toEqual([])
   })
 
