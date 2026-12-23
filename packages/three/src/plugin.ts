@@ -1,5 +1,6 @@
 import type { Plugin } from '@ineka/engine'
 import type { ViewSize } from './fit'
+import type { CopiesOptions } from './pool'
 import { GraphicsTimer } from '@ineka/engine'
 import * as THREE from 'three'
 import { CanvasFit } from './fit'
@@ -24,6 +25,17 @@ export interface ThreeContext<R extends ThreeRenderer = ThreeRenderer> {
    * then shows how long the graphics card works on it. It only draws when nobody measures.
    */
   readonly measure: (pass: string, draw: () => void) => void
+  /**
+   * Draws a part of a frame in `render` for another camera than the one of the game: the copies that
+   * `cull` leaves out are there too, and they can have simpler `levels`.
+   *
+   * @example
+   * ```ts
+   * measure('mirror', () => withCopies({ simpler: 1 }, () => renderer.render(scene, mirrorCamera)))
+   * measure('shadows', () => withCopies({ level: Infinity }, () => renderer.render(scene, lightCamera)))
+   * ```
+   */
+  readonly withCopies: (options: CopiesOptions, draw: () => void) => void
 }
 
 export interface ThreePluginOptions<R extends ThreeRenderer = ThreeRenderer> {
@@ -92,10 +104,17 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
     id: 'three',
     install(engine) {
       const timer = new GraphicsTimer(engine, () => (renderer as Partial<THREE.WebGLRenderer>).getContext?.())
-      const three: ThreeContext<R> = { renderer, scene, camera, maxPixelRatio, measure: (pass, draw) => timer.measurePass(pass, draw) }
+      const pools = getInstancePools(engine)
+      const three: ThreeContext<R> = {
+        renderer,
+        scene,
+        camera,
+        maxPixelRatio,
+        measure: (pass, draw) => timer.measurePass(pass, draw),
+        withCopies: (options, draw) => pools.withCopies(options, draw),
+      }
       const matrices = new WorldMatrices(engine)
       const models = new Models(engine, scene)
-      const pools = getInstancePools(engine)
       pools.setScene(scene)
       const fit = fitTo && typeof window !== 'undefined' ? new CanvasFit(three, fitTo) : null
       const view = new ThreeView(engine, three, models, pools, matrices)
@@ -119,8 +138,9 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
 
         matrices.begin()
         models.update()
-        pools.update(matrices)
+        // Before the instances, which have a level that depends on it.
         view.applyCamera()
+        pools.update(matrices, three.camera)
 
         // Once, and not for each pass.
         scene.updateMatrixWorld()
