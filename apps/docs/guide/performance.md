@@ -112,18 +112,49 @@ PixiJS puts sprites in one group while they use few different textures, up to 16
 
 With [`@ineka/three`](./three), your systems can take 2 ms and the graphics card 50 ms. A fast card hides this, so test on the slowest computer you want to support. A fast card also lowers its own speed when it has little to do: it can show 9 ms for work that it would finish sooner if it had to. Trust the number of the slow computer. Then try these, from the most useful:
 
-1. **Fewer pixels.** A sharp screen has a pixel ratio of 2 or more, which means four times the pixels. Set `maxPixelRatio: 1` to see what they cost. If the game becomes fast, choose something between, such as `1.5`.
+1. **Fewer pixels.** A sharp screen has a pixel ratio of 2 or more, which means four times the pixels. Set `maxPixelRatio: 1` to see what they cost. If the game becomes fast, choose something between, such as `1.5`, or let the plugin [choose for each computer](#let-the-plugin-choose-the-number-of-pixels).
 2. **Fewer passes.** Shadows, reflections and glow draw the scene again. Give each pass a name with [`measure`](./three#draw-in-several-passes), and look at the most expensive one. A smaller shadow map or a reflection at half the size is often enough.
 3. **Fewer orders.** Each `Model` is at least one. Use an [`Instance`](./three#draw-thousands-of-copies) for what you repeat.
 4. **Fewer triangles.** A creature that is 40 pixels high does not need 10,000 of them.
 
-You can lower the number of pixels while the game runs:
+If fewer pixels change nothing, the card is not what is slow: look at the systems again.
+
+### Let the plugin choose the number of pixels
+
+With `adaptive`, the plugin draws fewer pixels while the graphics card is late, and more again when it has time:
 
 ```ts
-engine.context.three!.maxPixelRatio = 1
+engine.use(threePlugin({ renderer, scene, camera, fitTo: window, adaptive: true }))
 ```
 
-If fewer pixels change nothing, the card is not what is slow: look at the systems again.
+The canvas keeps its size on the page, and `maxPixelRatio` stays the most. It is off by default because you can see it work: the edges get softer or sharper from one frame to the next. On a sharp screen the change is small. On a screen with a pixel ratio of 1, you notice it in a scene that stands still.
+
+Two options set the limits: `adaptive: { least: 0.7, framerate: 60 }`. `least` is the smallest width and height, as a part of the full size. The default is `0.6`, which draws 36 % of the pixels. `framerate` is the aim, 60 by default, also on a screen that shows 120.
+
+If you draw in several passes, scale the scene alone. Keep the canvas, the texts and the frames that you blend with the new one at the full size, and the change is harder to see:
+
+```ts
+import { AdaptiveScale } from '@ineka/three'
+
+const resolution = new AdaptiveScale({ least: 0.5 })
+resolution.watch(engine, (scale) => {
+  sceneTarget.setSize(width * scale, height * scale)
+})
+```
+
+`resolution.scale` is the current scale, for when the window changes. To let the player choose, write to `engine.context.three!.maxPixelRatio` from your menu.
+
+::: details How does it decide?
+It looks at windows of 0.7 seconds:
+
+- **Smaller** after two windows in a row where the frames are late and the graphics card is busy. A blast of half a second changes nothing. If your script is what is slow, a smaller picture does not help: it notices this after a second, and goes back.
+- **Larger**, one size at a time. It waits 4 seconds when the time of the card says that there is room. A card with little to do slows itself down and seems busy, so without this sign it tries after 10 seconds. When a try was wrong, it goes back within about a second, and waits longer before the next one, up to two and a half minutes.
+- **Nothing** in the first two seconds, when a game prepares its shaders, and for 0.4 seconds after each change.
+
+Firefox and Safari do not tell how long the card works. It then uses the time between two frames, and tries more often.
+
+Source: [`adaptive-scale.ts`](https://github.com/ineka-dev/engine/blob/main/packages/three/src/adaptive-scale.ts).
+:::
 
 ## Check less
 

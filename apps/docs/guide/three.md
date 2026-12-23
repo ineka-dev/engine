@@ -206,7 +206,7 @@ engine.use(threePlugin({
 
 ## Keep it fast
 
-A 3D game waits for the graphics card more often than for your systems. Test on a laptop without a graphics card, and see [Draw less in 3D](./performance#draw-less-in-3d).
+A 3D game waits for the graphics card more often than for your systems. Test on a laptop without a graphics card, and see [Draw less in 3D](./performance#draw-less-in-3d). With `adaptive: true`, the plugin [lowers the number of pixels](./performance#let-the-plugin-choose-the-number-of-pixels) on a computer that is too slow.
 
 ::: details What the plugin does at each frame
 The `three` system runs at the end of the `render` phase:
