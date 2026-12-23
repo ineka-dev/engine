@@ -126,14 +126,10 @@ it('says what each pass draws, and what happened in the longest frames', async (
   expect(graphicsCard).toEqual({
     name: 'Test card',
     average: null,
-    drawCalls: 4,
-    triangles: 1201,
-    programChanges: 0,
-    sentKilobytes: 2,
     passes: {
-      'mirror': { drawCalls: 2, triangles: 1001, programChanges: 0, sentKilobytes: 0, heaviest: [{ name: 'ground', drawCalls: 1, triangles: 1000 }] },
-      'scene': { drawCalls: 2, triangles: 200, programChanges: 0, sentKilobytes: 0, heaviest: [{ name: 'Rock', drawCalls: 2, triangles: 200 }] },
-      '(outside of the passes)': { drawCalls: 0, triangles: 0, programChanges: 0, sentKilobytes: 2 },
+      'mirror': { drawCalls: 2, triangles: 1001, heaviest: [{ name: 'ground', drawCalls: 1, triangles: 1000 }, { name: 'flower', drawCalls: 1, triangles: 1 }] },
+      'scene': { drawCalls: 2, triangles: 200, heaviest: [{ name: 'Rock', drawCalls: 2, triangles: 200 }] },
+      '(outside of the passes)': { drawCalls: 0, triangles: 0, sentKilobytes: 2 },
     },
   })
   expect(longestFrames).toEqual([{ milliseconds: expect.closeTo(116, 0), afterSeconds: expect.any(Number), why: ['1 new shader: unnamed for Boss', 'system three: 100 ms, usually 0'] }])

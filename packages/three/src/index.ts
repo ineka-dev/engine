@@ -1,3 +1,5 @@
+export { AdaptiveScale } from './adaptive-scale'
+export type { AdaptiveScaleOptions } from './adaptive-scale'
 export type { ViewSize } from './fit'
 export { defineInstances, Instance, removeInstances } from './instances'
 export type { InstancesOptions } from './instances'

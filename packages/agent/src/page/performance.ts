@@ -1,14 +1,17 @@
 import type { Engine, GraphicsTiming, System } from '@ineka/engine'
 import type { DrawWork, FrameWatch, GameDriver, ModelWork, WorkReport } from '@ineka/test'
+import type { FunctionsReport, Recording } from '../functions'
 import { countWork, watchFrames } from '@ineka/test'
+import { startFunctions } from './functions'
 
 /** What is drawn for one frame. */
 interface Drawn {
   drawCalls: number
   triangles: number
-  programChanges: number
-  sentKilobytes: number
-  /** What has the most triangles, by its name. */
+  /** Changes of shader. Not there when there are none, like the next one. */
+  programChanges?: number
+  sentKilobytes?: number
+  /** What has the most triangles, by its name, and what needs the most draw calls. */
   heaviest?: ModelWork[]
 }
 
@@ -24,18 +27,21 @@ export interface PerformanceReport {
     average: number | null
     note?: string
   } & Partial<Drawn> & {
-    /** The parts of the frame that the game has named. */
+    /** The parts of the frame that the game has named. The work is then in them only. */
     passes?: Record<string, { milliseconds?: number } & Partial<Drawn>>
   }
   systems: {
     /** All of them, per frame, in milliseconds. */
     average: number
+    /** Without the ones that take almost nothing. */
     slowest: Record<string, { average: number, longest: number }>
   }
   /** Much longer than the others, the longest first, with what happened in them. */
   longestFrames?: { milliseconds: number, afterSeconds: number, why: string[] }[]
   /** How often the garbage collector ran, at least. */
   collectionsPerSecond?: number
+  /** Which functions take the time, or why the browser does not tell. With a debugging port, what the server needs to know it. */
+  functions: FunctionsReport | Recording | string
   nodeCount: number
   /** The size of the canvas, in pixels. */
   pixels?: string
@@ -44,6 +50,9 @@ export interface PerformanceReport {
 
 const MAX_SYSTEMS = 12
 const MAX_MODELS = 5
+/** A model with less than this part of a pass only makes the answer longer. */
+const MIN_TRIANGLES = 0.05
+const MIN_DRAW_CALLS = 0.2
 const MAX_LONG_FRAMES = 3
 /** The work is counted after the time was measured, because counting takes time too. */
 const COUNTED_FRAMES = 10
@@ -53,7 +62,7 @@ const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i
 const round = (value: number): number => Math.round(value * 100) / 100
 
 /** Measures the game while it runs on its clock. What was already measuring, such as the editor, goes on. */
-export async function measurePerformance({ driver, seconds = 2 }: { driver: GameDriver, seconds?: number }): Promise<PerformanceReport> {
+export async function measurePerformance({ driver, seconds = 5, port }: { driver: GameDriver, seconds?: number, port?: number }): Promise<PerformanceReport> {
   const { engine } = driver
   if (document.visibilityState !== 'visible')
     throw new Error('The page is hidden, so the browser draws nothing. Bring it to the front, then measure again')
@@ -91,6 +100,8 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
   }
   const watch = watchFrames(engine)
   const start = performance.now()
+  const stopFunctions = startFunctions(engine, port !== undefined)
+  let functions: ReturnType<typeof stopFunctions> | undefined
   let stops = [engine.measureSystems(measureSystem), engine.measureGraphics(measureCard, { passes: true }), engine.on('afterStep', () => {
     // The frame that was running when the measure began is not whole.
     const now = performance.now()
@@ -106,14 +117,17 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
     last = now
   })]
   const stopMeasuring = (): void => {
-    for (const stop of [...stops, () => watch.stop()])
+    for (const stop of stops)
       stop()
     stops = []
+    watch.stop()
+    functions ??= stopFunctions()
   }
 
   let work: WorkReport | null
   try {
     await new Promise(resolve => setTimeout(resolve, seconds * 1000))
+    // Counting makes the frames slower, and its functions are not of the game.
     stopMeasuring()
     work = await countFrames(engine)
   }
@@ -143,14 +157,14 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
       ...name && { name },
       average: card.count > 0 ? round(card.total / card.count) : null,
       ...note && { note },
-      ...work && describeWork(work),
       ...describePasses(work, new Map([...passes].map(([pass, time]) => [pass, time / card.count]))),
     },
     systems: {
       average: round(slowest.reduce((total, { average }) => total + average, 0)),
-      slowest: Object.fromEntries(slowest.slice(0, MAX_SYSTEMS).map(({ name, average, longest }) => [name, { average: round(average), longest: round(longest) }])),
+      slowest: Object.fromEntries(slowest.filter(({ average, longest }) => average >= 0.05 || longest >= 1).slice(0, MAX_SYSTEMS).map(({ name, average, longest }) => [name, { average: round(average), longest: round(longest) }])),
     },
     ...describeLongFrames(watch, start, seconds),
+    functions: await functions!,
     nodeCount: driver.list({ limit: 0 }).total,
     ...canvas && { pixels: `${canvas.width} x ${canvas.height}` },
     ...engine.isPaused && { isPaused: true },
@@ -179,24 +193,21 @@ async function countFrames(engine: Engine): Promise<WorkReport | null> {
 }
 
 function describeWork({ drawCalls, triangles, programChanges, sentBytes }: DrawWork, models?: readonly ModelWork[]): Drawn {
-  // What is almost nothing next to the rest only makes the answer longer.
-  const heaviest = models?.filter((model, index) => index < MAX_MODELS && model.triangles > triangles / 100)
+  const heaviest = models?.filter(model => model.triangles > triangles * MIN_TRIANGLES || model.drawCalls > drawCalls * MIN_DRAW_CALLS).slice(0, MAX_MODELS)
   return {
     drawCalls,
     triangles,
-    programChanges,
-    sentKilobytes: Math.round(sentBytes / 1024),
+    ...programChanges > 0 && { programChanges },
+    ...sentBytes >= 512 && { sentKilobytes: Math.round(sentBytes / 1024) },
     ...heaviest?.length && { heaviest },
   }
 }
 
-function describePasses(work: WorkReport | null, times: ReadonlyMap<string, number>): Pick<PerformanceReport['graphicsCard'], 'passes' | 'heaviest'> {
+function describePasses(work: WorkReport | null, times: ReadonlyMap<string, number>): Partial<Drawn> & Pick<PerformanceReport['graphicsCard'], 'passes'> {
   const counted = new Map(work?.passes.map(pass => [pass.name, pass]))
   const names = [...new Set([...counted.keys(), ...times.keys()])]
-  if (names.every(name => name === '')) {
-    const { heaviest } = work?.passes[0] ? describeWork(work.passes[0], work.passes[0].models) : {}
-    return heaviest ? { heaviest } : {}
-  }
+  if (names.every(name => name === ''))
+    return work ? describeWork(work, work.passes[0]?.models) : {}
   const describe = (name: string): Partial<Drawn> & { milliseconds?: number } => {
     const [time, pass] = [times.get(name), counted.get(name)]
     return { ...time !== undefined && { milliseconds: round(time) }, ...pass && describeWork(pass, pass.models) }
@@ -205,13 +216,15 @@ function describePasses(work: WorkReport | null, times: ReadonlyMap<string, numb
 }
 
 function describeLongFrames(watch: FrameWatch, start: number, seconds: number): Pick<PerformanceReport, 'longestFrames' | 'collectionsPerSecond'> {
-  const longest = watch.getLongest(MAX_LONG_FRAMES)
+  const all = watch.getLongest(MAX_LONG_FRAMES)
+  // Several without a reason say no more than one.
+  const longest = all.filter(({ reasons }, index) => reasons.length > 0 || index === all.findIndex(other => other.reasons.length === 0))
   return {
     ...longest.length > 0 && {
       longestFrames: longest.map(({ duration, time, reasons }) => ({
         milliseconds: round(duration),
         afterSeconds: round((time - start) / 1000),
-        why: reasons.length > 0 ? [...reasons] : ['nothing that can be seen from the page: the graphics card was late, or the browser or the computer did something else'],
+        why: reasons.length > 0 ? [...reasons] : ['not known: the page saw nothing special'],
       })),
     },
     ...watch.collectionCount > 0 && { collectionsPerSecond: round(watch.collectionCount / seconds) },

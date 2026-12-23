@@ -84,7 +84,7 @@ export async function runTool({ driver, logs, hints }: PageGame, name: string, a
     }
 
     case 'game_performance':
-      return json(await measurePerformance({ driver, seconds: args.seconds }))
+      return json(await measurePerformance({ driver, seconds: args.seconds, port: args.port }))
 
     case 'game_screenshot':
       return { text: 'The game as it is now.', image: takeScreenshot(engine, args.size) }

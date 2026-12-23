@@ -16,7 +16,9 @@ import { describeTool } from './chat/claude'
 import { checkSetup } from './init'
 import { EVENTS } from './protocol'
 import { ENDPOINT } from './server/call'
+import { measureWithDebugger } from './server/debugger'
 import { Pages } from './server/pages'
+import { addProfiling } from './server/policy'
 import { register } from './server/registry'
 import { isLocalProgram, isTrustedPage } from './server/trust'
 import { GAME_TOOLS } from './tools'
@@ -69,7 +71,9 @@ export function inekaAgent({ chat: hasChat = true, agent, hints: hasHints = true
   return {
     name: 'ineka-agent',
     apply: 'serve',
-    config: () => ({
+    config: ({ server }, { isPreview }) => ({
+      // Lets `game_performance` see which functions run. It costs nothing until then.
+      ...!isPreview && { server: { headers: addProfiling(server?.headers) } },
       resolve: { dedupe: ['@ineka/engine'] },
       optimizeDeps: { exclude: ['@ineka/agent'] },
     }),
@@ -140,6 +144,8 @@ export function inekaAgent({ chat: hasChat = true, agent, hints: hasHints = true
           call: ({ name, args }) => {
             if (!GAME_TOOLS.some(tool => tool.name === name))
               throw new Error(`There is no tool ${name}`)
+            if (name === 'game_performance' && args?.port !== undefined)
+              return measureWithDebugger(pages, args.port, args, base)
             return pages.call(name, args ?? {})
           },
           permission: async ({ tool, input }) => ({ text: String(await askPermission(chat, tool, input, root)) }),

@@ -73,10 +73,13 @@ The order of the copies changes when nodes come and go. In a shader, tell them a
 - `renderer`, `scene`, `camera`: yours. What you add to the scene yourself is left alone.
 - `fitTo`: the window or an element. The canvas fills it, and the proportions of the camera follow.
 - `maxPixelRatio`: the most pixels to draw for each one of the page, 2 by default.
+- `adaptive`: give it `new AdaptiveScale()` to draw fewer pixels while the graphics card is late, and more again when it has time. `{ least: 0.6, framerate: 60 }` sets the smallest scale and the aim.
 - `onResize`: called before the first frame, and when the size changes. Resize your render targets there.
 - `render`: draws the frame in place of `renderer.render(scene, camera)`, for several passes. Put each one in `measure`, and the Performance window of `@ineka/editor` shows how long the graphics card works on it: `render: (delta, { measure }) => measure('shadows', drawShadows)`.
 
 `engine.context.three` holds the `renderer`, the `scene`, the `camera` and `maxPixelRatio`. You can change the last two while the game runs.
+
+With a pipeline of your own, `new AdaptiveScale().watch(engine, scale => …)` says how large to draw the scene, and leaves the canvas alone.
 
 ## Pointer
 

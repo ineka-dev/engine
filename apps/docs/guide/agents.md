@@ -92,7 +92,7 @@ Each tool of the MCP server is also a command, so you can try them yourself in a
 | `game_advance` | `npx ineka advance '{"steps": 60, "hold": ["gameplay.jump"]}'` | Plays exact steps, and tells what has changed |
 | `game_control` | `npx ineka control '{"action": "restart"}'` | Play, hold, restart, reload |
 | `game_command` | `npx ineka command '{"name": "win"}'` | Your own [commands](./editor#your-own-commands) |
-| `game_performance` | `npx ineka performance` | Frames per second, the time of each system and of the graphics card, what each pass draws, and what happened in the longest frames |
+| `game_performance` | `npx ineka performance` | [Why the game is slow](#find-out-why-the-game-is-slow): the time of each system and of the graphics card, what each pass draws, the longest frames, and the slow functions |
 | `game_screenshot` | `npx ineka screenshot` | How it looks |
 | `game_logs` | `npx ineka logs` | The console of the page |
 | `ineka_docs` | `npx ineka docs raycast` | These guides, for the installed version |
@@ -100,37 +100,6 @@ Each tool of the MCP server is also a command, so you can try them yourself in a
 `npx ineka advance --help` lists the options of one command. Addresses such as `Player.Transform.x` and conditions such as `count(Brick) == 0` are the ones of [`@ineka/test`](./testing#read-and-write-values).
 
 The page has to be open in a browser. Without one, an agent can still read `ineka_docs` and write [tests](./testing).
-
-### Why a frame is slow
-
-`npx ineka performance` measures the game for two seconds, then counts what ten frames draw:
-
-```json
-{
-  "framesPerSecond": 15,
-  "graphicsCard": {
-    "average": 71.17,
-    "triangles": 72136,
-    "passes": {
-      "mirror": {
-        "milliseconds": 18.59,
-        "drawCalls": 40,
-        "triangles": 19008,
-        "programChanges": 3,
-        "sentKilobytes": 0,
-        "heaviest": [{ "name": "creature", "drawCalls": 1, "triangles": 15000 }]
-      }
-    }
-  },
-  "longestFrames": [{
-    "milliseconds": 368.1,
-    "afterSeconds": 2.4,
-    "why": ["2 new shaders: MeshPhysicalMaterial for Boss", "system three: 334 ms, usually 2.1"]
-  }]
-}
-```
-
-The agent reads that the creatures are most of the mirror, and that the boss needs its material before it appears. (The real answer has more passes and the systems.) [Performance](./performance#find-out-why-the-game-stutters) explains each reason.
 
 ### Exact steps
 
@@ -163,6 +132,95 @@ npx ineka advance '{"steps": 60, "hold": ["keyboard:Space"], "watch": ["Player.T
 
 ::: tip The game stands still?
 An agent that advances the game takes it off the clock. Click the badge "An agent holds the game. Play" to play again.
+:::
+
+### Find out why the game is slow
+
+`npx ineka performance` measures the game for 5 seconds. Read the answer in this order: the times, the passes and their models, then the functions.
+
+```json
+{
+  "framesPerSecond": 16,
+  "graphicsCard": {
+    "average": 64.16,
+    "passes": {
+      "mirror": {
+        "milliseconds": 17.05,
+        "drawCalls": 40,
+        "triangles": 19008,
+        "programChanges": 3,
+        "heaviest": [
+          { "name": "creature", "drawCalls": 1, "triangles": 15000 },
+          { "name": "Rock", "drawCalls": 34, "triangles": 680 }
+        ]
+      }
+    }
+  },
+  "systems": {
+    "average": 7.65,
+    "slowest": { "three": { "average": 7.26, "longest": 384.7 } }
+  },
+  "longestFrames": [{
+    "milliseconds": 422.1,
+    "afterSeconds": 2.44,
+    "why": ["2 new shaders: MeshPhysicalMaterial for Boss", "system three: 385 ms, usually 2.8"]
+  }]
+}
+```
+
+The graphics card takes more time than the systems, so the agent looks at the passes. In the mirror, the creatures have most of the triangles, and the rocks need 34 draw calls that one [`Instance`](./three#draw-thousands-of-copies) can replace. The game also stopped for 422 ms when the boss appeared, because its material was not ready. (The real answer has the other passes and the functions.)
+
+Times are in milliseconds, and the counts are for one frame. The agent counts after it has measured the times, because counting makes a frame slower. [Performance](./performance#find-out-why-the-game-stutters) explains each reason of a long frame.
+
+### Find the slow function
+
+"The system `three` takes 6 ms" does not say what to change. The same answer lists the functions that take this time, in your code and in your packages:
+
+```json
+{
+  "byOwnTime": [
+    {
+      "name": "findClosest",
+      "at": "src/systems/enemies.ts:9",
+      "own": 4.61,
+      "total": 4.61,
+      "systems": { "think": 4.61 },
+      "samples": 33
+    }
+  ],
+  "byTotalTime": [
+    {
+      "name": "renderObject",
+      "package": "three",
+      "at": "node_modules/three/build/three.module.js:16843",
+      "total": 2.97,
+      "systems": { "three": 2.97 },
+      "samples": 18
+    }
+  ]
+}
+```
+
+Times are in milliseconds per frame. `own` is the time of the function without what it calls, and `total` is with it. `at` leads to your file, before Vite changed it.
+
+This works in Chrome and Edge, and you have nothing to set up. The browser notes which function runs about every 10 ms, so a measure of 5 seconds, the default, finds the big ones. For smaller ones, measure for longer: `npx ineka performance '{"seconds": 20}'`.
+
+::: details Get exact numbers with a debugging port
+In a tight loop, the browser often fails to name the function. The report then says how many samples it has lost. The debugging port of Chrome loses none, and gives more than ten times as many samples.
+
+Close the game in your usual browser, then start another Chrome with a port and an empty folder for its settings:
+
+```bash
+google-chrome --remote-debugging-port=9222 --user-data-dir=/tmp/ineka-chrome http://localhost:5173
+```
+
+```bash
+npx ineka performance '{"port": 9222}'
+```
+
+While this Chrome is open, any program on your machine can control it, so do not log in to anything there. Ineka only connects to `127.0.0.1`, and only to the pages of your development server.
+
+Without a port, the plugin uses the [JS Self-Profiling API](https://developer.mozilla.org/en-US/docs/Web/API/JS_Self-Profiling_API). A page needs the header `Document-Policy: js-profiling` for it, which the plugin adds to what Vite serves and keeps next to a policy of your own. If another server gives the page, send this header from there. We measured no difference in the speed of a game with and without it.
 :::
 
 ## Give these guides to an AI
