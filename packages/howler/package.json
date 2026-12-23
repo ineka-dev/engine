@@ -1,15 +1,25 @@
 {
   "name": "@ineka/howler",
   "type": "module",
-  "version": "1.0.0",
-  "description": "HowlerJS integration for Ineka Engine",
+  "version": "0.0.0",
+  "description": "Sounds and music with howler, for Ineka",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/guide/audio",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git",
     "directory": "packages/howler"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "howler",
+    "audio",
+    "sound"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {

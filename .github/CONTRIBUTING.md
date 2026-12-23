@@ -39,3 +39,22 @@ pnpm test
 - The components in `packages/editor/src/components/ui` and `apps/docs/.vitepress/theme/ui` come from [fndn/ui](https://github.com/ColinEspinas/fndn-ui). Update them with its command line, and do not edit them by hand.
 
 Not finished, or not sure? Open a draft pull request and ask your question in it.
+
+## Release
+
+For the maintainers. A push to `main` starts [`release.yml`](./workflows/release.yml), which tests the packages, then does one of two things:
+
+- **There are changesets.** It opens or updates the pull request "Version Packages", with the new versions and the changelogs. Nothing goes to npm.
+- **There are none**, because you merged this pull request. It publishes the new versions to npm, then adds the tags and the releases on GitHub.
+
+GitHub has no npm token. npm [trusts this workflow](https://docs.npmjs.com/trusted-publishers), so do not rename the file. A new package needs this permission once, from your computer:
+
+```bash
+npm login
+pnpm release:setup --dry-run
+pnpm release:setup
+```
+
+Merge "Version Packages" in the 2 days that follow, or npm forgets the permission.
+
+A package starts at 0.1.0: set `"version": "0.0.0"` and write a `minor` changeset. When the engine gets a new version, the packages that depend on it get a patch. If one of them no longer works with the older engine, write a changeset for it too.

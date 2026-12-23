@@ -2,13 +2,23 @@
   "name": "@ineka/engine",
   "type": "module",
   "version": "2.3.0",
-  "description": "A small and customizable game engine",
+  "description": "Small game engine for the browser: nodes, traits, systems and the game loop",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "typescript",
+    "ecs",
+    "data-oriented"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {

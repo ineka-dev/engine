@@ -2,14 +2,24 @@
   "name": "@ineka/scene",
   "type": "module",
   "version": "0.0.0",
-  "description": "Scenes and prefabs for Ineka Engine",
+  "description": "Levels, prefabs and saved games for Ineka",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/guide/scenes",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git",
     "directory": "packages/scene"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "scene",
+    "prefab",
+    "save"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {

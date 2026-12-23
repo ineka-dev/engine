@@ -2,14 +2,24 @@
   "name": "@ineka/collision",
   "type": "module",
   "version": "0.0.0",
-  "description": "Collision detection for Ineka Engine",
+  "description": "Contacts, raycasts and characters that slide along walls, for Ineka",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/guide/collision",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git",
     "directory": "packages/collision"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "collision",
+    "raycast",
+    "2d"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {

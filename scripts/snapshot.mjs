@@ -1,4 +1,4 @@
-// Puts the packages of this repository in a game, for as long as they are not on npm.
+// Puts the packages of this repository in a game, to try a change before it is on npm.
 //
 //   pnpm snapshot ../my-game engine pixi editor    adds these packages
 //   pnpm snapshot ../my-game                       updates the ones that the game has

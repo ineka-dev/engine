@@ -2,14 +2,23 @@
   "name": "@ineka/actions",
   "type": "module",
   "version": "0.0.0",
-  "description": "Input actions and rebinding for Ineka Engine",
+  "description": "Named actions on any input, that players can change, for Ineka",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/guide/input#actions",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git",
     "directory": "packages/actions"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "input",
+    "rebinding"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {

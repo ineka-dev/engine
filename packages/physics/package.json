@@ -2,14 +2,23 @@
   "name": "@ineka/physics",
   "type": "module",
   "version": "0.0.0",
-  "description": "2D physics for Ineka Engine",
+  "description": "Speed, gravity, pushes and bounces in 2D, for Ineka",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/guide/physics",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git",
     "directory": "packages/physics"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "physics",
+    "2d"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {

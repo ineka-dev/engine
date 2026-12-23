@@ -1,15 +1,25 @@
 {
   "name": "@ineka/gamepad",
   "type": "module",
-  "version": "1.0.0",
-  "description": "Gamepad API integration for Ineka Engine",
+  "version": "0.0.0",
+  "description": "Controllers, sticks and rumble for Ineka games",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/guide/input",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git",
     "directory": "packages/gamepad"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "gamepad",
+    "controller",
+    "input"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {

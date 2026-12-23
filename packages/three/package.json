@@ -2,14 +2,24 @@
   "name": "@ineka/three",
   "type": "module",
   "version": "0.0.0",
-  "description": "Three.js integration for Ineka Engine",
+  "description": "Draws Ineka games in 3D with three.js: models, thousands of copies, passes",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/guide/three",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git",
     "directory": "packages/three"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "threejs",
+    "3d",
+    "rendering"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {

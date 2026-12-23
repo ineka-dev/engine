@@ -6,19 +6,6 @@ description: Create a project with Vite, the two files of a game, and which pack
 
 You need [Node.js](https://nodejs.org) 22 or newer and a code editor. At the end of this page, an orange square turns in your browser.
 
-::: warning These packages are not on npm yet
-npm has an old `@ineka/engine` (2.3.0) that does not match this site. Until the release, take the packages from the repository, next to the folder of your game:
-
-```bash
-git clone https://github.com/ineka-dev/engine ineka
-cd ineka
-pnpm install
-pnpm snapshot ../my-game engine pixi editor
-```
-
-Then run `npm install` in your game. On this site, wherever you read `npm install @ineka/tween`, run `pnpm snapshot ../my-game tween`. Without a name, it updates the packages that your game has. The files are in `vendor/ineka`: commit them with your game.
-:::
-
 ## Create the project
 
 [Vite](https://vite.dev) serves your game and reloads it when you save a file.

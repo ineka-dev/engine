@@ -5,11 +5,22 @@
   "description": "Connects coding agents to a running Ineka game: MCP server, command line, skills and the chat of the editor",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/guide/agents",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git",
     "directory": "packages/agent"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "mcp",
+    "ai",
+    "agents",
+    "vite-plugin"
+  ],
   "publishConfig": {
     "access": "public"
   },

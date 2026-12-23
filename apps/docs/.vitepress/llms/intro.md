@@ -4,10 +4,6 @@
 
 Ineka is young, and code that you remember may be for an older version. Read the page about a package before you use it.
 
-::: warning These packages are not on npm yet
-`@ineka/engine` 2.3.0 on npm is an older engine with another API. Until the release, clone https://github.com/ineka-dev/engine, run `pnpm install` and `pnpm build`, and start from `apps/example`.
-:::
-
 ### A game in two files
 
 `src/main.ts` opens the screen. It is the same in all the examples:

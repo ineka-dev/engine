@@ -2,14 +2,24 @@
   "name": "@ineka/editor",
   "type": "module",
   "version": "0.0.0",
-  "description": "Editor, debug layer and console overlay for Ineka Engine",
+  "description": "Editor, console and debug layers over a running Ineka game, and nothing in its release",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/guide/editor",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git",
     "directory": "packages/editor"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "editor",
+    "devtools",
+    "debug"
+  ],
   "publishConfig": {
     "access": "public"
   },

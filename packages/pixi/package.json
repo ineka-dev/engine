@@ -1,15 +1,25 @@
 {
   "name": "@ineka/pixi",
   "type": "module",
-  "version": "1.0.0",
-  "description": "PixiJS integration for Ineka Engine",
+  "version": "0.0.0",
+  "description": "Draws Ineka games in 2D with PixiJS",
   "author": "Colin Espinas",
   "license": "MIT",
+  "homepage": "https://ineka-dev.github.io/engine/guide/rendering",
   "repository": {
     "type": "git",
     "url": "https://github.com/ineka-dev/engine.git",
     "directory": "packages/pixi"
   },
+  "bugs": "https://github.com/ineka-dev/engine/issues",
+  "keywords": [
+    "ineka",
+    "game",
+    "game-engine",
+    "pixijs",
+    "2d",
+    "rendering"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {
