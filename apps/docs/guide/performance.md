@@ -16,14 +16,38 @@ The list has the time of each system. In this game, `spread` takes about ten tim
 
 At 60 frames per second, a frame has 16.7 ms for everything. Test on the slowest device you want to support: a phone from five years ago can need ten times longer than your computer.
 
-A coding agent gets the same numbers with `npx ineka performance`, from [`@ineka/agent`](./agents).
+### See what a pass draws
+
+Under the time of the graphics card, the window counts what your game asks it to draw in one frame: draw calls, triangles, shader changes, and the data that you send. Open a [pass](./three#draw-in-several-passes) to see its own numbers and its heaviest models, by the name of their node or of their object in three.js.
+
+Look for what does not belong there. A mirror that draws 213,000 triangles of ground needs a simpler ground, and a shadow pass does not need the grass. With PixiJS, the window shows the totals: it draws many sprites in one call, so no model has a number of its own.
+
+### Find out why the game stutters
+
+A game can run at 60 frames per second and still stop for a moment when a boss appears. "Longest frames" keeps the three longest frames of the last minute. Open one to see what happened in it:
+
+| You read | What to do |
+| --- | --- |
+| `2 new shaders: MeshPhysicalMaterial for Boss` | Prepare the material while the level loads, with `renderer.compileAsync(scene, camera)` in three.js |
+| `64.0 MB sent to the graphics card, mostly for Poster` | Use a smaller image, or show it once behind the loading screen |
+| `200 nodes created` | Create them over several frames, or before the fight |
+| `system spawn: 40 ms, usually 0.2` | Look at what this system does in one go |
+| `graphics card: 353 ms for a frame just before` | The card was late. The text in brackets says what that frame asked for |
+| `the garbage collector ran, probably for a part of it` | Create fewer objects in your loops: see [Write a faster system](#write-a-faster-system) |
+| `another script of the page: 70 ms, loadLevel in /src/level.ts` | This code runs outside of your systems. Split it, or run it before the game starts |
+
+Sometimes the list says that the reason is not known. The browser or the computer did something else, and your game can do nothing about it.
+
+A coding agent gets all of this with [`npx ineka performance`](./agents#find-out-why-the-game-is-slow), from `@ineka/agent`, and the functions that take the time of each system.
 
 ::: details What does the editor not count?
 The editor reads the clock before and after each system. Some of the work is elsewhere:
 
 - **The graphics card, in some browsers.** The renderer prepares the orders, and the card draws after the system returns. Chrome and Edge tell how long it takes on many computers. Firefox and Safari do not, and the window then says "not available". If your systems take 3 ms and the game still runs at 30 frames per second, look at the pixels: big transparent pictures over each other, filters, a canvas with too many pixels for the screen.
 - **The engine between two systems**: the updates of the queries, and the smooth movement described below.
-- **The garbage collector.** An object that you create for each node at each step ends as a pause of a few milliseconds, at any moment. Reuse arrays, and return numbers.
+- **The garbage collector.** An object that you create for each node at each step ends as a pause of a few milliseconds, at any moment. Reuse arrays, and return numbers. The browser says that it ran, and not for how long: this is why "Longest frames" says "probably".
+
+Counting takes time too: 0.15 ms for a frame with 500 draw calls. The editor counts one frame per second and leaves it out of the times of the systems. With WebGPU, it counts nothing.
 
 A system is one number, whatever it calls. To see [which functions take its time](./agents#find-the-slow-function), run `npx ineka performance`.
 

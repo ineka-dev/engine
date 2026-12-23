@@ -93,7 +93,7 @@ nodes.forEach(id => engine.get(Transform).data.scaleX[id] = 2)
 
 ## Find what is slow
 
-Click the frame rate in the toolbar. The Performance window shows how long the graphics card and each system take, and lets you turn a system off. [Performance](./performance) tells what to do next.
+Click the frame rate in the toolbar. The Performance window shows how long the graphics card and each system take, and lets you turn a system off. Open a pass to see its heaviest models, and a long frame to see what happened in it. [Performance](./performance) tells what to do next.
 
 ## Your own commands
 

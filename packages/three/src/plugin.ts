@@ -9,6 +9,7 @@ import { getInstancePools } from './instances'
 import { WorldMatrices } from './matrices'
 import { Models } from './models'
 import { ObjectsBefore } from './objects'
+import { DrawTracer } from './trace'
 import { setThreeView, ThreeView } from './view'
 
 /** What the plugin needs from a renderer: `WebGLRenderer` and `WebGPURenderer` have it. */
@@ -157,7 +158,7 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
       // The canvas changes just before the next drawing, which `fit` takes care of.
       three.adaptive?.watch(engine, () => {})
       const fit = fitTo && typeof window !== 'undefined' ? new CanvasFit(three, fitTo) : null
-      const view = new ThreeView(engine, three, models, pools, matrices)
+      const view = new ThreeView(engine, three, models, pools, matrices, new DrawTracer(engine, three, models, timer))
 
       const size = new THREE.Vector2()
       let shown: ViewSize = { width: 0, height: 0, pixelRatio: 0 }

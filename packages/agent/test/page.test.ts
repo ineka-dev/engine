@@ -1,4 +1,4 @@
-import type { System } from '@ineka/engine'
+import type { EngineView, System } from '@ineka/engine'
 import { createNode, Engine } from '@ineka/engine'
 import { drive } from '@ineka/test'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -94,6 +94,45 @@ it('measures a game that runs', async () => {
   expect(profiler).toHaveBeenCalled()
   expect(engine.systemListeners).toEqual([{ profiler }])
   expect(engine.graphicsListeners).toEqual([])
+  engine.destroy()
+})
+
+it('says what each pass draws, and what happened in the longest frames', async () => {
+  const engine = new Engine()
+  const trace = { pass: '', object: '', stop: vi.fn() }
+  const gl = { TRIANGLES: 4, RENDERER: 1, drawElements(..._: number[]) {}, linkProgram(_: object) {}, bufferData(..._: unknown[]) {}, getExtension: () => null, getParameter: () => 'Test card' }
+  engine.context.view = { canvas: { width: 80, height: 60, getContext: () => gl }, traceDraws: () => trace } as unknown as EngineView
+  let clock = 0
+  const { now } = performance
+  vi.spyOn(performance, 'now').mockImplementation(() => now.call(performance) + clock)
+  let frame = 0
+  engine.addSystem('render', () => {
+    for (const [pass, object, count] of [['mirror', 'ground', 3000], ['mirror', 'flower', 3], ['scene', 'Rock.001', 300], ['scene', 'Rock.002', 300]] as const) {
+      Object.assign(trace, { pass, object })
+      gl.drawElements(gl.TRIANGLES, count)
+    }
+    Object.assign(trace, { pass: '', object: 'Boss' })
+    gl.bufferData(1, new Uint8Array(2048))
+    if (++frame === 40) {
+      gl.linkProgram({})
+      clock += 100
+    }
+  }, { name: 'three' })
+  engine.run()
+
+  const measured = measurePerformance({ driver: drive(engine), seconds: 1 })
+  await vi.advanceTimersByTimeAsync(2100)
+  const { graphicsCard, longestFrames } = await measured
+  expect(graphicsCard).toEqual({
+    name: 'Test card',
+    average: null,
+    passes: {
+      'mirror': { drawCalls: 2, triangles: 1001, heaviest: [{ name: 'ground', drawCalls: 1, triangles: 1000 }, { name: 'flower', drawCalls: 1, triangles: 1 }] },
+      'scene': { drawCalls: 2, triangles: 200, heaviest: [{ name: 'Rock', drawCalls: 2, triangles: 200 }] },
+      '(outside of the passes)': { drawCalls: 0, triangles: 0, sentKilobytes: 2 },
+    },
+  })
+  expect(longestFrames).toEqual([{ milliseconds: expect.closeTo(116, 0), afterSeconds: expect.any(Number), why: ['1 new shader: unnamed for Boss', 'system three: 100 ms, usually 0'] }])
   engine.destroy()
 })
 

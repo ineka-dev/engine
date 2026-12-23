@@ -92,7 +92,7 @@ Each tool of the MCP server is also a command, so you can try them yourself in a
 | `game_advance` | `npx ineka advance '{"steps": 60, "hold": ["gameplay.jump"]}'` | Plays exact steps, and tells what has changed |
 | `game_control` | `npx ineka control '{"action": "restart"}'` | Play, hold, restart, reload |
 | `game_command` | `npx ineka command '{"name": "win"}'` | Your own [commands](./editor#your-own-commands) |
-| `game_performance` | `npx ineka performance` | Frames per second, the time of each system and of the graphics card, and the [slow functions](#find-the-slow-function) |
+| `game_performance` | `npx ineka performance` | [Why the game is slow](#find-out-why-the-game-is-slow): the time of each system and of the graphics card, what each pass draws, the longest frames, and the slow functions |
 | `game_screenshot` | `npx ineka screenshot` | How it looks |
 | `game_logs` | `npx ineka logs` | The console of the page |
 | `ineka_docs` | `npx ineka docs raycast` | These guides, for the installed version |
@@ -134,9 +134,47 @@ npx ineka advance '{"steps": 60, "hold": ["keyboard:Space"], "watch": ["Player.T
 An agent that advances the game takes it off the clock. Click the badge "An agent holds the game. Play" to play again.
 :::
 
+### Find out why the game is slow
+
+`npx ineka performance` measures the game for 5 seconds. Read the answer in this order: the times, the passes and their models, then the functions.
+
+```json
+{
+  "framesPerSecond": 16,
+  "graphicsCard": {
+    "average": 64.16,
+    "passes": {
+      "mirror": {
+        "milliseconds": 17.05,
+        "drawCalls": 40,
+        "triangles": 19008,
+        "programChanges": 3,
+        "heaviest": [
+          { "name": "creature", "drawCalls": 1, "triangles": 15000 },
+          { "name": "Rock", "drawCalls": 34, "triangles": 680 }
+        ]
+      }
+    }
+  },
+  "systems": {
+    "average": 7.65,
+    "slowest": { "three": { "average": 7.26, "longest": 384.7 } }
+  },
+  "longestFrames": [{
+    "milliseconds": 422.1,
+    "afterSeconds": 2.44,
+    "why": ["2 new shaders: MeshPhysicalMaterial for Boss", "system three: 385 ms, usually 2.8"]
+  }]
+}
+```
+
+The graphics card takes more time than the systems, so the agent looks at the passes. In the mirror, the creatures have most of the triangles, and the rocks need 34 draw calls that one [`Instance`](./three#draw-thousands-of-copies) can replace. The game also stopped for 422 ms when the boss appeared, because its material was not ready. (The real answer has the other passes and the functions.)
+
+Times are in milliseconds, and the counts are for one frame. The agent counts after it has measured the times, because counting makes a frame slower. [Performance](./performance#find-out-why-the-game-stutters) explains each reason of a long frame.
+
 ### Find the slow function
 
-"The system `three` takes 6 ms" does not say what to change. `npx ineka performance` also lists the functions that take this time, in your code and in your packages:
+"The system `three` takes 6 ms" does not say what to change. The same answer lists the functions that take this time, in your code and in your packages:
 
 ```json
 {

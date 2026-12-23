@@ -1,6 +1,13 @@
 import type { Engine, GraphicsTiming, System } from '@ineka/engine'
+import type { FrameWatch, LongFrame, WorkReport } from '@ineka/test'
+import { countWork, watchFrames } from '@ineka/test'
 
 const HISTORY = 120
+/** How often the work of the graphics card is counted, in milliseconds. It makes one frame a little slower. */
+const COUNT_INTERVAL = 1000
+const MAX_LONG_FRAMES = 3
+/** For how long they are shown, in milliseconds. */
+const LONG_FRAMES_AGE = 60_000
 
 export interface SystemTiming {
   system: System
@@ -23,6 +30,12 @@ export class Profiler {
   /** Undefined while nothing is known, and null when the browser does not tell. */
   public graphics: GraphicsSample | null | undefined
 
+  /** What one of the last frames has drawn, or null when it is not known. */
+  public work: WorkReport | null = null
+
+  private _watch: FrameWatch | null = null
+  private _counter: ReturnType<typeof countWork> = null
+  private _countedAt = 0
   private _frameCount = 0
   private _totals = new Map<System, { total: number, current: number, peak: number }>()
   private _timings: SystemTiming[] = []
@@ -36,6 +49,8 @@ export class Profiler {
     this.stop()
     this._last = null
     this.graphics = undefined
+    this.work = null
+    this._watch = watchFrames(this._engine)
     this._stops = [
       this._engine.measureSystems(this._onSystem),
       this._engine.measureGraphics(this._onGraphics, { passes: true }),
@@ -47,6 +62,29 @@ export class Profiler {
     for (const stop of this._stops)
       stop()
     this._stops = []
+    this._watch?.stop()
+    this._counter?.stop()
+    this._counter = null
+  }
+
+  /** The longest of the last frames, with what happened in them. */
+  public getLongFrames(): LongFrame[] {
+    return this._watch?.getLongest(MAX_LONG_FRAMES, performance.now() - LONG_FRAMES_AGE) ?? []
+  }
+
+  /** Called between two frames: counts what one of them draws, from time to time. */
+  public countWork(now: number): void {
+    if (this._counter) {
+      const work = this._counter.stop()
+      this._counter = null
+      // The game can be stopped.
+      if (work.frames > 0)
+        this.work = work
+    }
+    else if (now - this._countedAt >= COUNT_INTERVAL) {
+      this._countedAt = now
+      this._counter = countWork(this._engine)
+    }
   }
 
   public get fps(): number {
@@ -98,10 +136,14 @@ export class Profiler {
   }
 
   private _onFrame = (): void => {
-    this._frameCount++
+    // Counting takes time in the system that draws.
+    if (!this._counter)
+      this._frameCount++
     for (const entry of this._totals.values()) {
-      entry.total += entry.current
-      entry.peak = Math.max(entry.peak, entry.current)
+      if (!this._counter) {
+        entry.total += entry.current
+        entry.peak = Math.max(entry.peak, entry.current)
+      }
       entry.current = 0
     }
 

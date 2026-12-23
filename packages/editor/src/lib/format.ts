@@ -53,6 +53,18 @@ function formatObject(value: object, depth: number): string {
   return `${prefix}{ ${list(keys.slice(0, MAX_ITEMS).map(key => `${key}: ${format((value as Record<string, unknown>)[key])}`), keys.length)} }`
 }
 
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+
+/** `338K`, `1.2M`. */
+export function formatCount(count: number): string {
+  return compact.format(count)
+}
+
+/** `1 draw call`, `40 draw calls`. */
+export function formatPlural(count: number, name: string): string {
+  return `${formatCount(count)} ${name}${count === 1 ? '' : 's'}`
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024)
     return `${bytes} B`

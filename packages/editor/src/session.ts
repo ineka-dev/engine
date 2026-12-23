@@ -1,4 +1,5 @@
 import type { DebugLayer, Engine, NodeId } from '@ineka/engine'
+import type { LongFrame, WorkReport } from '@ineka/test'
 import type { InjectionKey, Ref, ShallowRef } from 'vue'
 import type { Chat } from './lib/chat'
 import type { Command } from './lib/commands'
@@ -48,6 +49,9 @@ export interface Session {
   timings: Readonly<ShallowRef<SystemTiming[]>>
   /** Undefined when the renderer does not measure it, and null when the browser does not tell. */
   graphics: Readonly<ShallowRef<GraphicsSample | null | undefined>>
+  /** What one of the last frames has drawn, or null when it is not known. */
+  work: Readonly<ShallowRef<WorkReport | null>>
+  longFrames: Readonly<ShallowRef<LongFrame[]>>
   scene: Readonly<ShallowRef<SceneNode[]>>
   filter: Ref<string>
   /** The window over the other ones. */
@@ -116,6 +120,8 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
   const frames = shallowRef<number[]>([])
   const timings = shallowRef<SystemTiming[]>([])
   const graphics = shallowRef<GraphicsSample | null>()
+  const work = shallowRef<WorkReport | null>(null)
+  const longFrames = shallowRef<LongFrame[]>([])
   const scene = shallowRef<SceneNode[]>([])
   const filter = ref('')
   const front = ref<FloatingId | null>(null)
@@ -234,6 +240,9 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     frames.value = [...profiler.frames]
     timings.value = profiler.sample()
     graphics.value = profiler.graphics
+    work.value = profiler.work
+    if (settings.windows.performance)
+      longFrames.value = profiler.getLongFrames()
     if (isSceneOutdated) {
       isSceneOutdated = false
       scene.value = buildScene(engine, filter.value)
@@ -250,6 +259,8 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
   let lastRefresh = 0
   const onFrame = (now: number): void => {
     frameId = requestAnimationFrame(onFrame)
+    if (settings.windows.performance)
+      profiler.countWork(now)
     if (now - lastRefresh >= REFRESH_INTERVAL) {
       lastRefresh = now
       sample()
@@ -380,6 +391,8 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     frames,
     timings,
     graphics,
+    work,
+    longFrames,
     scene,
     filter,
     front,

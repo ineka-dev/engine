@@ -3,6 +3,8 @@ import type { Engine } from './Engine'
 /** How long the graphics card worked on one frame, in milliseconds. */
 export interface GraphicsTiming {
   readonly total: number
+  /** When the frame was drawn, on the clock of `performance.now()`. */
+  readonly time: number
   /**
    * The parts that the game has named, in the order they were drawn. The rest is only in the total.
    * It is empty when nobody has asked for the passes.
@@ -41,6 +43,7 @@ interface Part {
 
 interface Frame {
   readonly parts: Part[]
+  readonly time: number
   /** Who was listening when it was drawn: the others did not ask for it, or not for its passes. */
   readonly listeners: readonly GraphicsListener[]
 }
@@ -62,14 +65,16 @@ export class GraphicsTimer {
   /** The parts of the frame that is being drawn, or null when it is not measured. */
   private _parts: Part[] | null = null
   private _hasPasses = false
-  /** The pass that is being drawn. */
-  private _name = ''
+  private _pass = ''
 
   constructor(
     private readonly _engine: Engine,
     /** Gives the context, or something else when the renderer does not use WebGL. */
     private readonly _getContext: () => unknown,
   ) {}
+
+  /** The pass that is being drawn, also when nobody measures. It is empty outside of the passes. */
+  public get pass(): string { return this._pass }
 
   /** Draws a whole frame. */
   public measureFrame(draw: () => void): void {
@@ -96,31 +101,28 @@ export class GraphicsTimer {
       return
     }
     const parts: Part[] = this._parts = []
+    const time = performance.now()
     this._hasPasses = listeners.some(({ passes }) => passes)
-    this._begin('')
+    this._begin()
     try {
       draw()
     }
     finally {
       this._gl!.endQuery(this._extension.TIME_ELAPSED_EXT)
-      this._waiting.push({ parts, listeners })
+      this._waiting.push({ parts, time, listeners })
       this._parts = null
     }
   }
 
   /** Draws a part of a frame, to know how long it takes. A pass can hold others: each one only counts its own work. */
   public measurePass(name: string, draw: () => void): void {
-    if (!this._parts || !this._hasPasses) {
-      draw()
-      return
-    }
-    const outer = this._name
-    this._next(name)
+    const outer = this._pass
+    this._enter(name)
     try {
       draw()
     }
     finally {
-      this._next(outer)
+      this._enter(outer)
     }
   }
 
@@ -147,17 +149,19 @@ export class GraphicsTimer {
     this._extension = undefined
   }
 
-  private _begin(name: string): void {
+  private _begin(): void {
     const query = this._free.pop() ?? this._gl!.createQuery()!
-    this._name = name
-    this._parts!.push({ name, query })
+    this._parts!.push({ name: this._pass, query })
     this._gl!.beginQuery(this._extension!.TIME_ELAPSED_EXT, query)
   }
 
-  /** The browser only measures one thing at a time. */
-  private _next(name: string): void {
+  private _enter(pass: string): void {
+    this._pass = pass
+    if (!this._parts || !this._hasPasses)
+      return
+    // The browser only measures one thing at a time.
     this._gl!.endQuery(this._extension!.TIME_ELAPSED_EXT)
-    this._begin(name)
+    this._begin()
   }
 
   private _collect(): void {
@@ -172,20 +176,20 @@ export class GraphicsTimer {
       this._waiting.length = 0
     }
     while (isReady(this._waiting[0])) {
-      const { parts, listeners } = this._waiting.shift()!
+      const { parts, time, listeners } = this._waiting.shift()!
       let total = 0
       const passes = new Map<string, number>()
       for (const { name, query } of parts) {
-        const time = gl.getQueryParameter(query, gl.QUERY_RESULT) as number / 1e6
-        total += time
+        const duration = gl.getQueryParameter(query, gl.QUERY_RESULT) as number / 1e6
+        total += duration
         if (name)
-          passes.set(name, (passes.get(name) ?? 0) + time)
+          passes.set(name, (passes.get(name) ?? 0) + duration)
         this._free.push(query)
       }
       for (const listener of listeners) {
         // One can have stopped since.
         if (this._engine.graphicsListeners.includes(listener))
-          listener.profiler({ total, passes })
+          listener.profiler({ total, time, passes })
       }
     }
   }
