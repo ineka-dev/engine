@@ -30,6 +30,10 @@ it('takes the coin in the corner', async () => {
 
 Run it with `npx vitest`.
 
+::: tip Does TypeScript not find `Disposable`?
+`using` cleans up the game at the end of the test. The template of Vite does not include its types, and only checks `src`. In `tsconfig.json`, add `"ESNext.Disposable"` to `lib`, and the folder of your tests to `include`.
+:::
+
 ## Split the setup
 
 A test has no screen and no sound. Put the rest of the game in a function that both the game and the tests call:
@@ -48,8 +52,8 @@ export async function setup(engine: Engine): Promise<void> {
 // src/main.ts
 const engine = new Engine()
 engine.use(pixiPlugin({ app }))
-engine.run()
 await setup(engine)
+engine.run()
 ```
 
 Your nodes keep their `Shape`, `Sprite` and `Text`. Without the renderer they are data that nobody draws.

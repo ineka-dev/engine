@@ -104,6 +104,10 @@ The name can also be a frame of a spritesheet, or a URL or an alias that you loa
 A sprite does not load its file. Until the texture is there, nothing is drawn, and the console says it once: `No texture is loaded as "hero": nothing is drawn until it is.`
 :::
 
+### Sharp SVG files
+
+PixiJS turns an SVG into a picture at the `width` and `height` of the file, so it is blurry when you show it larger. Call the file `star@4x.svg` to draw it with four times the pixels. Its size in the game stays the same.
+
 ### Pixel art
 
 PixiJS smooths the images that you make bigger. For sharp pixels, add this line before you load them:

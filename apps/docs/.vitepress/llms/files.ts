@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { GUIDES, PACKAGES } from '../nav.ts'
-import { getDescription, readExample, readExampleFile, SITE, toMarkdown } from './markdown.ts'
+import { getDescription, getExamplePage, SITE, toMarkdown } from './markdown.ts'
 
 /**
  * What the site serves to AI tools, see https://llmstxt.org:
@@ -74,7 +74,7 @@ function render(path: string, site: string): string {
   if (folder === 'guide')
     return getGuide(path, site)
   if (folder === 'examples')
-    return getExample(name, site)
+    return getExamplePage(name, `${site}guide/installation.md`)
   return path === `api/${name}.md` && name !== 'index' ? getPackage(name, site) : getApiPage(path, site)
 }
 
@@ -134,16 +134,6 @@ ${packages}
 
 function getGuidePath(link: string): string {
   return `${link.slice(1)}${link.endsWith('/') ? 'index' : ''}.md`
-}
-
-function getExample(name: string, site: string): string {
-  return `# Example: ${name}
-
-A whole \`src/game.ts\`. To run it, use the \`src/main.ts\` of ${site}guide/installation.md
-
-\`\`\`ts
-${readExample(readExampleFile(name))}\`\`\`
-`
 }
 
 /** TypeDoc makes a page for each name. This is one of them, without what only helps in a browser. */

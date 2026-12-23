@@ -10,6 +10,8 @@ export interface MarkdownOptions {
   readonly link?: (href: string) => string
   /** Where the site is. */
   readonly site?: string
+  /** The address of the code of an example. By default, on the site. */
+  readonly example?: (name: string) => string
 }
 
 /**
@@ -18,7 +20,7 @@ export interface MarkdownOptions {
  *
  * `packages/agent/copy-docs.mjs` also imports this file, with Node alone: no import from VitePress here.
  */
-export function toMarkdown(source: string, { link = href => href, site = SITE }: MarkdownOptions = {}): string {
+export function toMarkdown(source: string, { link = href => href, site = SITE, example: getUrl = name => `${site}examples/${name}.md` }: MarkdownOptions = {}): string {
   const result: string[] = []
   let fence = ''
   let isGroup = false
@@ -63,7 +65,7 @@ export function toMarkdown(source: string, { link = href => href, site = SITE }:
 
     const example = /^<Example\s([^>]*)\/>\s*$/.exec(line)
     if (example) {
-      push(getExample(example[1], site))
+      push(getExample(example[1], getUrl))
       continue
     }
     // The boxes of the home page.
@@ -77,9 +79,9 @@ export function toMarkdown(source: string, { link = href => href, site = SITE }:
 }
 
 /** The game runs in the page. Here is its code, or a link to it when the guide does not show it. */
-function getExample(attributes: string, site: string): string {
+function getExample(attributes: string, getUrl: (name: string) => string): string {
   const { name, region, code, keys, try: hint } = getAttributes(attributes)
-  const file = `[${name}.ts](${site}examples/${name}.md)`
+  const file = `[${name}.ts](${getUrl(name)})`
   const about = `${keys ? `: ${keys.replace(/\.$/, '')}.` : '.'}${hint ? ` Try: ${hint.replace(/\.$/, '')}.` : ''}`
   if (code === 'false')
     return `A game runs here${about} Its code is in ${file}.`
@@ -99,6 +101,17 @@ export function getExamplePath(name: string): string {
 
 export function readExampleFile(name: string): string {
   return readFileSync(getExamplePath(name), 'utf8')
+}
+
+/** An example on its own page. */
+export function getExamplePage(name: string, installation: string): string {
+  return `# Example: ${name}
+
+A whole \`src/game.ts\`. To run it, use the \`src/main.ts\` of ${installation}
+
+\`\`\`ts
+${readExample(readExampleFile(name))}\`\`\`
+`
 }
 
 /** Without the markers of the regions. */

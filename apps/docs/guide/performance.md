@@ -91,6 +91,7 @@ If it is still too slow, do less: fewer nodes, fewer times per second, or [`@ine
 
 - **Put your images in one spritesheet.** PixiJS sends sprites to the graphics card in groups. With a sheet, thousands of them leave in one group.
 - **Change a `Text` when its value changes.** Each new string makes a new image of the text. Writing the same string again costs nothing.
+- **Try without `antialias`.** It smooths the edges of shapes and of turned sprites, and a slow graphics card pays for it on the whole screen. Pictures that stand straight look the same without it.
 - **Hide what is far away.** With a camera, set `Display.visible` to `0` for the rooms that the player has left, or destroy them.
 
 ::: details What the renderer does for each node, at each frame

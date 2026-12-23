@@ -115,7 +115,7 @@ export const GAME_TOOLS: readonly Tool[] = [
 export const DOCS_TOOL: Tool = {
   name: 'ineka_docs',
   title: 'Read the documentation of Ineka',
-  description: 'The guides of the installed version of Ineka. A few words find the sections about them, and `page` gives a whole guide. Without anything, the list of guides. It works without a running game.',
+  description: 'The guides of the installed version of Ineka. A few words find the sections about them, and `page` gives a whole guide, or the code of an example. Without anything, the list. It works without a running game.',
   inputSchema: object({
     query: { type: 'string', description: 'What to look for, such as `one-way platform` or `raycast`' },
     page: { type: 'string', description: 'The name of a guide, such as `physics`' },

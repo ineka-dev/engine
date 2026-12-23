@@ -64,6 +64,17 @@ export function checkSetup(root: string): string[] {
   return isCurrent ? [] : [`AGENTS.md and the skills are from another version of @ineka/agent: run "npx ineka init" again${getPlace(folder)}`]
 }
 
+/** What {@link init} leaves to the developer, as sentences: it changes no code. */
+export function getNextSteps(root: string): string[] {
+  const steps: string[] = []
+  const config = readdirSync(root).find(name => /^vite\.config\.[cm]?[jt]s$/.test(name))
+  if (!config || !read(root, config)!.includes('inekaAgent'))
+    steps.push('Add inekaAgent() from @ineka/agent to the plugins of vite.config.ts: agents can then play the game.')
+  if (!read(root, 'package.json')?.includes('"@ineka/editor"'))
+    steps.push('Install @ineka/editor and add engine.use(editorPlugin()) to the game: it shows nodes, performance and debug layers.')
+  return steps
+}
+
 /** The closest folder whose agents were told about the game, up to the one of the repository. */
 function findBlock(root: string): string | null {
   for (let folder = root; ; folder = dirname(folder)) {
