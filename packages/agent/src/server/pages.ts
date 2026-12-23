@@ -30,6 +30,10 @@ export class Pages {
     return [...this._pages.keys()]
   }
 
+  public get infos(): ReadonlyMap<WebSocketClient, PageInfo> {
+    return this._pages
+  }
+
   public update(client: WebSocketClient, info: PageInfo): void {
     this._pages.set(client, { ...info, client, usedAt: ++this._useCount })
     if (info.hasGame)
@@ -53,8 +57,11 @@ export class Pages {
     call.resolve(result)
   }
 
-  /** Asks the page that the developer used last. */
-  public async call(name: string, args: unknown): Promise<ToolResult> {
+  /** Asks the page that the developer used last, or the given one. */
+  public async call(name: string, args: unknown, client?: WebSocketClient): Promise<ToolResult> {
+    const wanted = client && this._pages.get(client)
+    if (wanted)
+      return this._ask(wanted, name, args)
     if (!this._choose()?.hasGame)
       await this._waitForGame()
     const page = this._choose()

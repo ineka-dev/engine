@@ -17,6 +17,7 @@ Do not write a timer or a frame counter: they are there. Measure, change the big
 | --- | --- |
 | `graphicsCard` is high | Its `passes`. In 3D: shadows, reflections, `maxPixelRatio`, the number of draw calls. In 2D: filters, big transparent pictures, images that are not in one spritesheet |
 | One system is high | Loops over all the pairs (use `@ineka/collision`), objects or texts created for each node, `engine.has` inside of the loop |
+| One system is high, and its code looks fine | `functions`: the file and the line of what takes its time, also inside of `three` or `pixi.js`. With few `samples`, measure for longer: `{"seconds": 20}` |
 | `systems.average` is low, and the frames are long | The graphics card, or a script outside of the systems: a listener, a page around the game |
 | `average` is fine and `longest` is not | A pause of the garbage collector: arrays and objects created at each step. Or something made in one go: a level, a texture |
 | `graphicsCard.average` is null | The browser does not tell. Draw less for a moment, such as a smaller window: if the frames get shorter, it is the card |

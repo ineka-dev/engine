@@ -44,7 +44,7 @@ export function start(hot: Hot, token: string): void {
   }
 
   const sayHello = (): void => {
-    const info: PageInfo = { title: document.title, url: location.href, isVisible: document.visibilityState === 'visible', hasGame: driver !== null }
+    const info: PageInfo = { title: document.title, url: location.href, isVisible: document.visibilityState === 'visible', hasGame: driver !== null, openedAt: performance.timeOrigin }
     hot.send(EVENTS.hello, { token, info })
   }
 

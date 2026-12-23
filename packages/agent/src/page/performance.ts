@@ -1,5 +1,7 @@
 import type { Engine, GraphicsTiming, System } from '@ineka/engine'
 import type { GameDriver } from '@ineka/test'
+import type { FunctionsReport, Recording } from '../functions'
+import { startFunctions } from './functions'
 
 export interface PerformanceReport {
   seconds: number
@@ -19,6 +21,8 @@ export interface PerformanceReport {
     average: number
     slowest: Record<string, { average: number, longest: number }>
   }
+  /** Which functions take the time, or why the browser does not tell. With a debugging port, what the server needs to know it. */
+  functions: FunctionsReport | Recording | string
   nodeCount: number
   /** The size of the canvas, in pixels. */
   pixels?: string
@@ -31,7 +35,7 @@ const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i
 const round = (value: number): number => Math.round(value * 100) / 100
 
 /** Measures the game while it runs on its clock. What was already measuring, such as the editor, goes on. */
-export async function measurePerformance({ driver, seconds = 2 }: { driver: GameDriver, seconds?: number }): Promise<PerformanceReport> {
+export async function measurePerformance({ driver, seconds = 5, port }: { driver: GameDriver, seconds?: number, port?: number }): Promise<PerformanceReport> {
   const { engine } = driver
   if (document.visibilityState !== 'visible')
     throw new Error('The page is hidden, so the browser draws nothing. Bring it to the front, then measure again')
@@ -67,6 +71,8 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
     for (const [name, time] of timing.passes)
       passes.set(name, (passes.get(name) ?? 0) + time)
   }
+  const stopFunctions = startFunctions(engine, port !== undefined)
+  let functions: ReturnType<typeof stopFunctions>
   const stops = [engine.measureSystems(measureSystem), engine.measureGraphics(measureCard, { passes: true }), engine.on('afterStep', () => {
     // The frame that was running when the measure began is not whole.
     const now = performance.now()
@@ -88,6 +94,7 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
   finally {
     for (const stop of stops)
       stop()
+    functions = stopFunctions()
     if (isHeld && !engine.isDestroyed)
       driver.hold()
   }
@@ -118,6 +125,7 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
       average: round(slowest.reduce((total, { average }) => total + average, 0)),
       slowest: Object.fromEntries(slowest.slice(0, MAX_SYSTEMS).map(({ name, average, longest }) => [name, { average: round(average), longest: round(longest) }])),
     },
+    functions: await functions,
     nodeCount: driver.list({ limit: 0 }).total,
     ...canvas && { pixels: `${canvas.width} x ${canvas.height}` },
     ...engine.isPaused && { isPaused: true },

@@ -92,7 +92,7 @@ Each tool of the MCP server is also a command, so you can try them yourself in a
 | `game_advance` | `npx ineka advance '{"steps": 60, "hold": ["gameplay.jump"]}'` | Plays exact steps, and tells what has changed |
 | `game_control` | `npx ineka control '{"action": "restart"}'` | Play, hold, restart, reload |
 | `game_command` | `npx ineka command '{"name": "win"}'` | Your own [commands](./editor#your-own-commands) |
-| `game_performance` | `npx ineka performance` | Frames per second, and the time of each system and of the graphics card |
+| `game_performance` | `npx ineka performance` | Frames per second, the time of each system and of the graphics card, and the [slow functions](#find-the-slow-function) |
 | `game_screenshot` | `npx ineka screenshot` | How it looks |
 | `game_logs` | `npx ineka logs` | The console of the page |
 | `ineka_docs` | `npx ineka docs raycast` | These guides, for the installed version |
@@ -132,6 +132,57 @@ npx ineka advance '{"steps": 60, "hold": ["keyboard:Space"], "watch": ["Player.T
 
 ::: tip The game stands still?
 An agent that advances the game takes it off the clock. Click the badge "An agent holds the game. Play" to play again.
+:::
+
+### Find the slow function
+
+"The system `three` takes 6 ms" does not say what to change. `npx ineka performance` also lists the functions that take this time, in your code and in your packages:
+
+```json
+{
+  "byOwnTime": [
+    {
+      "name": "findClosest",
+      "at": "src/systems/enemies.ts:9",
+      "own": 4.61,
+      "total": 4.61,
+      "systems": { "think": 4.61 },
+      "samples": 33
+    }
+  ],
+  "byTotalTime": [
+    {
+      "name": "renderObject",
+      "package": "three",
+      "at": "node_modules/three/build/three.module.js:16843",
+      "total": 2.97,
+      "systems": { "three": 2.97 },
+      "samples": 18
+    }
+  ]
+}
+```
+
+Times are in milliseconds per frame. `own` is the time of the function without what it calls, and `total` is with it. `at` leads to your file, before Vite changed it.
+
+This works in Chrome and Edge, and you have nothing to set up. The browser notes which function runs about every 10 ms, so a measure of 5 seconds, the default, finds the big ones. For smaller ones, measure for longer: `npx ineka performance '{"seconds": 20}'`.
+
+::: details Get exact numbers with a debugging port
+In a tight loop, the browser often fails to name the function. The report then says how many samples it has lost. The debugging port of Chrome loses none, and gives more than ten times as many samples.
+
+Close the game in your usual browser, then start another Chrome with a port and an empty folder for its settings:
+
+```bash
+google-chrome --remote-debugging-port=9222 --user-data-dir=/tmp/ineka-chrome http://localhost:5173
+```
+
+```bash
+npx ineka performance '{"port": 9222}'
+```
+
+While this Chrome is open, any program on your machine can control it, so do not log in to anything there. Ineka only connects to `127.0.0.1`, and only to the pages of your development server.
+
+Without a port, the plugin uses the [JS Self-Profiling API](https://developer.mozilla.org/en-US/docs/Web/API/JS_Self-Profiling_API). A page needs the header `Document-Policy: js-profiling` for it, which the plugin adds to what Vite serves and keeps next to a policy of your own. If another server gives the page, send this header from there. We measured no difference in the speed of a game with and without it.
 :::
 
 ## Give these guides to an AI
