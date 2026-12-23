@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addChild, createNode, defineTrait, destroyNode, Engine, findTrait, InputState, nodeRef, Transform } from '../src'
+import { f64, addChild, createNode, defineTrait, destroyNode, Engine, findTrait, i32, InputState, nodeRef, Transform } from '../src'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -283,6 +283,56 @@ describe('smooth motion', () => {
     engine.step(60)
     expect(drawn).toEqual([300, 300])
     expect(data.x[next]).toBe(300)
+  })
+
+  it('smooths the fields that a trait names, and only these', () => {
+    const Turret = defineTrait({ angle: 0, recoil: f64(), shots: 0 }, { interpolate: { angle: 'angle', recoil: 'number' } })
+    const engine = new Engine({ initialCapacity: 2 })
+    // The trait is used first by a plugin that is then removed.
+    engine.use({ id: 'turrets', install: engine => void engine.get(Turret) })
+    engine.uninstall('turrets')
+    const node = createNode(engine, [Turret({ angle: 3, recoil: 0.1 })])
+    createNode(engine, [Turret()])
+    const { data } = engine.get(Turret)
+    engine.addSystem('fixed-step', () => {
+      data.angle[node] = data.angle[node] > 0 ? -3 : 3
+      data.recoil[node] += 0.1
+      data.shots[node] += 1
+    })
+    let shown: number[] = []
+    engine.addSystem('render', () => shown = [data.angle[node], data.recoil[node], data.shots[node]])
+    engine.step(0)
+    engine.step(25)
+    const { alpha } = engine.time
+    // The short way around: through PI and not through 0.
+    expect(shown[0]).toBeCloseTo(3 + (Math.PI * 2 - 6) * alpha, 5)
+    expect(shown[1]).toBeCloseTo(0.1 + 0.1 * alpha, 10)
+    expect(shown[2]).toBe(1)
+    expect([data.angle[node], data.recoil[node]]).toEqual([-3, 0.2])
+
+    engine.step(1000 / 60 * 2 + 1)
+    data.recoil[node] = 5
+    engine.snap(node)
+    engine.step(1000 / 60 * 2 + 2)
+    expect(shown[1]).toBe(5)
+  })
+
+  it('smooths a move while another field changes on each frame', () => {
+    const { engine, data, node, drawn } = setup()
+    engine.addSystem('step', () => void (data.rotation[node] += 0.5))
+    const turns: number[] = []
+    engine.addSystem('render', () => void turns.push(data.rotation[node]))
+    for (let i = 0; i < 9; i++)
+      engine.step(i * 1000 / 240)
+    expect(new Set(drawn).size).toBeGreaterThan(4)
+    expect(turns).toEqual(turns.map((_, i) => (i + 1) / 2))
+    expect(data.rotation[node]).toBe(4.5)
+    expect(data.x[node] % 10).toBe(0)
+  })
+
+  it('refuses to smooth what is not a decimal number', () => {
+    for (const field of [false, 'a', i32(), nodeRef()])
+      expect(() => defineTrait({ field }, { name: 'Door', interpolate: { field: 'number' } })).toThrow('Cannot interpolate field in Door')
   })
 
   it('can be turned off', () => {

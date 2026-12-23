@@ -26,6 +26,7 @@ export const Transform = defineTrait({
 }, {
   name: 'Transform',
   transient: ['worldX', 'worldY', 'worldRotation', 'worldScaleX', 'worldScaleY'],
+  interpolate: { x: 'number', y: 'number', rotation: 'angle', scaleX: 'number', scaleY: 'number' },
   editor: {
     fields: {
       rotation: { type: 'slider', min: -Math.PI, max: Math.PI, step: 0.01 },

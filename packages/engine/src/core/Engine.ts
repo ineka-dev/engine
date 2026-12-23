@@ -336,6 +336,13 @@ export class Engine extends EventEmitter<EngineEvents> {
         this.signatures.push(new Uint32Array(this.graph.maxNodes))
       instance = new TraitInstance<any>(this, def)
       this._traits.set(def.id, instance)
+      if (def.interpolate && this._interpolation) {
+        // It stays when the plugin that uses the trait first is removed.
+        const cleanups = this._cleanups
+        this._cleanups = null
+        this._interpolation.follow(instance)
+        this._cleanups = cleanups
+      }
     }
     return instance as TraitInstance<T>
   }

@@ -32,10 +32,17 @@ export interface EngineView {
   readonly canvas: HTMLCanvasElement
   readonly width: number
   readonly height: number
-  worldToView: (x: number, y: number) => Point
-  viewToWorld: (x: number, y: number) => Point
+  /** In 3D, `height` is how far above the ground the point is. */
+  worldToView: (x: number, y: number, height?: number) => Point
+  /** In 3D, it gives the point that is seen there at some `height` above the ground. */
+  viewToWorld: (x: number, y: number, height?: number) => Point
   /** What a node covers in view coordinates, or null when it draws nothing. */
   getBounds: (nodeId: NodeId) => Bounds | null
+  /**
+   * The node that is seen at a point, or `NO_NODE`. Only for a renderer that can tell from what is
+   * drawn: tools use the bounds otherwise.
+   */
+  pick?: (x: number, y: number) => NodeId
   /**
    * Shows the world as seen by a camera, or without one when it is null: the world position (0, 0)
    * is then at the top left of the view.

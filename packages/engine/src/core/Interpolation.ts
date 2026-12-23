@@ -1,270 +1,289 @@
 import type { NodeId } from '../types/node'
 import type { Engine } from './Engine'
+import type { TraitInstance } from './Trait'
 import { Transform } from '../traits/Transform'
 
 const TURN = Math.PI * 2
 
-/**
- * One array per field. The loops below read them directly and go through one field at a time:
- * looking a field up by its key for each node is many times slower.
- */
-interface Columns {
-  x: Float32Array
-  y: Float32Array
-  rotation: Float32Array
-  scaleX: Float32Array
-  scaleY: Float32Array
-}
-
-function createColumns(capacity: number, previous?: Columns): Columns {
-  const create = (values?: Float32Array): Float32Array => {
-    const column = new Float32Array(capacity)
-    if (values)
-      column.set(values)
-    return column
-  }
-  return {
-    x: create(previous?.x),
-    y: create(previous?.y),
-    rotation: create(previous?.rotation),
-    scaleX: create(previous?.scaleX),
-    scaleY: create(previous?.scaleY),
-  }
-}
+/** What a field that is smoothed is stored in. */
+type Values = Float32Array | Float64Array
 
 /** Copies the values of the first nodes. */
-function copy(from: Float32Array, to: Float32Array, count: number): void {
+function copy(from: Values, to: Values, count: number): void {
   to.set(from.subarray(0, count))
 }
 
-/** Writes the values between two steps. */
-function mix(ids: Int32Array, count: number, from: Float32Array, to: Float32Array, alpha: number, target: Float32Array): void {
+// The loops below go through one field at a time, and read its arrays directly: looking a field up
+// by its key for each node is many times slower.
+
+/** Marks the nodes for which two arrays differ. Returns whether there is one. */
+function markChanged(ids: Int32Array, count: number, a: Values, b: Values, marks: Uint8Array): boolean {
+  let hasChanged = false
   for (let i = 0; i < count; i++) {
     const id = ids[i]
-    target[id] = from[id] + (to[id] - from[id]) * alpha
+    if (a[id] !== b[id]) {
+      marks[id] = 1
+      hasChanged = true
+    }
+  }
+  return hasChanged
+}
+
+/** One field of a trait, with an array for each moment. */
+interface Track {
+  readonly key: string
+  readonly isAngle: boolean
+  /** Before the last fixed step. */
+  previous: Values
+  /** After the last fixed step. */
+  current: Values
+  /** What is shown, to tell apart what a render system has changed. `NaN` for what is left alone. */
+  shown: Values
+  /** Whether the last fixed step has changed it for some node: there is nothing to do otherwise. */
+  hasChanged: boolean
+}
+
+/** Writes the values between two steps, where nothing else has written since the last one. */
+function mix(ids: Int32Array, count: number, { previous, current, shown }: Track, alpha: number, values: Values): void {
+  for (let i = 0; i < count; i++) {
+    const id = ids[i]
+    const real = current[id]
+    if (values[id] !== real) {
+      shown[id] = Number.NaN
+      continue
+    }
+    const from = previous[id]
+    values[id] = from + (real - from) * alpha
+    // Read again: the array may have rounded it.
+    shown[id] = values[id]
   }
 }
 
 /** The same for angles, the short way around, for the ones kept between -PI and PI. */
-function mixAngles(ids: Int32Array, count: number, from: Float32Array, to: Float32Array, alpha: number, target: Float32Array): void {
+function mixAngles(ids: Int32Array, count: number, { previous, current, shown }: Track, alpha: number, values: Values): void {
   for (let i = 0; i < count; i++) {
     const id = ids[i]
-    const change = to[id] - from[id]
-    target[id] = from[id] + (change - TURN * Math.round(change / TURN)) * alpha
+    const real = current[id]
+    if (values[id] !== real) {
+      shown[id] = Number.NaN
+      continue
+    }
+    const from = previous[id]
+    const change = real - from
+    values[id] = from + (change - TURN * Math.round(change / TURN)) * alpha
+    shown[id] = values[id]
   }
 }
 
 /** Puts the real values back, except where a render system has written another one than what is shown. */
-function unmix(ids: Int32Array, count: number, real: Float32Array, shown: Float32Array, target: Float32Array): void {
+function unmix(ids: Int32Array, count: number, { current, shown }: Track, values: Values): void {
   for (let i = 0; i < count; i++) {
     const id = ids[i]
-    if (target[id] === shown[id])
-      target[id] = real[id]
+    if (values[id] === shown[id])
+      values[id] = current[id]
   }
 }
 
-/**
- * Shows what `fixed-step` systems move where it is between two steps.
- *
- * Fixed steps and frames do not run at the same rate: without this, a node moves on some frames
- * and not on others. While the `render` phase runs, `Transform` holds the positions to show.
- * They are put back right after, so the game logic only ever sees the real ones.
- *
- * What moved outside of fixed steps is already up to date, and is left alone.
- */
-export class Interpolation {
-  /** Before the last fixed step. */
-  private _previous: Columns
-  /** After the last fixed step. */
-  private _current: Columns
-  /** What is shown, to tell apart what a render system has changed. */
-  private _shown: Columns
-  /** The real world transforms, while the ones to show take their place. */
-  private _world: Columns
+/** Smooths the fields of one trait. Each field is on its own: turning a node on each frame does not stop its moves. */
+class SmoothTrait {
+  /** Whether it shows other values than the real ones, until `restore`. */
+  public isApplied = false
 
-  /** The nodes that the last fixed step has moved, at the start of the array. */
+  private readonly _tracks: readonly Track[]
+  /** The nodes that the last fixed step has changed, at the start of the array. */
   private _moved: Int32Array
   private _movedCount = 0
-  /** Whether it has turned or scaled some of them: there is nothing to write in these fields otherwise. */
-  private _hasTurned = false
-  private _hasScaled = false
-  /** Those of the moved nodes that are shown at another place, until `restore`. */
-  private _drawn: Int32Array
-  private _drawnCount = 0
-
-  /** Above the highest ID that ever had a Transform: nothing has to be copied from there on. */
+  /** Always zeros between two calls. */
+  private _marks: Uint8Array
+  /** Above the highest ID that ever had the trait: nothing has to be copied from there on. */
   private _end = 0
-  /** The value of `_end` when the world transforms were saved. */
-  private _worldEnd = 0
 
-  constructor(private readonly _engine: Engine) {
-    const capacity = _engine.graph.maxNodes
-    this._previous = createColumns(capacity)
-    this._current = createColumns(capacity)
-    this._shown = createColumns(capacity)
-    this._world = createColumns(capacity)
+  constructor(private readonly _trait: TraitInstance, capacity: number) {
+    this._tracks = Object.entries(_trait.def.interpolate!).map(([key, kind]) => ({
+      key,
+      isAngle: kind === 'angle',
+      previous: this._createValues(key, capacity),
+      current: this._createValues(key, capacity),
+      shown: this._createValues(key, capacity),
+      hasChanged: false,
+    }))
     this._moved = new Int32Array(capacity)
-    this._drawn = new Int32Array(capacity)
+    this._marks = new Uint8Array(capacity)
 
-    // Before its first step, a node has no other position than its own.
-    _engine.get(Transform).onAdd((nodeId) => {
-      this._end = Math.max(this._end, nodeId + 1)
-      this.snap(nodeId)
-    })
+    // Before its first step, a node has no other state than its own.
+    _trait.onAdd(nodeId => this.snap(nodeId))
   }
 
-  /** Forgets where a node was, so that it is shown where it is now. */
+  /** The length of what is worth copying. */
+  public get end(): number { return this._end }
+
   public snap(nodeId: NodeId): void {
-    if (!this._engine.has(nodeId, Transform))
+    if (!this._trait.hasNode(nodeId))
       return
+    this._end = Math.max(this._end, nodeId + 1)
     this._resize()
-    const { data } = this._engine.get(Transform)
-    const previous = this._previous
-    previous.x[nodeId] = data.x[nodeId]
-    previous.y[nodeId] = data.y[nodeId]
-    previous.rotation[nodeId] = data.rotation[nodeId]
-    previous.scaleX[nodeId] = data.scaleX[nodeId]
-    previous.scaleY[nodeId] = data.scaleY[nodeId]
+    for (const { key, previous } of this._tracks)
+      previous[nodeId] = this._read(key)[nodeId]
   }
 
   public beforeStep(): void {
     this._resize()
-    this._save(this._previous)
+    for (const { key, previous } of this._tracks)
+      copy(this._read(key), previous, this._end)
   }
 
+  /** Looks for what has changed once per step and not on each frame: when nothing does, frames have nothing to do. */
   public afterStep(): void {
     this._resize()
-    this._save(this._current)
-    this._findMoved()
+    this._movedCount = 0
+    const { activeNodes, activeNodeCount } = this._trait
+    const [marks, moved] = [this._marks, this._moved]
+    let hasMoved = false
+    for (const track of this._tracks) {
+      copy(this._read(track.key), track.current, this._end)
+      track.hasChanged = markChanged(activeNodes, activeNodeCount, track.previous, track.current, marks)
+      hasMoved ||= track.hasChanged
+    }
+    if (!hasMoved)
+      return
+
+    let count = 0
+    for (let i = 0; i < activeNodeCount; i++) {
+      const id = activeNodes[i]
+      if (marks[id] !== 0) {
+        marks[id] = 0
+        moved[count++] = id
+      }
+    }
+    this._movedCount = count
   }
 
-  /** Moves the nodes to where they are shown. */
+  /** Writes the values to show. */
   public apply(alpha: number): void {
     if (this._movedCount === 0)
       return
     this._resize()
-    this._findDrawn()
-    if (this._drawnCount === 0)
-      return
-
-    const { data } = this._engine.get(Transform)
-    const world = this._world
-    const end = this._worldEnd = this._end
-    copy(data.worldX, world.x, end)
-    copy(data.worldY, world.y, end)
-    copy(data.worldRotation, world.rotation, end)
-    copy(data.worldScaleX, world.scaleX, end)
-    copy(data.worldScaleY, world.scaleY, end)
-
-    const [previous, current, drawn, count] = [this._previous, this._current, this._drawn, this._drawnCount]
-    mix(drawn, count, previous.x, current.x, alpha, data.x)
-    mix(drawn, count, previous.y, current.y, alpha, data.y)
-    if (this._hasTurned)
-      mixAngles(drawn, count, previous.rotation, current.rotation, alpha, data.rotation)
-    if (this._hasScaled) {
-      mix(drawn, count, previous.scaleX, current.scaleX, alpha, data.scaleX)
-      mix(drawn, count, previous.scaleY, current.scaleY, alpha, data.scaleY)
+    this.isApplied = true
+    for (const track of this._tracks) {
+      if (track.hasChanged)
+        (track.isAngle ? mixAngles : mix)(this._moved, this._movedCount, track, alpha, this._read(track.key))
     }
-    this._save(this._shown)
-    this._engine.updateWorldTransforms()
   }
 
-  /** Puts the real positions back. */
+  /** Puts the real values back. */
   public restore(): void {
-    if (this._drawnCount === 0)
+    if (!this.isApplied)
       return
-    // Read again: the arrays were replaced if a render system has made the graph grow.
-    const { data } = this._engine.get(Transform)
-    const [current, shown, drawn, count] = [this._current, this._shown, this._drawn, this._drawnCount]
-    unmix(drawn, count, current.x, shown.x, data.x)
-    unmix(drawn, count, current.y, shown.y, data.y)
-    if (this._hasTurned)
-      unmix(drawn, count, current.rotation, shown.rotation, data.rotation)
-    if (this._hasScaled) {
-      unmix(drawn, count, current.scaleX, shown.scaleX, data.scaleX)
-      unmix(drawn, count, current.scaleY, shown.scaleY, data.scaleY)
+    this.isApplied = false
+    // The arrays are read again: they were replaced if a render system has made the graph grow.
+    for (const track of this._tracks) {
+      if (track.hasChanged)
+        unmix(this._moved, this._movedCount, track, this._read(track.key))
     }
-    this._drawnCount = 0
-
-    // All of them: a render system may have computed the ones of nodes that did not move.
-    const [world, end] = [this._world, this._worldEnd]
-    copy(world.x, data.worldX, end)
-    copy(world.y, data.worldY, end)
-    copy(world.rotation, data.worldRotation, end)
-    copy(world.scaleX, data.worldScaleX, end)
-    copy(world.scaleY, data.worldScaleY, end)
   }
 
-  /** Once per step and not on each frame: when nothing moves, frames then have nothing to look at. */
-  private _findMoved(): void {
-    const { activeNodes, activeNodeCount } = this._engine.get(Transform)
-    const [previous, current, moved] = [this._previous, this._current, this._moved]
-    let count = 0
-    let hasTurned = false
-    let hasScaled = false
-    for (let i = 0; i < activeNodeCount; i++) {
-      const id = activeNodes[i]
-      const isTurned = current.rotation[id] !== previous.rotation[id]
-      const isScaled = current.scaleX[id] !== previous.scaleX[id] || current.scaleY[id] !== previous.scaleY[id]
-      if (isTurned || isScaled || current.x[id] !== previous.x[id] || current.y[id] !== previous.y[id])
-        moved[count++] = id
-      if (isTurned)
-        hasTurned = true
-      if (isScaled)
-        hasScaled = true
-    }
-    this._movedCount = count
-    this._hasTurned = hasTurned
-    this._hasScaled = hasScaled
+  private _read(key: string): Values {
+    return this._trait.data[key] as Values
   }
 
-  /** Leaves out what was destroyed, snapped, or moved by something else since the step. */
-  private _findDrawn(): void {
-    const transform = this._engine.get(Transform)
-    const { x, y, rotation, scaleX, scaleY } = transform.data
-    const [previous, current, moved, movedCount, drawn] = [this._previous, this._current, this._moved, this._movedCount, this._drawn]
-    let count = 0
-    for (let i = 0; i < movedCount; i++) {
-      const id = moved[i]
-      const isWhereStepLeftIt = x[id] === current.x[id]
-        && y[id] === current.y[id]
-        && rotation[id] === current.rotation[id]
-        && scaleX[id] === current.scaleX[id]
-        && scaleY[id] === current.scaleY[id]
-      if (!isWhereStepLeftIt || !transform.hasNode(id))
-        continue
-      if (x[id] !== previous.x[id]
-        || y[id] !== previous.y[id]
-        || rotation[id] !== previous.rotation[id]
-        || scaleX[id] !== previous.scaleX[id]
-        || scaleY[id] !== previous.scaleY[id]) {
-        drawn[count++] = id
-      }
-    }
-    this._drawnCount = count
-  }
-
-  private _save(columns: Columns): void {
-    const { data } = this._engine.get(Transform)
-    copy(data.x, columns.x, this._end)
-    copy(data.y, columns.y, this._end)
-    copy(data.rotation, columns.rotation, this._end)
-    copy(data.scaleX, columns.scaleX, this._end)
-    copy(data.scaleY, columns.scaleY, this._end)
+  private _createValues(key: string, capacity: number, from?: Values): Values {
+    // Of the same kind as the field: a value that loses digits would look like a changed one.
+    const values = new (this._read(key).constructor as new (length: number) => Values)(capacity)
+    if (from)
+      values.set(from)
+    return values
   }
 
   private _resize(): void {
-    const capacity = this._engine.graph.maxNodes
-    if (this._previous.x.length === capacity)
+    const capacity = this._trait.activeNodes.length
+    if (this._marks.length === capacity)
       return
-    this._previous = createColumns(capacity, this._previous)
-    this._current = createColumns(capacity, this._current)
-    this._shown = createColumns(capacity, this._shown)
-    this._world = createColumns(capacity, this._world)
-    const [moved, drawn] = [this._moved, this._drawn]
+    for (const track of this._tracks) {
+      track.previous = this._createValues(track.key, capacity, track.previous)
+      track.current = this._createValues(track.key, capacity, track.current)
+      track.shown = this._createValues(track.key, capacity, track.shown)
+    }
+    this._marks = new Uint8Array(capacity)
+    const moved = this._moved
     this._moved = new Int32Array(capacity)
     this._moved.set(moved)
-    this._drawn = new Int32Array(capacity)
-    this._drawn.set(drawn)
+  }
+}
+
+const WORLD_FIELDS = ['worldX', 'worldY', 'worldRotation', 'worldScaleX', 'worldScaleY'] as const
+
+/**
+ * Shows what `fixed-step` systems change where it is between two steps, for the fields that a trait
+ * names in its `interpolate` option.
+ *
+ * Fixed steps and frames do not run at the same rate: without this, a node moves on some frames
+ * and not on others. While the `render` phase runs, these fields hold the values to show.
+ * They are put back right after, so the game logic only ever sees the real ones.
+ *
+ * What changed outside of fixed steps is already up to date, and is left alone.
+ */
+export class Interpolation {
+  private readonly _traits = new Map<number, SmoothTrait>()
+  private readonly _transform: SmoothTrait
+  /** The real world transforms, while the ones to show take their place. */
+  private _world: Float32Array[] = []
+  /** How many of them were saved. */
+  private _worldEnd = 0
+
+  constructor(private readonly _engine: Engine) {
+    this._transform = this.follow(_engine.get(Transform))
+  }
+
+  /** Smooths the fields that a trait names. Called once for each trait, before a node has it. */
+  public follow(trait: TraitInstance): SmoothTrait {
+    const smooth = new SmoothTrait(trait, this._engine.graph.maxNodes)
+    this._traits.set(trait.def.id, smooth)
+    return smooth
+  }
+
+  /** Forgets how a node was, so that it is shown as it is now. */
+  public snap(nodeId: NodeId): void {
+    for (const trait of this._traits.values())
+      trait.snap(nodeId)
+  }
+
+  public beforeStep(): void {
+    for (const trait of this._traits.values())
+      trait.beforeStep()
+  }
+
+  public afterStep(): void {
+    for (const trait of this._traits.values())
+      trait.afterStep()
+  }
+
+  /** Moves the nodes to where they are shown. */
+  public apply(alpha: number): void {
+    for (const trait of this._traits.values())
+      trait.apply(alpha)
+    if (this._transform.isApplied) {
+      this._saveWorld()
+      this._engine.updateWorldTransforms()
+    }
+  }
+
+  /** Puts the real values back. */
+  public restore(): void {
+    const isMoved = this._transform.isApplied
+    for (const trait of this._traits.values())
+      trait.restore()
+    if (!isMoved)
+      return
+    // All of them: a render system may have computed the ones of nodes that did not move.
+    const { data } = this._engine.get(Transform)
+    WORLD_FIELDS.forEach((key, i) => copy(this._world[i], data[key], this._worldEnd))
+  }
+
+  private _saveWorld(): void {
+    const { data } = this._engine.get(Transform)
+    if (this._world[0]?.length !== data.worldX.length)
+      this._world = WORLD_FIELDS.map(() => new Float32Array(data.worldX.length))
+    this._worldEnd = this._transform.end
+    WORLD_FIELDS.forEach((key, i) => copy(data[key], this._world[i], this._worldEnd))
   }
 }

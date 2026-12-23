@@ -33,6 +33,7 @@ export { defineTrait, findTrait, TraitInstance } from './core/Trait'
 
 export type {
   FieldEditorHint,
+  FieldInterpolation,
   TraitArrays,
   TraitConfig,
   TraitDataSchema,

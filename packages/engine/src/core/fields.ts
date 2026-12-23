@@ -45,6 +45,15 @@ export function nodeRef(): NumberField<Float64Array> {
   return new NodeRefField(Float64Array, NO_NODE satisfies NodeRef)
 }
 
+/**
+ * Whether a value of a schema is a field that can hold any number: not an integer or a node.
+ * @internal
+ */
+export function isDecimal(value: unknown): boolean {
+  return typeof value === 'number'
+    || (value instanceof Field && !(value instanceof NodeRefField) && value.ArrayType !== Int32Array)
+}
+
 export type ColumnKind = 'number' | 'boolean' | 'object'
 
 /** How one field of a trait schema is stored. */
