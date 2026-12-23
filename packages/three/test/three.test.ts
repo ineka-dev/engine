@@ -503,6 +503,138 @@ describe('levels and culling', () => {
   })
 })
 
+describe('the last frame', () => {
+  const Life = defineTrait({ value: 0, x: 0 }, { name: 'Life' })
+  const geometry = new THREE.BoxGeometry()
+  const material = new THREE.MeshBasicMaterial()
+
+  /** For each node, what its copy has now and what it had before. */
+  function read(mesh: THREE.InstancedMesh, nodes: number[], ids: string) {
+    const all: Record<number, number[]> = {}
+    for (const each of [mesh, ...mesh.children as THREE.InstancedMesh[]]) {
+      const get = (name: string): ArrayLike<number> => each.geometry.getAttribute(name).array
+      for (let i = 0; i < each.count; i++)
+        all[nodes.indexOf(get(ids)[i * 2])] = [each.instanceMatrix.array[i * 16 + 12], get('instanceMatrixBefore')[i * 16 + 12], get(ids)[i * 2 + 1], get(`${ids}Before`)[i * 2 + 1]]
+    }
+    return all
+  }
+
+  it.each([
+    ['one mesh', { geometry }],
+    ['levels', { levels: [{ geometry, until: 45 }, { geometry }], cull: true }],
+  ])('gives the shader what each copy had, whatever its place in %s', (_, options) => {
+    const { engine } = setup()
+    const { x } = engine.get(Transform).data
+    const life = engine.get(Life).data
+    const create = (at: number): number => {
+      const node = createNode(engine, [Transform({ x: at }), Life({ x: at }), Instance({ mesh: 'tree' })])
+      life.value[node] = node
+      return node
+    }
+    const mesh = defineInstances(engine, 'tree', { ...options, material, capacity: 1, before: true, attributes: { aLife: [Life, 'value', 'x'] } } as InstancesOptions)
+    const nodes = [create(1), create(2), create(3)]
+    engine.step(0)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [1, 1, 1, 1], 1: [2, 2, 2, 2], 2: [3, 3, 3, 3] })
+
+    const move = (by: number): void => nodes.forEach((node) => {
+      x[node] += by
+      life.x[node] += by
+    })
+    move(10)
+    engine.step(16)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [11, 1, 11, 1], 1: [12, 2, 12, 2], 2: [13, 3, 13, 3] })
+
+    // The first one goes, so the others are packed elsewhere. Another node takes its number.
+    destroyNode(engine, nodes[0])
+    nodes[0] = create(5)
+    move(1)
+    engine.get(Instance).data.visible[nodes[1]] = 0
+    engine.step(32)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [6, 6, 6, 6], 2: [14, 13, 14, 13] })
+    engine.get(Instance).data.visible[nodes[1]] = 1
+    move(-20)
+    engine.step(48)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [-14, 6, -14, 6], 1: [-7, -7, -7, -7], 2: [-6, 14, -6, 14] })
+    engine.step(64)
+    expect(Object.values(read(mesh, nodes, 'aLife')).every(([now, before]) => now === before)).toBe(true)
+  })
+
+  it('keeps it when the engine makes room for more nodes, and not when the plugin was away', () => {
+    const camera = new THREE.OrthographicCamera(-500, 500, 500, -500)
+    camera.position.set(0, 50, 0)
+    camera.lookAt(0, 0, 0)
+    const engine = new Engine({ initialCapacity: 4 })
+    const plugin = (): Parameters<Engine['use']>[0] => threePlugin({ renderer: createRenderer(), scene: new THREE.Scene(), camera })
+    engine.use(plugin())
+    const mesh = defineInstances(engine, 'tree', { geometry, material, before: true, attributes: { aLife: [Life, 'value', 'x'] } })
+    const nodes = [createNode(engine, [Transform({ x: 1 }), Life({ x: 1 }), Instance({ mesh: 'tree' })])]
+    engine.get(Life).data.value[nodes[0]] = nodes[0]
+    engine.step(0)
+    for (let i = 0; i < 20; i++)
+      createNode(engine)
+    engine.get(Transform).data.x[nodes[0]] = 2
+    engine.get(Life).data.x[nodes[0]] = 2
+    engine.step(16)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [2, 1, 2, 1] })
+
+    engine.uninstall('three')
+    engine.use(plugin())
+    engine.get(Transform).data.x[nodes[0]] = 3
+    engine.step(32)
+    expect(read(mesh, nodes, 'aLife')).toEqual({ 0: [3, 3, 2, 2] })
+  })
+
+  it('does not take an old value for a copy that comes back from too far', () => {
+    const { engine, camera } = setup()
+    camera.position.set(0, 0, 0)
+    const mesh = defineInstances(engine, 'tree', { levels: [{ geometry, until: 40 }], material, before: true, attributes: { aLife: [Life, 'value', 'x'] } })
+    const node = createNode(engine, [Life(), Instance({ mesh: 'tree' })])
+    const { x } = engine.get(Transform).data
+    const life = engine.get(Life).data
+    life.value[node] = node
+    const seen = [10, 60, 38, 30, 31].map((at, i) => {
+      x[node] = life.x[node] = at
+      engine.step(i * 16)
+      return read(mesh, [node], 'aLife')[0]
+    })
+    expect(seen).toEqual([[10, 10, 10, 10], undefined, undefined, [30, 30, 30, 30], [31, 30, 31, 30]])
+  })
+
+  it('gives where an object was, once it is asked for', () => {
+    const seen: number[][] = []
+    const [body, turret] = [createBox(), createBox()]
+    body.add(turret)
+    turret.position.x = 100
+    const { engine, scene } = setup({
+      render: (_, { getMatrixBefore }) => {
+        seen.push([body, turret].map(object => getMatrixBefore(object).elements[12]))
+      },
+    })
+    const node = createNode(engine, [Model({ object: body })])
+    const { x } = engine.get(Transform).data
+    for (let i = 1; i < 4; i++) {
+      x[node] = i
+      // The game can compute the matrices before the plugin does.
+      turret.position.x += 10
+      turret.updateWorldMatrix(true, false)
+      engine.step(i * 16)
+    }
+    expect(seen).toEqual([[1, 111], [1, 111], [2, 122]])
+    body.visible = false
+    engine.step(64)
+    body.visible = true
+    x[node] = 9
+    engine.step(80)
+    expect(seen.at(-1)).toEqual([9, 139])
+    expect(scene.children).toContain(body)
+  })
+
+  it('explains a name that is taken', () => {
+    const attributes = { aLife: [Life, 'x'], aLifeBefore: [Life, 'x'] } as const
+    expect(() => defineInstances(new Engine(), 'tree', { geometry, material, attributes, before: true })).toThrow('has an attribute aLifeBefore')
+  })
+})
+
 describe('view', () => {
   it('converts between the ground and the view, at any height', () => {
     const { engine } = setup()

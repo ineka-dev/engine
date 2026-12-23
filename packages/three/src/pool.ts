@@ -1,7 +1,9 @@
 import type { Engine, NodeId, TraitDefinition, TraitInstance } from '@ineka/engine'
 import type { InstancesLevel, InstancesOptions } from './instances'
+import type { WorldMatrices } from './matrices'
 import { findSimilarName } from '@ineka/engine'
 import * as THREE from 'three'
+import { extend } from './matrices'
 
 /** Which copies a part of a frame draws, for the meshes that have `levels` or `cull`. */
 export interface CopiesOptions {
@@ -69,10 +71,17 @@ class Batch {
   /** How many are on their way to the graphics card in this frame. */
   private _sent = 0
   private _capacity: number
+  /** The arrays of the mesh, which are written for each copy. */
+  private _matrices!: THREE.TypedArray
+  private _colors!: THREE.TypedArray
+  private _before: THREE.TypedArray | null = null
   private _hasNewColor = false
   /** The most copies that there were: the colors of a frame that was not drawn may still have to be sent. */
   private _most = 0
-  /** What the shader reads in the geometry for each copy, in the order of the attributes. */
+  /**
+   * What the shader reads in the geometry for each copy, in the order of the attributes. With a memory,
+   * the matrices of the last frame are next, then the attributes of the last frame.
+   */
   private _buffers: readonly CopyBuffer[] = []
   /** For each level that these copies were drawn with, its geometry with their buffers. */
   private readonly _geometries: THREE.BufferGeometry[] = []
@@ -87,6 +96,8 @@ class Batch {
     capacity: number,
     isSorted: boolean,
     private readonly _attributes: readonly Attribute[],
+    /** Given when the shader needs what the copies had in the last frame. */
+    private readonly _memory: Memory | null,
   ) {
     this._capacity = capacity
     this.nodes = new Int32Array(capacity)
@@ -108,15 +119,13 @@ class Batch {
       this._grow(total)
   }
 
-  public write(index: number, nodeId: NodeId, matrices: Float32Array, colors: Float32Array): void {
+  public write(index: number, nodeId: NodeId, matrices: WorldMatrices, colors: Float32Array): void {
     this.nodes[index] = nodeId
-    const target = this.mesh.instanceMatrix.array
-    const start = index * 16
-    const offset = nodeId * 16
-    for (let k = 0; k < 16; k++)
-      target[start + k] = matrices[offset + k]
+    copyMatrix(matrices.values, nodeId, this._matrices, index)
+    if (this._before)
+      copyMatrix(this._memory!.isKnown[nodeId] ? matrices.before : matrices.values, nodeId, this._before, index)
 
-    const shown = this.mesh.instanceColor!.array
+    const shown = this._colors
     const i = index * 3
     const j = nodeId * 3
     if (shown[i] !== colors[j] || shown[i + 1] !== colors[j + 1] || shown[i + 2] !== colors[j + 2]) {
@@ -137,8 +146,10 @@ class Batch {
       const { buffer } = this._buffers[i]
       for (let field = 0; field < fields.length; field++)
         readField(trait, trait.data[fields[field]] as ArrayLike<number>, nodes, total, buffer.array, field, fields.length)
-      buffer.clearUpdateRanges()
+      this._memory?.exchange(i, fields.length, nodes, total, buffer.array, this._buffers[this._attributes.length + 1 + i].buffer.array)
     }
+    for (const { buffer } of this._buffers)
+      buffer.clearUpdateRanges()
     this._most = Math.max(this._most, total)
     if (this._hasNewColor) {
       mesh.instanceColor!.clearUpdateRanges()
@@ -199,7 +210,14 @@ class Batch {
       mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 16), 16)
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3).fill(1), 3)
-    this._buffers = this._attributes.map(({ name, fields }) => ({ name, buffer: createBuffer(capacity, fields.length) }))
+    this._buffers = this._attributes.map(({ name, fields }) => createBuffer(name, capacity, fields.length))
+    this._matrices = mesh.instanceMatrix.array
+    this._colors = mesh.instanceColor.array
+    if (this._memory) {
+      const before = createBuffer('instanceMatrixBefore', capacity, 16)
+      this._before = before.buffer.array
+      this._buffers = [...this._buffers, before, ...this._attributes.map(({ name, fields }) => createBuffer(`${name}Before`, capacity, fields.length))]
+    }
     // Not for all the levels: some were never drawn.
     this._geometries.forEach((geometry) => {
       for (const { name, buffer } of this._buffers)
@@ -235,6 +253,10 @@ class Batch {
 class Memory {
   /** The level of each node. */
   public levels = new Uint8Array(0)
+  /** Whether each node of this frame was drawn in the last one too. */
+  public isKnown = new Uint8Array(0)
+  /** The values of each attribute, by node. */
+  private readonly _values: Float32Array[] = []
   private _drawnAt = new Uint32Array(0)
   /** Another node can have the same number. */
   private _refs = new Float64Array(0)
@@ -246,17 +268,34 @@ class Memory {
     if (this.levels.length >= maxNodes)
       return
     this.levels = extend(this.levels, new Uint8Array(maxNodes))
+    this.isKnown = new Uint8Array(maxNodes)
     this._drawnAt = extend(this._drawnAt, new Uint32Array(maxNodes))
     this._refs = extend(this._refs, new Float64Array(maxNodes))
   }
 
-  /** Remembers that a node is drawn in this frame. Returns whether it was in the last one too. */
+  /** Remembers that a node has a copy in this frame. Returns whether it was in the last one too. */
   public visit(nodeId: NodeId, frame: number): boolean {
     const ref = this._engine.graph.getRef(nodeId)
     const wasDrawn = this._drawnAt[nodeId] === frame - 1 && this._refs[nodeId] === ref
     this._drawnAt[nodeId] = frame
     this._refs[nodeId] = ref
     return wasDrawn
+  }
+
+  /** Gives the values of the last frame for an attribute, and keeps the ones of this frame. */
+  public exchange(attribute: number, size: number, nodes: Int32Array, count: number, now: THREE.TypedArray, before: THREE.TypedArray): void {
+    let values = this._values[attribute] ?? new Float32Array(0)
+    if (values.length < this.levels.length * size)
+      values = this._values[attribute] = extend(values, new Float32Array(this.levels.length * size))
+    for (let i = 0; i < count; i++) {
+      const isKnown = this.isKnown[nodes[i]]
+      const offset = nodes[i] * size
+      for (let field = 0; field < size; field++) {
+        const value = now[i * size + field]
+        before[i * size + field] = isKnown ? values[offset + field] : value
+        values[offset + field] = value
+      }
+    }
   }
 }
 
@@ -282,6 +321,8 @@ export class InstancePool {
   /** The levels that have a material of their own. */
   private readonly _hasMaterial: readonly boolean[]
 
+  /** Whether the shader needs what the copies had in the last frame. */
+  public readonly keepsLast: boolean
   /** Whether each copy has to find its place: its level, and if it is in view. */
   private readonly _isSorted: boolean
   /** How far out of view a copy can be, or null when all of them are drawn. */
@@ -302,20 +343,24 @@ export class InstancePool {
   private _wasAllAsked = false
 
   constructor(engine: Engine, name: string, options: InstancesOptions) {
-    const { material, attributes = {}, cull = false } = options
+    const { material, attributes = {}, cull = false, before = false } = options
     const levels = readLevels(name, options)
     const capacity = Math.max(1, Math.ceil(options.capacity ?? 256))
     this.nodes = new Int32Array(capacity)
     const read = Object.entries(attributes).map(([attribute, [trait, ...fields]]) => {
       checkFields(name, attribute, trait, fields)
+      if (before && `${attribute}Before` in attributes)
+        throw new Error(`"${name}" has an attribute ${attribute}Before: with "before", this is the name for the last value of ${attribute}`)
       return { name: attribute, trait: engine.get(trait), fields }
     })
     this._margin = cull ? (cull === true ? 0 : cull.margin ?? 0) : null
     this._isSorted = cull !== false || levels.length > 1 || levels[0].until !== undefined
 
+    this.keepsLast = before
+    this._memory = new Memory(engine)
     const geometries = levels.map(({ geometry }) => geometry)
     this._hasMaterial = levels.map(level => level.material !== undefined)
-    this._batches = levels.map((level, i) => new Batch(i === 0 ? name : `${name} (level ${i + 1})`, i, geometries, level.material ?? material, capacity, this._isSorted, read))
+    this._batches = levels.map((level, i) => new Batch(i === 0 ? name : `${name} (level ${i + 1})`, i, geometries, level.material ?? material, capacity, this._isSorted, read, before ? this._memory : null))
     this.mesh = this._batches[0].mesh
     for (const { mesh } of this._batches.slice(1))
       this.mesh.add(mesh)
@@ -323,7 +368,6 @@ export class InstancePool {
     const limits = levels.map(({ until = Number.POSITIVE_INFINITY }) => until)
     this._limits = { out: Float64Array.from(limits, limit => limit ** 2), back: Float64Array.from(limits, limit => (limit * BACK) ** 2) }
     this._sphere = this._isSorted ? getSphere(geometries) : new THREE.Sphere()
-    this._memory = new Memory(engine)
     this._sizes = new Uint32Array(levels.length * 2)
     this._next = new Uint32Array(levels.length * 2)
   }
@@ -346,13 +390,19 @@ export class InstancePool {
   }
 
   /** Puts each copy in its place, and tells three.js what to send to the graphics card. */
-  public end(matrices: Float32Array, colors: Float32Array, camera: THREE.Camera, frame: number): void {
+  public end(matrices: WorldMatrices, colors: Float32Array, camera: THREE.Camera, frame: number): void {
     const { mesh, nodes, _count: count, _batches: batches, _sizes: sizes, _next: next, _isSorted: isSorted } = this
     sizes.fill(0)
-    if (isSorted)
-      this._sort(matrices, camera, frame)
-    else
+    if (isSorted || this.keepsLast)
+      this._memory.begin()
+    if (isSorted) {
+      this._sort(matrices.values, camera, frame)
+    }
+    else {
       sizes[0] = count
+      for (let i = 0; this.keepsLast && i < count; i++)
+        this._memory.isKnown[nodes[i]] = Number(this._memory.visit(nodes[i], frame))
+    }
     for (let level = 0; level < batches.length; level++) {
       const seen = sizes[level * 2]
       next[level * 2] = 0
@@ -434,7 +484,6 @@ export class InstancePool {
     const levelCount = this._batches.length
     const { out, back } = this._limits
     const { center, radius } = this._sphere
-    memory.begin()
     if (this._places.length < count)
       this._places = new Uint8Array(nodes.length)
     const places = this._places
@@ -458,7 +507,9 @@ export class InstancePool {
       const z = matrices[m + 2] * center.x + matrices[m + 6] * center.y + matrices[m + 10] * center.z + matrices[m + 14]
 
       const distance = square(x - eye.x, y - eye.y, z - eye.z) * scale * scale
-      const last = memory.visit(nodeId, frame) ? memory.levels[nodeId] : 0
+      const wasThere = memory.visit(nodeId, frame)
+      const last = wasThere ? memory.levels[nodeId] : 0
+      memory.isKnown[nodeId] = Number(wasThere && last < levelCount)
       let level = 0
       while (level < levelCount && distance > (last > level ? back[level] : out[level]))
         level++
@@ -533,18 +584,19 @@ function upload(attribute: THREE.BufferAttribute, start: number, end: number): v
   attribute.needsUpdate = true
 }
 
-function createBuffer(capacity: number, size: number): THREE.InstancedBufferAttribute {
-  return new THREE.InstancedBufferAttribute(new Float32Array(capacity * size), size).setUsage(THREE.DynamicDrawUsage)
+function createBuffer(name: string, capacity: number, size: number): CopyBuffer {
+  return { name, buffer: new THREE.InstancedBufferAttribute(new Float32Array(capacity * size), size).setUsage(THREE.DynamicDrawUsage) }
+}
+
+function copyMatrix(source: Float32Array, from: number, target: THREE.TypedArray, to: number): void {
+  const start = to * 16
+  const offset = from * 16
+  for (let i = 0; i < 16; i++)
+    target[start + i] = source[offset + i]
 }
 
 function toAttributes(buffers: readonly CopyBuffer[]): Record<string, THREE.InstancedBufferAttribute> {
   return Object.fromEntries(buffers.map(({ name, buffer }) => [name, buffer]))
-}
-
-/** The values of an array in a larger one. */
-function extend<T extends Uint8Array | Uint32Array | Int32Array | Float64Array>(values: T, larger: T): T {
-  larger.set(values)
-  return larger
 }
 
 function readField(trait: TraitInstance, values: ArrayLike<number>, nodes: Int32Array, count: number, target: THREE.TypedArray, offset: number, size: number): void {

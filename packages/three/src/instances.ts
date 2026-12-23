@@ -68,6 +68,15 @@ interface CommonInstancesOptions {
    * @default false
    */
   cull?: boolean | { margin?: number }
+  /**
+   * Also gives the shader what each copy had in the last frame: `attribute mat4 instanceMatrixBefore`,
+   * and one attribute for each of yours, such as `aPhaseBefore` for `aPhase`. A copy that was not there
+   * gets what it has now.
+   *
+   * WebGL gives a shader 16 places for attributes, and the two matrices take 8.
+   * @default false
+   */
+  before?: boolean
 }
 
 /** With one `geometry`, or with several `levels` from the closest to the farthest. */
@@ -114,6 +123,15 @@ export class InstancePools {
     this._frame++
   }
 
+  /** Whether a mesh needs the matrices of the last frame. */
+  public get keepsLast(): boolean {
+    for (const pool of this.byName.values()) {
+      if (pool.keepsLast)
+        return true
+    }
+    return false
+  }
+
   /** The camera decides what is far, and what is out of view. */
   public update(matrices: WorldMatrices, camera: THREE.Camera): void {
     this._frame++
@@ -143,7 +161,7 @@ export class InstancePools {
 
     camera.updateWorldMatrix(true, false)
     for (const pool of this.byName.values())
-      pool.end(matrices.values, this._colors.values, camera, this._frame)
+      pool.end(matrices, this._colors.values, camera, this._frame)
   }
 
   /** Draws something with other copies, or other levels, than the ones for the camera of the game. */

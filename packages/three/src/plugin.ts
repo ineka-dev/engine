@@ -7,6 +7,7 @@ import { CanvasFit } from './fit'
 import { getInstancePools } from './instances'
 import { WorldMatrices } from './matrices'
 import { Models } from './models'
+import { ObjectsBefore } from './objects'
 import { setThreeView, ThreeView } from './view'
 
 /** What the plugin needs from a renderer: `WebGLRenderer` and `WebGPURenderer` have it. */
@@ -36,6 +37,23 @@ export interface ThreeContext<R extends ThreeRenderer = ThreeRenderer> {
    * ```
    */
   readonly withCopies: (options: CopiesOptions, draw: () => void) => void
+  /**
+   * Gets the `matrixWorld` that an object of the scene had in the last frame, for a shader that needs
+   * its movement. It is the present one for an object that was not there. For the copies, use the
+   * `before` option of `defineInstances`.
+   *
+   * The first call only starts to keep them: call it in each frame. It knows nothing of the bones and
+   * of the morph targets.
+   *
+   * @example
+   * ```ts
+   * velocity.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
+   *   velocity.uniforms.matrixBefore.value = three.getMatrixBefore(object)
+   *   velocity.uniformsNeedUpdate = true
+   * }
+   * ```
+   */
+  readonly getMatrixBefore: (object: THREE.Object3D) => THREE.Matrix4
 }
 
 export interface ThreePluginOptions<R extends ThreeRenderer = ThreeRenderer> {
@@ -105,6 +123,7 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
     install(engine) {
       const timer = new GraphicsTimer(engine, () => (renderer as Partial<THREE.WebGLRenderer>).getContext?.())
       const pools = getInstancePools(engine)
+      const objects = new ObjectsBefore()
       const three: ThreeContext<R> = {
         renderer,
         scene,
@@ -112,6 +131,7 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
         maxPixelRatio,
         measure: (pass, draw) => timer.measurePass(pass, draw),
         withCopies: (options, draw) => pools.withCopies(options, draw),
+        getMatrixBefore: object => objects.getMatrix(object),
       }
       const matrices = new WorldMatrices(engine)
       const models = new Models(engine, scene)
@@ -136,7 +156,7 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
         if (next.width !== shown.width || next.height !== shown.height || next.pixelRatio !== shown.pixelRatio)
           onResize?.(shown = next)
 
-        matrices.begin()
+        matrices.begin(pools.keepsLast)
         models.update()
         // Before the instances, which have a level that depends on it.
         view.applyCamera()
@@ -156,6 +176,7 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
         }
         finally {
           scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate
+          objects.keep(scene)
         }
       }, { name: 'three' })
 
