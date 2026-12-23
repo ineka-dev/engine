@@ -50,6 +50,11 @@ function open(agent: 'claude' | 'acp') {
   return { chat, page, send, isIdle, show, last, onIdle }
 }
 
+/** Until the agent has started and named its conversation, which takes longer on a busy computer. */
+function hasSession(): Promise<void> {
+  return vi.waitFor(() => expect(JSON.parse(readFileSync(join(folder, 'chat.json'), 'utf8')).session).toBe('session-1'), 5000)
+}
+
 it('shows what Claude Code writes and does', async () => {
   const { page, send, isIdle, show, onIdle, chat } = open('claude')
   send('hi')
@@ -78,7 +83,7 @@ it('goes on with the conversation after the server has started again', async () 
 it('says that the server has stopped in the middle of an answer', async () => {
   const first = open('claude')
   first.send('hang')
-  await new Promise(resolve => setTimeout(resolve, 200))
+  await hasSession()
   // The new server starts before the last one stops.
   const second = open('claude')
   first.chat.dispose()
@@ -92,7 +97,7 @@ it('says that the server has stopped in the middle of an answer', async () => {
 it('stops, then goes on', async () => {
   const { chat, send, isIdle, show } = open('claude')
   send('hang')
-  await new Promise(resolve => setTimeout(resolve, 200))
+  await hasSession()
   chat.handle({ type: 'cancel' })
   await isIdle()
   send('again')

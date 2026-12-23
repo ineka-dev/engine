@@ -133,7 +133,7 @@ describe('profiler', () => {
     expect(profiler.frames).toHaveLength(1)
 
     profiler.stop()
-    expect(engine.profiler).toBeNull()
+    expect(engine.systemListeners).toEqual([])
     engine.step(32)
     expect(profiler.frames).toHaveLength(1)
   })
@@ -149,17 +149,19 @@ describe('profiler of the graphics card', () => {
     }
     profiler.start()
     expect(sample()).toBeUndefined()
+    const [{ profiler: tell, passes }] = engine.graphicsListeners
+    expect(passes).toBe(true)
 
-    engine.graphicsProfiler!({ total: 10, passes: new Map([['shadows', 4]]) })
-    engine.graphicsProfiler!({ total: 20, passes: new Map([['shadows', 2], ['glow', 6]]) })
+    tell({ total: 10, passes: new Map([['shadows', 4]]) })
+    tell({ total: 20, passes: new Map([['shadows', 2], ['glow', 6]]) })
     const expected = { average: 15, passes: [{ name: 'shadows', average: 3 }, { name: 'glow', average: 3 }] }
     expect(sample()).toEqual(expected)
     expect(sample()).toEqual(expected)
 
-    engine.graphicsProfiler!(null)
+    tell(null)
     expect(sample()).toBeNull()
     profiler.stop()
-    expect(engine.graphicsProfiler).toBeNull()
+    expect(engine.graphicsListeners).toEqual([])
   })
 })
 
@@ -169,6 +171,6 @@ describe('production stub', () => {
     const systems = engine.systems.length
     engine.use(editorPlugin())
     expect(engine.systems).toHaveLength(systems)
-    expect(engine.profiler).toBeNull()
+    expect(engine.systemListeners).toEqual([])
   })
 })

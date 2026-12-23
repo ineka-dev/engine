@@ -4,7 +4,7 @@ import type { InputDevice } from '../types/input'
 import type { NodeId } from '../types/node'
 import type { EngineOptions } from '../types/options'
 import type { DebugLayer, EngineView } from '../types/view'
-import type { GraphicsProfiler } from './GraphicsTimer'
+import type { GraphicsListener, GraphicsProfiler, GraphicsProfilerOptions } from './GraphicsTimer'
 import type { System, SystemFunction, SystemOptions, SystemPhase, SystemProfiler } from './System'
 import type { TraitDataSchema, TraitDefinition } from './Trait'
 import { EngineError } from '../errors/EngineError'
@@ -118,13 +118,16 @@ export class Engine extends EventEmitter<EngineEvents> {
   /** The input devices, by the ID of their plugin: `keyboard`, `gamepad`, `pointer`... */
   public readonly inputs: Map<string, InputDevice> = new Map()
 
-  /** Set it to measure systems. When it is null, nothing is measured. */
-  public profiler: SystemProfiler | null = null
   /**
-   * Set it to measure how long the graphics card works on each frame. When it is null, nothing is
-   * measured. The renderer calls it, a few frames later.
+   * Who measures the systems. A new array each time that it changes, like the next one.
+   * @internal
    */
-  public graphicsProfiler: GraphicsProfiler | null = null
+  public systemListeners: readonly { readonly profiler: SystemProfiler }[] = []
+  /**
+   * Who measures the graphics card, for the renderer.
+   * @internal
+   */
+  public graphicsListeners: readonly GraphicsListener[] = []
 
   private _hooks: NonNullable<EngineOptions['hooks']>
   private _systems: Record<SystemPhase, readonly System[]> = { 'input': [], 'fixed-step': [], 'step': [], 'transform': [], 'render': [] }
@@ -324,6 +327,57 @@ export class Engine extends EventEmitter<EngineEvents> {
     system.enabled = false
     this._addedSystems = this._addedSystems.filter(entry => entry !== system)
     this._systems[system.phase] = this._systems[system.phase].filter(entry => entry !== system)
+  }
+
+  /**
+   * Calls a function with the duration of each system, each time that it runs. Several can listen at
+   * once. Without any, nothing is measured.
+   *
+   * @example
+   * ```ts
+   * const stop = engine.measureSystems((system, milliseconds) => {
+   *   if (milliseconds > 4)
+   *     console.warn(`${system.name} took ${milliseconds.toFixed(1)} ms`)
+   * })
+   * ```
+   *
+   * @returns A function that stops it.
+   */
+  public measureSystems(profiler: SystemProfiler): () => void {
+    const listener = { profiler }
+    this.systemListeners = [...this.systemListeners, listener]
+    const stop = (): void => {
+      this.systemListeners = this.systemListeners.filter(other => other !== listener)
+    }
+    this.onUninstall(stop)
+    return stop
+  }
+
+  /**
+   * Calls a function with how long the graphics card worked on each frame, a few frames later. Several
+   * can listen at once. Without any, nothing is measured.
+   *
+   * It gives the time of the whole frame, which costs so little that a released game can listen all
+   * the time. Ask for the `passes` to know the time of each part too.
+   *
+   * @example
+   * ```ts
+   * const stop = engine.measureGraphics((timing) => {
+   *   if (timing && timing.total > 12)
+   *     console.warn(`The graphics card took ${timing.total.toFixed(1)} ms`)
+   * })
+   * ```
+   *
+   * @returns A function that stops it.
+   */
+  public measureGraphics(profiler: GraphicsProfiler, { passes = false }: GraphicsProfilerOptions = {}): () => void {
+    const listener: GraphicsListener = { profiler, passes }
+    this.graphicsListeners = [...this.graphicsListeners, listener]
+    const stop = (): void => {
+      this.graphicsListeners = this.graphicsListeners.filter(other => other !== listener)
+    }
+    this.onUninstall(stop)
+    return stop
   }
 
   /**
@@ -553,8 +607,8 @@ export class Engine extends EventEmitter<EngineEvents> {
     this._queries.clear()
     this._queriesByTrait.clear()
     this._traits.clear()
-    this.profiler = null
-    this.graphicsProfiler = null
+    this.systemListeners = []
+    this.graphicsListeners = []
     this.clear()
   }
 
@@ -589,8 +643,8 @@ export class Engine extends EventEmitter<EngineEvents> {
   }
 
   private _runSystem(system: System, delta: number): void {
-    const profiler = this.profiler
-    const start = profiler ? performance.now() : 0
+    const listeners = this.systemListeners
+    const start = listeners.length > 0 ? performance.now() : 0
 
     this._batchDepth++
     this.graph.holdIds()
@@ -603,7 +657,11 @@ export class Engine extends EventEmitter<EngineEvents> {
     if (--this._batchDepth === 0)
       this._applyChanges()
 
-    profiler?.(system, performance.now() - start)
+    if (listeners.length > 0) {
+      const duration = performance.now() - start
+      for (let i = 0; i < listeners.length; i++)
+        listeners[i].profiler(system, duration)
+    }
   }
 
   private _runHook(name: 'beforeStep' | 'afterStep'): void {

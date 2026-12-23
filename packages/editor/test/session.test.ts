@@ -107,7 +107,7 @@ describe('the end of a session', () => {
     session.togglePause()
 
     session.dispose()
-    expect([engine.time.scale, system.enabled, engine.isPaused, engine.profiler, engine.context.editor]).toEqual([1, true, false, null, undefined])
+    expect([engine.time.scale, system.enabled, engine.isPaused, engine.systemListeners, engine.context.editor]).toEqual([1, true, false, [], undefined])
     expect(engine.hasListeners('afterStep') || engine.hasListeners('nodeCreated') || engine.hasListeners('start') || engine.hasListeners('resume')).toBe(false)
     expect(frames.size).toBe(0)
 
@@ -136,7 +136,7 @@ describe('the end of a session', () => {
     session.settings.isOpen = true
     engine.emit('start', undefined)
     await Promise.resolve()
-    expect([engine.profiler, frames.size]).toEqual([null, 0])
+    expect([engine.systemListeners, frames.size]).toEqual([[], 0])
   })
 })
 

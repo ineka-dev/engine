@@ -399,7 +399,7 @@ describe('drawing', () => {
     })
     const profiler = vi.fn()
     engine.step()
-    engine.graphicsProfiler = profiler
+    engine.measureGraphics(profiler, { passes: true })
     engine.step()
     engine.step()
     expect(renderer.render).toHaveBeenCalledTimes(3)

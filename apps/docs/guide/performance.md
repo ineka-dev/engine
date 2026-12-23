@@ -25,21 +25,23 @@ The editor reads the clock before and after each system. Some of the work is els
 - **The engine between two systems**: the updates of the queries, and the smooth movement described below.
 - **The garbage collector.** An object that you create for each node at each step ends as a pause of a few milliseconds, at any moment. Reuse arrays, and return numbers.
 
-The Performance tab of the browser sees all three. To log your systems without the editor, set `engine.profiler`. For the graphics card, set `engine.graphicsProfiler`:
+The Performance tab of the browser sees all three. To log your systems without the editor, call `engine.measureSystems`. For the graphics card, call `engine.measureGraphics`:
 
 ```ts
-engine.profiler = (system, milliseconds) => {
+const stop = engine.measureSystems((system, milliseconds) => {
   if (milliseconds > 4)
     console.warn(`${system.name} took ${milliseconds.toFixed(1)} ms`)
-}
+})
 
-engine.graphicsProfiler = (timing) => {
+engine.measureGraphics((timing) => {
   if (timing && timing.total > 12)
     console.warn(`The graphics card took ${timing.total.toFixed(1)} ms`)
-}
+})
 ```
 
-The engine measures nothing while they are `null`. The time of the graphics card comes a few frames late, and `timing` is `null` when the browser does not tell. Browsers round their clock, to 0.1 ms in Chrome and more in Firefox: average many frames before you compare two versions of a system.
+Both return a function that stops them. Several can listen at once, so your game can measure while the editor is open. When nobody listens, the engine measures nothing.
+
+The time of the graphics card comes a few frames late, and `timing` is `null` when the browser does not tell. It is the time of the whole frame, which is cheap to measure in a released game. Add `{ passes: true }` as the second argument to fill `timing.passes` with the parts that you named with [`measure`](./three#draw-in-several-passes). Browsers round their clock, to 0.1 ms in Chrome and more in Firefox: average many frames before you compare two versions of a system.
 :::
 
 ## What things cost

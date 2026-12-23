@@ -54,10 +54,10 @@ beforeEach(() => {
   timings = []
 })
 
-function measure(): void {
-  engine.graphicsProfiler = (timing: GraphicsTiming | null) => {
-    timings.push(timing && { total: timing.total, passes: Object.fromEntries(timing.passes) })
-  }
+function measure(passes = true, to = timings): () => void {
+  return engine.measureGraphics((timing: GraphicsTiming | null) => {
+    to.push(timing && { total: timing.total, passes: Object.fromEntries(timing.passes) })
+  }, { passes })
 }
 
 describe('the graphics timer', () => {
@@ -97,13 +97,39 @@ describe('the graphics timer', () => {
   })
 
   it('stops measuring when the card is too late, and frees everything at the end', () => {
-    measure()
+    const stop = measure()
     for (let i = 0; i < 50; i++)
       timer.measureFrame(() => card.draw(1))
     expect(card.queries.size).toBe(10)
-    engine.graphicsProfiler = null
+    stop()
     timer.measureFrame(() => card.draw(1))
     expect(card.queries.size).toBe(0)
+  })
+
+  it('measures the whole frame with one query when nobody asks for the passes', () => {
+    measure(false)
+    const draw = (): void => {
+      card.draw(1)
+      timer.measurePass('shadows', () => card.draw(4))
+    }
+    timer.measureFrame(draw)
+    expect(card.queries.size).toBe(1)
+
+    // The editor opens and closes: the game goes on, and each one only gets the frames that it has asked for.
+    const others: typeof timings = []
+    const stop = measure(true, others)
+    timer.measureFrame(draw)
+    card.finish()
+    timer.measureFrame(draw)
+    expect(timings).toEqual([{ total: 5, passes: {} }, { total: 5, passes: { shadows: 4 } }])
+    expect(others).toEqual([{ total: 5, passes: { shadows: 4 } }])
+    stop()
+    card.finish()
+    timer.measureFrame(draw)
+    card.finish()
+    timer.measureFrame(draw)
+    expect(timings.slice(2)).toEqual([{ total: 5, passes: { shadows: 4 } }, { total: 5, passes: {} }])
+    expect(others).toHaveLength(1)
   })
 
   it('says when the browser does not tell, or when the renderer does not use WebGL', () => {

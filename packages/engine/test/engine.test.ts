@@ -164,12 +164,24 @@ describe('loop', () => {
     const run = vi.fn()
     const system = engine.addSystem('step', run, { name: 'mine' })
     const measured: string[] = []
-    engine.profiler = ({ name }, duration) => {
+    const stop = engine.measureSystems(({ name }, duration) => {
       expect(duration).toBeGreaterThanOrEqual(0)
       measured.push(name)
-    }
+    })
+    const other = vi.fn()
+    engine.use({ id: 'tool', install: () => void engine.measureSystems(other) })
     start(engine)
     expect(measured).toEqual(['mine', 'transform'])
+    expect(other).toHaveBeenCalledTimes(2)
+    // The other one goes on, until its plugin is removed.
+    stop()
+    nextFrame()
+    expect(measured).toHaveLength(2)
+    expect(other).toHaveBeenCalledTimes(4)
+    engine.uninstall('tool')
+    expect(engine.systemListeners).toEqual([])
+    run.mockClear()
+    nextFrame()
     system.enabled = false
     nextFrame()
     expect(run).toHaveBeenCalledTimes(1)

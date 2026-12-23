@@ -27,27 +27,26 @@ export class Profiler {
   private _totals = new Map<System, { total: number, current: number, peak: number }>()
   private _timings: SystemTiming[] = []
   private _last: number | null = null
+  private _stops: (() => void)[] = []
   private _graphics = { count: 0, total: 0, passes: new Map<string, number>() }
 
   constructor(private readonly _engine: Engine) {}
 
   public start(): void {
+    this.stop()
     this._last = null
-    this._engine.profiler = (system, duration) => {
-      let entry = this._totals.get(system)
-      if (!entry)
-        this._totals.set(system, entry = { total: 0, current: 0, peak: 0 })
-      entry.current += duration
-    }
     this.graphics = undefined
-    this._engine.graphicsProfiler = this._onGraphics
-    this._engine.on('afterStep', this._onFrame)
+    this._stops = [
+      this._engine.measureSystems(this._onSystem),
+      this._engine.measureGraphics(this._onGraphics, { passes: true }),
+      this._engine.on('afterStep', this._onFrame),
+    ]
   }
 
   public stop(): void {
-    this._engine.profiler = null
-    this._engine.graphicsProfiler = null
-    this._engine.off('afterStep', this._onFrame)
+    for (const stop of this._stops)
+      stop()
+    this._stops = []
   }
 
   public get fps(): number {
@@ -77,6 +76,13 @@ export class Profiler {
       return
     this.graphics = { average: total / count, passes: Array.from(passes, ([name, time]) => ({ name, average: time / count })) }
     this._graphics = { count: 0, total: 0, passes: new Map() }
+  }
+
+  private _onSystem = (system: System, duration: number): void => {
+    let entry = this._totals.get(system)
+    if (!entry)
+      this._totals.set(system, entry = { total: 0, current: 0, peak: 0 })
+    entry.current += duration
   }
 
   private _onGraphics = (timing: GraphicsTiming | null): void => {

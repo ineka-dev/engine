@@ -51,16 +51,13 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
   const card = { count: 0, total: 0, isUnknown: false }
   let last: number | null = null
 
-  const { profiler, graphicsProfiler } = engine
   const measureSystem = (system: System, duration: number): void => {
-    profiler?.(system, duration)
     let entry = systems.get(system)
     if (!entry)
       systems.set(system, entry = { total: 0, current: 0, longest: 0 })
     entry.current += duration
   }
   const measureCard = (timing: GraphicsTiming | null): void => {
-    graphicsProfiler?.(timing)
     if (!timing) {
       card.isUnknown = true
       return
@@ -70,9 +67,7 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
     for (const [name, time] of timing.passes)
       passes.set(name, (passes.get(name) ?? 0) + time)
   }
-  engine.profiler = measureSystem
-  engine.graphicsProfiler = measureCard
-  const stop = engine.on('afterStep', () => {
+  const stops = [engine.measureSystems(measureSystem), engine.measureGraphics(measureCard, { passes: true }), engine.on('afterStep', () => {
     // The frame that was running when the measure began is not whole.
     const now = performance.now()
     for (const entry of systems.values()) {
@@ -85,18 +80,14 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
     if (last !== null)
       intervals.push(now - last)
     last = now
-  })
+  })]
 
   try {
     await new Promise(resolve => setTimeout(resolve, seconds * 1000))
   }
   finally {
-    stop()
-    // The editor can have been opened or closed in the meantime.
-    if (engine.profiler === measureSystem)
-      engine.profiler = profiler
-    if (engine.graphicsProfiler === measureCard)
-      engine.graphicsProfiler = graphicsProfiler
+    for (const stop of stops)
+      stop()
     if (isHeld && !engine.isDestroyed)
       driver.hold()
   }

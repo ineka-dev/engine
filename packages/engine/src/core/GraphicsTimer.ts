@@ -3,12 +3,30 @@ import type { Engine } from './Engine'
 /** How long the graphics card worked on one frame, in milliseconds. */
 export interface GraphicsTiming {
   readonly total: number
-  /** The parts that the game has named, in the order they were drawn. The rest is only in the total. */
+  /**
+   * The parts that the game has named, in the order they were drawn. The rest is only in the total.
+   * It is empty when nobody has asked for the passes.
+   */
   readonly passes: ReadonlyMap<string, number>
 }
 
 /** Receives how long the graphics card took for a frame, or null when the browser does not tell. */
 export type GraphicsProfiler = (timing: GraphicsTiming | null) => void
+
+export interface GraphicsProfilerOptions {
+  /**
+   * Measures each part that the game has named too. The browser then has to stop and start its clock
+   * for each one.
+   * @default false
+   */
+  passes?: boolean
+}
+
+/** @internal */
+export interface GraphicsListener {
+  readonly profiler: GraphicsProfiler
+  readonly passes: boolean
+}
 
 interface TimerExtension {
   readonly TIME_ELAPSED_EXT: number
@@ -21,12 +39,18 @@ interface Part {
   readonly query: WebGLQuery
 }
 
+interface Frame {
+  readonly parts: Part[]
+  /** Who was listening when it was drawn: the others did not ask for it, or not for its passes. */
+  readonly listeners: readonly GraphicsListener[]
+}
+
 /** Results come a few frames later. With more than this, the card is so late that measuring would only add to it. */
 const MAX_WAITING_FRAMES = 10
 
 /**
  * Measures how long the graphics card works, for a renderer that draws with WebGL 2.
- * It does nothing until `engine.graphicsProfiler` is set.
+ * It does nothing until somebody calls `engine.measureGraphics`.
  */
 export class GraphicsTimer {
   /** Undefined until it is needed, and null when the browser does not have it. */
@@ -34,9 +58,10 @@ export class GraphicsTimer {
   private _gl: WebGL2RenderingContext | null = null
   private readonly _free: WebGLQuery[] = []
   /** The frames whose results are not there yet, oldest first. */
-  private readonly _waiting: Part[][] = []
+  private readonly _waiting: Frame[] = []
   /** The parts of the frame that is being drawn, or null when it is not measured. */
-  private _frame: Part[] | null = null
+  private _parts: Part[] | null = null
+  private _hasPasses = false
   /** The pass that is being drawn. */
   private _name = ''
 
@@ -48,8 +73,8 @@ export class GraphicsTimer {
 
   /** Draws a whole frame. */
   public measureFrame(draw: () => void): void {
-    const profiler = this._engine.graphicsProfiler
-    if (!profiler) {
+    const listeners = this._engine.graphicsListeners
+    if (listeners.length === 0) {
       this.dispose()
       draw()
       return
@@ -59,31 +84,33 @@ export class GraphicsTimer {
     if (this._extension === undefined)
       this._connect()
     if (!this._extension) {
-      profiler(null)
+      for (const { profiler } of listeners)
+        profiler(null)
       draw()
       return
     }
 
-    this._collect(profiler)
+    this._collect()
     if (this._waiting.length >= MAX_WAITING_FRAMES) {
       draw()
       return
     }
-    this._frame = []
+    const parts: Part[] = this._parts = []
+    this._hasPasses = listeners.some(({ passes }) => passes)
     this._begin('')
     try {
       draw()
     }
     finally {
       this._gl!.endQuery(this._extension.TIME_ELAPSED_EXT)
-      this._waiting.push(this._frame)
-      this._frame = null
+      this._waiting.push({ parts, listeners })
+      this._parts = null
     }
   }
 
   /** Draws a part of a frame, to know how long it takes. A pass can hold others: each one only counts its own work. */
   public measurePass(name: string, draw: () => void): void {
-    if (!this._frame) {
+    if (!this._parts || !this._hasPasses) {
       draw()
       return
     }
@@ -103,7 +130,7 @@ export class GraphicsTimer {
       return
     for (const query of this._free)
       this._gl!.deleteQuery(query)
-    for (const { query } of this._waiting.flat())
+    for (const { query } of this._waiting.flatMap(({ parts }) => parts))
       this._gl!.deleteQuery(query)
     this._free.length = this._waiting.length = 0
   }
@@ -123,7 +150,7 @@ export class GraphicsTimer {
   private _begin(name: string): void {
     const query = this._free.pop() ?? this._gl!.createQuery()!
     this._name = name
-    this._frame!.push({ name, query })
+    this._parts!.push({ name, query })
     this._gl!.beginQuery(this._extension!.TIME_ELAPSED_EXT, query)
   }
 
@@ -133,19 +160,19 @@ export class GraphicsTimer {
     this._begin(name)
   }
 
-  private _collect(profiler: GraphicsProfiler): void {
+  private _collect(): void {
     const gl = this._gl!
     // The last part is ready after the others.
-    const isReady = (parts: Part[] | undefined): boolean => parts !== undefined
-      && Boolean(gl.getQueryParameter(parts[parts.length - 1].query, gl.QUERY_RESULT_AVAILABLE))
+    const isReady = (frame: Frame | undefined): boolean => frame !== undefined
+      && Boolean(gl.getQueryParameter(frame.parts[frame.parts.length - 1].query, gl.QUERY_RESULT_AVAILABLE))
 
     // The card has done something else in the meantime, or has changed its speed: the numbers mean nothing.
     if (isReady(this._waiting[0]) && gl.getParameter(this._extension!.GPU_DISJOINT_EXT)) {
-      this._free.push(...this._waiting.flat().map(({ query }) => query))
+      this._free.push(...this._waiting.flatMap(({ parts }) => parts.map(({ query }) => query)))
       this._waiting.length = 0
     }
     while (isReady(this._waiting[0])) {
-      const parts = this._waiting.shift()!
+      const { parts, listeners } = this._waiting.shift()!
       let total = 0
       const passes = new Map<string, number>()
       for (const { name, query } of parts) {
@@ -155,7 +182,11 @@ export class GraphicsTimer {
           passes.set(name, (passes.get(name) ?? 0) + time)
         this._free.push(query)
       }
-      profiler({ total, passes })
+      for (const listener of listeners) {
+        // One can have stopped since.
+        if (this._engine.graphicsListeners.includes(listener))
+          listener.profiler({ total, passes })
+      }
     }
   }
 }

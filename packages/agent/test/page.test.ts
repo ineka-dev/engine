@@ -79,7 +79,7 @@ it('measures a game that runs', async () => {
   engine.run()
   // The editor is open.
   const profiler = vi.fn()
-  engine.profiler = profiler
+  engine.measureSystems(profiler)
 
   const driver = drive(engine)
   const measured = measurePerformance({ driver, seconds: 1 })
@@ -92,8 +92,8 @@ it('measures a game that runs', async () => {
   expect(report.nodeCount).toBe(driver.summarize().nodeCount)
   expect(report.graphicsCard).toEqual({ average: null })
   expect(profiler).toHaveBeenCalled()
-  expect(engine.profiler).toBe(profiler)
-  expect(engine.graphicsProfiler).toBeNull()
+  expect(engine.systemListeners).toEqual([{ profiler }])
+  expect(engine.graphicsListeners).toEqual([])
   engine.destroy()
 })
 
