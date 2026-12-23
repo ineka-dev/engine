@@ -49,12 +49,15 @@ export async function locate(places: readonly Place[], base: string): Promise<Or
 
 async function readMap(url: string): Promise<SourceMap | null> {
   try {
-    const text = await (await fetch(url)).text()
+    const text = await (await fetch(url, { redirect: 'error' })).text()
     const start = text.lastIndexOf(MARK)
     if (start === -1)
       return null
-    const [address] = text.slice(start + MARK.length).split(/\s/, 1)
-    const map = await (await fetch(new URL(address, url))).json()
+    const address = new URL(text.slice(start + MARK.length).split(/\s/, 1)[0], url)
+    // A file from somewhere else must not make the server ask for any address.
+    if (address.protocol !== 'data:' && address.origin !== new URL(url).origin)
+      return null
+    const map = await (await fetch(address, { redirect: 'error' })).json()
     return typeof map.mappings === 'string' ? map : null
   }
   catch {

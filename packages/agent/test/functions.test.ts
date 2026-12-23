@@ -80,6 +80,14 @@ describe('the place of a function', () => {
       { at: '../../shared/list.ts:100' },
     ])
   })
+
+  it('does not follow a file to another site', async () => {
+    const url = 'https://cdn.example/lib.js'
+    const files = { [url]: '//# sourceMappingURL=http://127.0.0.1:8080/secret.json', 'http://127.0.0.1:8080/secret.json': { sources: ['secret'], mappings: 'AAAA' } }
+    serve(files)
+    expect(await locate([{ url, line: 1, column: 1 }], '/')).toEqual([{ at: 'lib.js:1' }])
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
 })
 
 /** Stacks are written from the outside: `step > _runSystem > think`. Those of the game are in a file with their name. */
