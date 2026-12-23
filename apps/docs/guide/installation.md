@@ -7,7 +7,16 @@ description: Create a project with Vite, the two files of a game, and which pack
 You need [Node.js](https://nodejs.org) 22 or newer and a code editor. At the end of this page, an orange square turns in your browser.
 
 ::: warning These packages are not on npm yet
-npm has an old `@ineka/engine` (2.3.0) that does not match this site. Until the release, [clone the repository](https://github.com/ineka-dev/engine), run `pnpm install` and `pnpm build`, and copy `apps/example` to start your game.
+npm has an old `@ineka/engine` (2.3.0) that does not match this site. Until the release, take the packages from the repository, next to the folder of your game:
+
+```bash
+git clone https://github.com/ineka-dev/engine ineka
+cd ineka
+pnpm install
+pnpm snapshot ../my-game engine pixi editor
+```
+
+Then run `npm install` in your game. On this site, wherever you read `npm install @ineka/tween`, run `pnpm snapshot ../my-game tween`. Without a name, it updates the packages that your game has. The files are in `vendor/ineka`: commit them with your game.
 :::
 
 ## Create the project
@@ -55,6 +64,8 @@ Your game goes in `src/game.ts`:
 <Example name="hello" keys="This is what you should see" try="set speed to 8" />
 
 The examples on this site all have this shape. Copy one into `src/game.ts`, install the packages that it imports, and it runs.
+
+Then open `tsconfig.json` and set `noUnusedParameters` to `false`. A system receives `engine` and `delta` even when it does not need them, and the template of Vite refuses to build that.
 
 ## Run it
 
