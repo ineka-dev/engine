@@ -32,6 +32,11 @@ export interface EngineView {
   readonly canvas: HTMLCanvasElement
   readonly width: number
   readonly height: number
+  /**
+   * How much of the world is in view with a zoom of 1, for what must not show more than a part of it.
+   * It is the size of the view when it is not there.
+   */
+  readonly visibleSize?: { readonly width: number, readonly height: number }
   /** In 3D, `height` is how far above the ground the point is. */
   worldToView: (x: number, y: number, height?: number) => Point
   /** In 3D, it gives the point that is seen there at some `height` above the ground. */

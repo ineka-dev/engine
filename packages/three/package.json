@@ -1,0 +1,43 @@
+{
+  "name": "@ineka/three",
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Three.js integration for Ineka Engine",
+  "author": "Colin Espinas",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ineka-dev/engine.git",
+    "directory": "packages/three"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "typedoc": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "rolldown -c rolldown.config.ts -w",
+    "build": "rolldown -c rolldown.config.ts",
+    "typecheck": "tsc -p ."
+  },
+  "peerDependencies": {
+    "@ineka/engine": "workspace:^",
+    "three": ">=0.180.0"
+  },
+  "devDependencies": {
+    "@ineka/engine": "workspace:*",
+    "@types/three": "^0.188.0",
+    "rolldown": "^1.1.1",
+    "rolldown-plugin-dts": "^0.25.2",
+    "three": "^0.188.0",
+    "typescript": "~6.0.3"
+  }
+}

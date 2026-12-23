@@ -33,7 +33,10 @@ export const Camera = defineTrait({
   /** The size of the area around the center, in the world, where the target moves without the camera. */
   deadZoneWidth: 0,
   deadZoneHeight: 0,
-  /** The part of the world that the view does not leave. When it is smaller than the view, it is centered. */
+  /**
+   * The part of the world that the view does not leave. When it is smaller than the view, it is centered.
+   * In 3D, it is where the point that the camera looks at has to stay.
+   */
   bounds: null as Bounds | null,
 }, {
   name: 'Camera',
@@ -56,7 +59,7 @@ const states = new WeakMap<Engine, CameraState>()
 
 /**
  * A Plugin that shows the world through the active {@link Camera}.
- * It needs a renderer that sets `engine.context.view`, such as `@ineka/pixi`, installed before or after it.
+ * It needs a renderer that sets `engine.context.view`, such as `@ineka/pixi` or `@ineka/three`, installed before or after it.
  *
  * Without an active camera, the world position (0, 0) is at the top left of the view.
  *
@@ -117,7 +120,7 @@ export function cameraPlugin(): Plugin {
           rotation: data.worldRotation[nodeId] + shake.rotation,
         })
         shownIn = view
-      }, { name: 'camera', before: 'pixi' })
+      }, { name: 'camera', before: ['pixi', 'three'] })
 
       engine.debugLayers.set('Camera', (draw) => {
         const nodeId = getActiveCamera(engine)
@@ -258,8 +261,9 @@ function moveCamera(engine: Engine, view: EngineView, nodeId: NodeId, delta: num
     const zoom = getZoom(engine, nodeId)
     const cos = Math.abs(Math.cos(data.worldRotation[nodeId]))
     const sin = Math.abs(Math.sin(data.worldRotation[nodeId]))
-    x = clampAxis(x, bounds.x, bounds.width, (view.width * cos + view.height * sin) / zoom)
-    y = clampAxis(y, bounds.y, bounds.height, (view.width * sin + view.height * cos) / zoom)
+    const { width, height } = view.visibleSize ?? view
+    x = clampAxis(x, bounds.x, bounds.width, (width * cos + height * sin) / zoom)
+    y = clampAxis(y, bounds.y, bounds.height, (width * sin + height * cos) / zoom)
   }
 
   if (x === startX && y === startY)

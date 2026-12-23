@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
-const PACKAGES = ['actions', 'agent', 'assets', 'camera', 'collision', 'engine', 'gamepad', 'howler', 'keyboard', 'physics', 'pixi', 'pointer', 'scene', 'test', 'tween']
+const PACKAGES = ['actions', 'agent', 'assets', 'camera', 'collision', 'engine', 'gamepad', 'howler', 'keyboard', 'physics', 'pixi', 'pointer', 'scene', 'test', 'three', 'tween']
 
 export default defineConfig({
   resolve: {

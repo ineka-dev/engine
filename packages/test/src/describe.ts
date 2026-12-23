@@ -200,6 +200,9 @@ function countNames(engine: Engine, ids: readonly NodeId[]): Record<string, numb
   return listed
 }
 
+/** The plugins that draw: tests have none. */
+const RENDERERS = ['pixi', 'three']
+
 /** The mistakes that make no noise: the game runs, but not as it was meant to. */
 export function findProblems(engine: Engine): string[] {
   const problems: string[] = []
@@ -209,7 +212,7 @@ export function findProblems(engine: Engine): string[] {
       continue
     const nodes = trait.activeNodes.subarray(0, activeNodeCount)
     // Tests have no renderer: that is not a mistake.
-    if (def.plugin && !engine.hasPlugin(def.plugin) && (def.plugin !== 'pixi' || engine.context.view))
+    if (def.plugin && !engine.hasPlugin(def.plugin) && (!RENDERERS.includes(def.plugin) || engine.context.view))
       problems.push(`${countOf(activeNodeCount)} ${def.name}, which does nothing without the plugin ${def.plugin}: install it with engine.use`)
 
     for (const { key, kind } of def.columns) {

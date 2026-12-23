@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { f64, addChild, createNode, defineTrait, destroyNode, Engine, findTrait, i32, InputState, nodeRef, Transform } from '../src'
+import { addChild, createNode, defineTrait, destroyNode, Engine, f64, findTrait, i32, InputState, nodeRef, Transform } from '../src'
 
 afterEach(() => vi.restoreAllMocks())
 
