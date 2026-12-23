@@ -1,4 +1,5 @@
 import type { Plugin } from '@ineka/engine'
+import { GraphicsTimer } from '@ineka/engine'
 import * as PIXI from 'pixi.js'
 import { SpriteAnimation } from './animation'
 import { fitCanvas } from './fit'
@@ -63,6 +64,7 @@ export function pixiPlugin({ app, fitTo }: PixiPluginOptions): Plugin {
       const stage = new Stage(engine, app.stage)
       const fit = fitTo && typeof window !== 'undefined' ? fitCanvas(app, fitTo) : null
       const view = new PixiView(engine, app, stage, fit)
+      const timer = new GraphicsTimer(engine, () => (app.renderer as Partial<PIXI.WebGLRenderer>).gl)
 
       // The ticker draws before the engine has moved anything: each frame would show the previous one.
       const listenerCount = app.ticker.count
@@ -75,7 +77,7 @@ export function pixiPlugin({ app, fitTo }: PixiPluginOptions): Plugin {
         fit?.update()
         stage.update()
         view.applyCamera()
-        app.render()
+        timer.measureFrame(() => app.render())
       }, { name: 'pixi' })
 
       engine.context.view = view
@@ -84,6 +86,7 @@ export function pixiPlugin({ app, fitTo }: PixiPluginOptions): Plugin {
       return () => {
         delete engine.context.view
         delete engine.context.pixi
+        timer.dispose()
         stage.destroy()
         fit?.destroy()
         // It is null once the application is destroyed.

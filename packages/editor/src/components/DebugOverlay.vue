@@ -30,18 +30,20 @@ onMounted(() => {
 })
 onBeforeUnmount(() => stopDrawing?.())
 
-/** Where the pointer is in the game, in view and world coordinates. */
-function locate(event: MouseEvent): { x: number, y: number, world: { x: number, y: number } } {
+/** Where the pointer is in the game, in view and world coordinates. In 3D, the world has another point for each height. */
+function locate(event: MouseEvent, height = 0): { x: number, y: number, world: { x: number, y: number } } {
   const view = engine.context.view!
   const viewport = getViewport(view)
   const x = (event.clientX - viewport.x) / viewport.width * view.width
   const y = (event.clientY - viewport.y) / viewport.height * view.height
-  return { x, y, world: view.viewToWorld(x, y) }
+  return { x, y, world: view.viewToWorld(x, y, height) }
 }
 
 interface Grab {
   node: NodeId
   hasMoved: boolean
+  /** The one of the node under the pointer: the others follow it. */
+  height: number
   /** From the pointer to the origin of each node, so that they do not jump when they are caught. */
   offsets: { id: NodeId, x: number, y: number }[]
 }
@@ -50,7 +52,7 @@ let grab: Grab | null = null
 function onPointerDown(event: PointerEvent): void {
   if (event.button !== 0 || !engine.context.view || isPicking.value)
     return
-  const { x, y, world } = locate(event)
+  const { x, y } = locate(event)
   const node = pickNode(engine, x, y, PICK_DISTANCE)
 
   if (event.shiftKey) {
@@ -67,7 +69,9 @@ function onPointerDown(event: PointerEvent): void {
 
   const { data } = engine.get(Transform)
   const moved = getTopmost(engine, selection.value).filter(id => engine.has(id, Transform))
-  grab = { node, hasMoved: false, offsets: moved.map(id => ({ id, x: data.worldX[id] - world.x, y: data.worldY[id] - world.y })) }
+  const height = engine.context.view.getHeight?.(node) ?? 0
+  const { world } = locate(event, height)
+  grab = { node, hasMoved: false, height, offsets: moved.map(id => ({ id, x: data.worldX[id] - world.x, y: data.worldY[id] - world.y })) }
   canvas.value!.setPointerCapture(event.pointerId)
 }
 
@@ -87,7 +91,7 @@ function onClick(event: MouseEvent): void {
 function onPointerMove(event: PointerEvent): void {
   if (!engine.context.view)
     return
-  const { x, y, world } = locate(event)
+  const { x, y, world } = locate(event, grab?.height)
   if (!grab) {
     const node = pickNode(engine, x, y, PICK_DISTANCE)
     if (node !== (hovered.value[0] ?? NO_NODE))

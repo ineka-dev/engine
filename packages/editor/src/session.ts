@@ -5,7 +5,7 @@ import type { Command } from './lib/commands'
 import type { Scope } from './lib/complete'
 import type { Desk } from './lib/floating'
 import type { LogStore } from './lib/logs'
-import type { SystemTiming } from './lib/profiler'
+import type { GraphicsSample, SystemTiming } from './lib/profiler'
 import type { SceneNode } from './lib/scene'
 import type { FloatingId, Settings, WindowId } from './lib/settings'
 import type { EditorContext, EditorOptions } from './options'
@@ -46,6 +46,8 @@ export interface Session {
   fps: Readonly<Ref<number>>
   frames: Readonly<ShallowRef<number[]>>
   timings: Readonly<ShallowRef<SystemTiming[]>>
+  /** Undefined when the renderer does not measure it, and null when the browser does not tell. */
+  graphics: Readonly<ShallowRef<GraphicsSample | null | undefined>>
   scene: Readonly<ShallowRef<SceneNode[]>>
   filter: Ref<string>
   /** The window over the other ones. */
@@ -113,6 +115,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
   const fps = ref(0)
   const frames = shallowRef<number[]>([])
   const timings = shallowRef<SystemTiming[]>([])
+  const graphics = shallowRef<GraphicsSample | null>()
   const scene = shallowRef<SceneNode[]>([])
   const filter = ref('')
   const front = ref<FloatingId | null>(null)
@@ -230,6 +233,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     fps.value = Math.round(profiler.fps)
     frames.value = [...profiler.frames]
     timings.value = profiler.sample()
+    graphics.value = profiler.graphics
     if (isSceneOutdated) {
       isSceneOutdated = false
       scene.value = buildScene(engine, filter.value)
@@ -375,6 +379,7 @@ export function createSession(engine: Engine, options: EditorOptions, logs: LogS
     fps,
     frames,
     timings,
+    graphics,
     scene,
     filter,
     front,

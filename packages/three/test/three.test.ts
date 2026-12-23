@@ -311,6 +311,18 @@ describe('view', () => {
     expect(view.getBounds(model)).toBeNull()
   })
 
+  it('tells how high a node is, with what holds it', () => {
+    const { engine } = setup()
+    const deck = createNode(engine, [Transform3D({ height: 4 }), Model({ object: createBox() })])
+    const gun = createNode(engine, [Transform3D({ height: 1 }), Model({ object: createBox() })])
+    const shot = createNode(engine, [Transform3D({ height: 7 }), Instance({ mesh: 'shot' })])
+    const flat = createNode(engine, [Transform()])
+    addChild(engine, deck, gun)
+    defineInstances(engine, 'shot', { geometry: new THREE.BoxGeometry(), material: new THREE.MeshBasicMaterial() })
+    engine.step()
+    expect([deck, gun, shot, flat].map(engine.context.view!.getHeight!)).toEqual([4, 5, 7, 0])
+  })
+
   it('finds the closest node under a point', () => {
     const { engine, scene } = setup()
     // A roof without a node, over all of it.
@@ -366,6 +378,33 @@ describe('drawing', () => {
     expect(renderer.render).not.toHaveBeenCalled()
     expect(passes).toEqual([7, 7])
     expect(scene.matrixWorldAutoUpdate).toBe(true)
+  })
+
+  it('gives the graphics card time of the passes that the game names', () => {
+    let time = 0
+    const gl = {
+      createQuery: () => ({}),
+      deleteQuery: () => {},
+      isContextLost: () => false,
+      getExtension: () => ({ TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 }),
+      getParameter: () => false,
+      beginQuery: (_: number, query: { start: number }) => void (query.start = time),
+      endQuery: () => void time++,
+      getQueryParameter: () => 1e6,
+    }
+    const renderer = { ...createRenderer(), getContext: () => gl }
+    const { engine } = setup({
+      renderer,
+      render: (_, { renderer, scene, camera, measure }) => measure('scene', () => renderer.render(scene, camera)),
+    })
+    const profiler = vi.fn()
+    engine.step()
+    engine.graphicsProfiler = profiler
+    engine.step()
+    engine.step()
+    expect(renderer.render).toHaveBeenCalledTimes(3)
+    expect(profiler).toHaveBeenCalledTimes(1)
+    expect(profiler).toHaveBeenCalledWith({ total: 3, passes: new Map([['scene', 1]]) })
   })
 
   it('draws with the current camera, and tells each new size once', () => {

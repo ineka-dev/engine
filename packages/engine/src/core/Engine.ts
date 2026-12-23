@@ -4,6 +4,7 @@ import type { InputDevice } from '../types/input'
 import type { NodeId } from '../types/node'
 import type { EngineOptions } from '../types/options'
 import type { DebugLayer, EngineView } from '../types/view'
+import type { GraphicsProfiler } from './GraphicsTimer'
 import type { System, SystemFunction, SystemOptions, SystemPhase, SystemProfiler } from './System'
 import type { TraitDataSchema, TraitDefinition } from './Trait'
 import { EngineError } from '../errors/EngineError'
@@ -119,6 +120,11 @@ export class Engine extends EventEmitter<EngineEvents> {
 
   /** Set it to measure systems. When it is null, nothing is measured. */
   public profiler: SystemProfiler | null = null
+  /**
+   * Set it to measure how long the graphics card works on each frame. When it is null, nothing is
+   * measured. The renderer calls it, a few frames later.
+   */
+  public graphicsProfiler: GraphicsProfiler | null = null
 
   private _hooks: NonNullable<EngineOptions['hooks']>
   private _systems: Record<SystemPhase, readonly System[]> = { 'input': [], 'fixed-step': [], 'step': [], 'transform': [], 'render': [] }
@@ -548,6 +554,7 @@ export class Engine extends EventEmitter<EngineEvents> {
     this._queriesByTrait.clear()
     this._traits.clear()
     this.profiler = null
+    this.graphicsProfiler = null
     this.clear()
   }
 

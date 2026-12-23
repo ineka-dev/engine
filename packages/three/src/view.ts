@@ -7,6 +7,7 @@ import { NO_NODE } from '@ineka/engine'
 import * as THREE from 'three'
 import { Instance } from './instances'
 import { Model } from './model'
+import { getWorldMatrix } from './transform3d'
 
 /** What was found under a point of the view. */
 export interface Hit {
@@ -104,6 +105,12 @@ export class ThreeView implements EngineView {
       this._addBox(area, pool.mesh.geometry, this._readMatrix(nodeId).premultiply(pool.mesh.matrixWorld))
     }
     return area.toBounds()
+  }
+
+  public getHeight = (nodeId: NodeId): number => {
+    // The instances already have a matrix.
+    const { elements } = this._matrices.isComputed(nodeId) ? this._readMatrix(nodeId) : getWorldMatrix(this._engine, nodeId, matrix)
+    return elements[13]
   }
 
   public pick = (x: number, y: number): NodeId => this.findHit(x, y)?.node ?? NO_NODE

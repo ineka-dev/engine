@@ -48,6 +48,8 @@ export interface EngineView {
    * drawn: tools use the bounds otherwise.
    */
   pick?: (x: number, y: number) => NodeId
+  /** In 3D, how far above the ground a node is. */
+  getHeight?: (nodeId: NodeId) => number
   /**
    * Shows the world as seen by a camera, or without one when it is null: the world position (0, 0)
    * is then at the top left of the view.
@@ -55,14 +57,19 @@ export interface EngineView {
   setCamera: (camera: CameraView | null) => void
 }
 
-/** Draws in world coordinates, over the game. Line widths and text keep their size on screen. */
+/**
+ * Draws in world coordinates, over the game. Line widths and text keep their size on screen.
+ *
+ * In 3D, shapes lie flat on the ground, or `above` it by the given distance.
+ */
 export interface DebugDraw {
   readonly engine: Engine
-  line: (x1: number, y1: number, x2: number, y2: number, color?: string) => void
+  /** `endAbove` is for the second point, when it is not as high as the first one. */
+  line: (x1: number, y1: number, x2: number, y2: number, color?: string, above?: number, endAbove?: number) => void
   /** A rectangle given by its center. */
-  rect: (x: number, y: number, width: number, height: number, color?: string) => void
-  circle: (x: number, y: number, radius: number, color?: string) => void
-  text: (x: number, y: number, text: string, color?: string) => void
+  rect: (x: number, y: number, width: number, height: number, color?: string, above?: number) => void
+  circle: (x: number, y: number, radius: number, color?: string, above?: number) => void
+  text: (x: number, y: number, text: string, color?: string, above?: number) => void
 }
 
 /** Something to draw over the game to understand it, called for each frame while it is shown. */

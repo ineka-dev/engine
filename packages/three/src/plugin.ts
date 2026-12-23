@@ -1,5 +1,6 @@
 import type { Plugin } from '@ineka/engine'
 import type { ViewSize } from './fit'
+import { GraphicsTimer } from '@ineka/engine'
 import * as THREE from 'three'
 import { CanvasFit } from './fit'
 import { getInstancePools } from './instances'
@@ -18,6 +19,11 @@ export interface ThreeContext<R extends ThreeRenderer = ThreeRenderer> {
   camera: THREE.Camera
   /** Lower it to draw fewer pixels, for example when the game is too slow. Only used with `fitTo`. */
   maxPixelRatio: number
+  /**
+   * Draws a part of a frame in `render`, and gives it a name: the Performance window of the editor
+   * then shows how long the graphics card works on it. It only draws when nobody measures.
+   */
+  readonly measure: (pass: string, draw: () => void) => void
 }
 
 export interface ThreePluginOptions<R extends ThreeRenderer = ThreeRenderer> {
@@ -45,6 +51,8 @@ export interface ThreePluginOptions<R extends ThreeRenderer = ThreeRenderer> {
    *
    * The world matrices of the scene are already computed, and are not computed again for each pass:
    * call `updateMatrixWorld` on an object that you move between two passes.
+   *
+   * Put each pass in `three.measure` to see what it costs.
    *
    * @param delta The time since the last frame, in seconds.
    */
@@ -83,7 +91,8 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
   return {
     id: 'three',
     install(engine) {
-      const three: ThreeContext<R> = { renderer, scene, camera, maxPixelRatio }
+      const timer = new GraphicsTimer(engine, () => (renderer as Partial<THREE.WebGLRenderer>).getContext?.())
+      const three: ThreeContext<R> = { renderer, scene, camera, maxPixelRatio, measure: (pass, draw) => timer.measurePass(pass, draw) }
       const matrices = new WorldMatrices(engine)
       const models = new Models(engine, scene)
       const pools = getInstancePools(engine)
@@ -118,10 +127,12 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
         const { matrixWorldAutoUpdate } = scene
         scene.matrixWorldAutoUpdate = false
         try {
-          if (render)
-            render(delta, three)
-          else
-            renderer.render(scene, three.camera)
+          timer.measureFrame(() => {
+            if (render)
+              render(delta, three)
+            else
+              renderer.render(scene, three.camera)
+          })
         }
         finally {
           scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate
@@ -139,6 +150,7 @@ export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, 
           delete engine.context.view
         delete engine.context.three
         setThreeView(engine, null)
+        timer.dispose()
         models.destroy()
         pools.setScene(null)
         fit?.destroy()
