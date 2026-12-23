@@ -16,6 +16,7 @@ Ineka is not like the engines you know, and the code that you remember may be fo
 | Levels, prefabs, saving, starting again | `scenes` |
 | Controls | `input` |
 | Images, animations, text, score | `rendering` |
+| Models, instances, passes, in 3D | `three` |
 
 ## The model
 

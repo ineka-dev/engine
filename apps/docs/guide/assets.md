@@ -54,6 +54,7 @@ A loader turns a file into something that your game can use, such as a texture o
 | `.json`, `.txt`, `.csv`, `.md`, `.xml` and shaders | Built in |
 | `.png`, `.jpg`, `.webp`, `.avif`, `.svg` | `textureLoader` from [`@ineka/pixi`](./rendering#load-textures) |
 | `.mp3`, `.ogg`, `.wav`, `.webm` and other sounds | `soundLoader` from [`@ineka/howler`](./audio) |
+| `.glb`, `.gltf` | `gltfLoader` from [`@ineka/three`](./three#put-a-model-on-a-node), which has its own `textureLoader` too |
 | The JSON of a spritesheet | `spritesheetLoader` from `@ineka/pixi`, by hand |
 
 For a spritesheet, or a URL without an extension, name the loader yourself:

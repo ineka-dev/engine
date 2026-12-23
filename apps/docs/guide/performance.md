@@ -10,27 +10,34 @@ Most 2D games in a browser are slow because of what they draw, or because of one
 
 <Example name="crowd" code="false" keys="Press the wrench, then click the frame rate in the toolbar" />
 
-The Performance window of the [editor](./editor) lists the systems and the time that each one takes. In this game, `spread` takes about ten times longer than `chase`: it compares each enemy with all the others. Turn a system off to see what changes.
+The Performance window of the [editor](./editor) shows two times. "Graphics card" is the time to draw the pixels, and "Systems" is the time of your code. The bigger one is what you should work on.
+
+The list has the time of each system. In this game, `spread` takes about ten times longer than `chase`: it compares each enemy with all the others. Turn a system off to see what changes.
 
 At 60 frames per second, a frame has 16.7 ms for everything. Test on the slowest device you want to support: a phone from five years ago can need ten times longer than your computer.
 
 ::: details What does the editor not count?
 The editor reads the clock before and after each system. Some of the work is elsewhere:
 
-- **The graphics card.** The `pixi` system prepares the orders, and the card draws after it returns. If your systems take 3 ms and the game still runs at 30 frames per second, look at the pixels: big transparent pictures over each other, filters, a canvas with too many pixels for the screen.
+- **The graphics card, in some browsers.** The renderer prepares the orders, and the card draws after the system returns. Chrome and Edge tell how long it takes on many computers. Firefox and Safari do not, and the window then says "not available". If your systems take 3 ms and the game still runs at 30 frames per second, look at the pixels: big transparent pictures over each other, filters, a canvas with too many pixels for the screen.
 - **The engine between two systems**: the updates of the queries, and the smooth movement described below.
 - **The garbage collector.** An object that you create for each node at each step ends as a pause of a few milliseconds, at any moment. Reuse arrays, and return numbers.
 
-The Performance tab of the browser sees all three. To log your systems without the editor, set `engine.profiler`:
+The Performance tab of the browser sees all three. To log your systems without the editor, set `engine.profiler`. For the graphics card, set `engine.graphicsProfiler`:
 
 ```ts
 engine.profiler = (system, milliseconds) => {
   if (milliseconds > 4)
     console.warn(`${system.name} took ${milliseconds.toFixed(1)} ms`)
 }
+
+engine.graphicsProfiler = (timing) => {
+  if (timing && timing.total > 12)
+    console.warn(`The graphics card took ${timing.total.toFixed(1)} ms`)
+}
 ```
 
-The engine calls it after each system, and measures nothing while it is `null`. Browsers round their clock, to 0.1 ms in Chrome and more in Firefox: average many frames before you compare two versions of a system.
+The engine measures nothing while they are `null`. The time of the graphics card comes a few frames late, and `timing` is `null` when the browser does not tell. Browsers round their clock, to 0.1 ms in Chrome and more in Firefox: average many frames before you compare two versions of a system.
 :::
 
 ## What things cost
@@ -95,6 +102,23 @@ Steps 1 and 2 also run for a node that is hidden or out of the view. `visible: f
 
 PixiJS puts sprites in one group while they use few different textures, up to 16 on most devices. A filter, a mask or another blend mode ends the group. Rectangles and circles join the groups too. Count the `drawElements` in a WebGL inspector such as Spector.js: under 100 for each frame, the groups are fine. The code is in [`stage.ts`](https://github.com/ineka-dev/engine/blob/main/packages/pixi/src/stage.ts).
 :::
+
+## Draw less in 3D
+
+With [`@ineka/three`](./three), your systems can take 2 ms and the graphics card 50 ms. A fast card hides this, so test on the slowest computer you want to support. Then try these, from the most useful:
+
+1. **Fewer pixels.** A sharp screen has a pixel ratio of 2 or more, which means four times the pixels. Set `maxPixelRatio: 1` to see what they cost. If the game becomes fast, choose something between, such as `1.5`.
+2. **Fewer passes.** Shadows, reflections and glow draw the scene again. Give each pass a name with [`measure`](./three#draw-in-several-passes), and look at the most expensive one. A smaller shadow map or a reflection at half the size is often enough.
+3. **Fewer orders.** Each `Model` is at least one. Use an [`Instance`](./three#draw-thousands-of-copies) for what you repeat.
+4. **Fewer triangles.** A creature that is 40 pixels high does not need 10,000 of them.
+
+You can lower the number of pixels while the game runs:
+
+```ts
+engine.context.three!.maxPixelRatio = 1
+```
+
+If fewer pixels change nothing, the card is not what is slow: look at the systems again.
 
 ## Check less
 

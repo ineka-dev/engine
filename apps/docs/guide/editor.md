@@ -93,7 +93,7 @@ nodes.forEach(id => engine.get(Transform).data.scaleX[id] = 2)
 
 ## Find what is slow
 
-Click the frame rate in the toolbar. The Performance window shows the time of each system, and lets you turn it off. [Performance](./performance) tells what to do next.
+Click the frame rate in the toolbar. The Performance window shows how long the graphics card and each system take, and lets you turn a system off. [Performance](./performance) tells what to do next.
 
 ## Your own commands
 
@@ -138,6 +138,8 @@ engine.debugLayers.set('Ranges', ({ engine, circle }) => {
 | `rect(x, y, width, height, color)` | A rectangle, from its center |
 | `circle(x, y, radius, color)` | A circle |
 | `text(x, y, text, color)` | A label under the point |
+
+In [3D](./three), these shapes lie on the ground. To draw higher, add a height after the color: `circle(x, y, 5, 'red', 3)`. `line` takes a second one for its end.
 
 The color is green when you give none. If a layer throws, the console tells you and the layer stays off.
 

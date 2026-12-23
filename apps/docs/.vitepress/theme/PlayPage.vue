@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { FromGame, ToGame } from './play/messages'
-import type { Setup } from './play/player'
+import type { Game, Setup } from './play/player'
 import { onMounted, ref } from 'vue'
 import { compile } from './play/compile'
 import { createPlayer } from './play/player'
 
 /** One game alone, in the frame of a guide, in the playground or in a tab. */
 const examples = import.meta.glob<{ setup: Setup }>(['../../examples/**/*.ts', '!../../examples/**/*.test.ts'])
+/** The ones that `@ineka/three` draws. */
+const EXAMPLES_3D = ['tank']
 
 const stage = ref<HTMLElement>()
 const error = ref('')
@@ -41,11 +43,11 @@ async function start(): Promise<void> {
   document.title = `${name ?? 'Game'} | Ineka`
 
   const player = await createPlayer(stage.value!, { hasEditor: hasEditor.value, onError: showError })
-  const run = async (load: () => Promise<Setup>): Promise<void> => {
+  const run = async (load: () => Promise<Game>): Promise<void> => {
     // The last game goes on while the code cannot be read.
-    const setup = await load()
+    const game = await load()
     error.value = ''
-    await player.run(setup)
+    await player.run(game)
     if (!error.value)
       send({ type: 'ineka:running' })
   }
@@ -58,7 +60,7 @@ async function start(): Promise<void> {
     else if (data.type === 'ineka:run')
       run(() => compile(data.code)).catch(showError)
     else if (data.type === 'ineka:parts')
-      run(async () => (await import('./home/parts')).createParts(new Set(data.parts))).catch(showError)
+      run(async () => ({ setup: (await import('./home/parts')).createParts(new Set(data.parts)) })).catch(showError)
   })
   addEventListener('keydown', event => event.key === 'F2' && void player.openEditor())
   send({ type: 'ineka:ready' })
@@ -68,7 +70,7 @@ async function start(): Promise<void> {
     const load = examples[`../../examples/${name}.ts`]
     if (!load)
       throw new Error(`There is no example "${name}"`)
-    await run(async () => (await load()).setup)
+    await run(async () => ({ setup: (await load()).setup, is3D: EXAMPLES_3D.includes(name) }))
   }
 }
 

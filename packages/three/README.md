@@ -72,7 +72,7 @@ The order of the copies changes when nodes come and go. In a shader, tell them a
 - `fitTo`: the window or an element. The canvas fills it, and the proportions of the camera follow.
 - `maxPixelRatio`: the most pixels to draw for each one of the page, 2 by default.
 - `onResize`: called before the first frame, and when the size changes. Resize your render targets there.
-- `render`: draws the frame in place of `renderer.render(scene, camera)`, for several passes.
+- `render`: draws the frame in place of `renderer.render(scene, camera)`, for several passes. Put each one in `measure`, and the Performance window of `@ineka/editor` shows how long the graphics card works on it: `render: (delta, { measure }) => measure('shadows', drawShadows)`.
 
 `engine.context.three` holds the `renderer`, the `scene`, the `camera` and `maxPixelRatio`. You can change the last two while the game runs.
 

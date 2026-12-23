@@ -12,7 +12,7 @@ A level is often bigger than the screen. `@ineka/camera` chooses which part of i
 npm install @ineka/camera
 ```
 
-It needs a renderer, such as [`@ineka/pixi`](./rendering):
+It needs a renderer, such as [`@ineka/pixi`](./rendering) or [`@ineka/three`](./three):
 
 ```ts
 import { Camera, cameraPlugin } from '@ineka/camera'

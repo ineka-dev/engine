@@ -29,6 +29,7 @@ export const GUIDES: NavGroup[] = [
     text: 'Packages',
     items: [
       guide('Rendering', 'rendering'),
+      guide('3D', 'three'),
       guide('Camera', 'camera'),
       guide('Input', 'input'),
       guide('Collision', 'collision'),
@@ -70,8 +71,9 @@ export interface Package {
 }
 
 export const PACKAGES: Package[] = [
-  { name: 'engine', guide: 'concepts', size: '8.5', text: 'Nodes, traits, systems and the game loop' },
-  { name: 'pixi', guide: 'rendering', size: '5.0', text: 'Shapes, sprites, texts and animations, with PixiJS' },
+  { name: 'engine', guide: 'concepts', size: '9.6', text: 'Nodes, traits, systems and the game loop' },
+  { name: 'pixi', guide: 'rendering', size: '5.1', text: 'Shapes, sprites, texts and animations, with PixiJS' },
+  { name: 'three', guide: 'three', size: '6.4', text: 'Models and thousands of copies in 3D, with three.js' },
   { name: 'collision', guide: 'collision', size: '7.6', text: 'What touches what, rays, and characters that slide along walls' },
   { name: 'scene', guide: 'scenes', size: '4.2', text: 'Levels, prefabs and saved games' },
   { name: 'physics', guide: 'physics', size: '3.5', text: 'Speed, gravity, pushes and bounces' },
@@ -82,7 +84,7 @@ export const PACKAGES: Package[] = [
   { name: 'gamepad', guide: 'input', size: '1.8', text: 'Controllers, sticks and rumble' },
   { name: 'camera', guide: 'camera', size: '1.7', text: 'Follow, zoom and shake' },
   { name: 'keyboard', guide: 'input', size: '1.6', text: 'Keys, on any layout' },
-  { name: 'howler', guide: 'audio', size: '3.9', text: 'Sounds and music, with howler' },
+  { name: 'howler', guide: 'audio', size: '4.0', text: 'Sounds and music, with howler' },
   { name: 'editor', guide: 'editor', text: 'The editor over the running game, commands and debug layers' },
   { name: 'test', guide: 'testing', text: 'Tests that play the game without a browser' },
   { name: 'agent', guide: 'agents', text: 'Tools for coding agents: MCP server, command line and chat' },

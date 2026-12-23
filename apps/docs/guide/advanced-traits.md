@@ -139,6 +139,21 @@ The 24 bits of the node set the limit of 16,777,216 nodes in one engine. A `node
 `nodeRef()` tells the engine one more thing: the field holds a node. [`saveScene`](./scenes) can then point it to the right node after a load, when all the numbers are different. A plain number field would keep the old one. See [`Graph.ts`](https://github.com/ineka-dev/engine/blob/main/packages/engine/src/core/Graph.ts).
 :::
 
+## Make a field smooth
+
+Your rules run 60 times per second, and a screen can show 144 frames. The engine shows a node between its last two positions, so that it moves without stutter. Ask for the same with a field that you draw yourself:
+
+```ts
+export const Wheel = defineTrait({ angle: 0, pressure: 1 }, {
+  name: 'Wheel',
+  interpolate: { angle: 'angle', pressure: 'number' },
+})
+```
+
+`'angle'` takes the short way around: from 350° to 10°, it turns by 20°. Change the field in `fixed-step` and read it in the `render` phase. Your rules never see the values in between.
+
+After a jump from one value to another, call [`engine.snap(node)`](./queries#teleport-without-a-slide), or the player sees the way between them.
+
 ## Keep some fields out of saved games
 
 [`saveScene`](./scenes) writes all the named traits. Mark what it should leave out:

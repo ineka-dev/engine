@@ -78,7 +78,7 @@ function getBlock(root: string): string {
   const folder = docs.startsWith('..') ? 'node_modules/@ineka/agent/docs' : docs
   return `## The game engine
 
-This game is made with Ineka. It differs from the engines you know: nodes are integers, their data is in arrays (\`transform.data.x[node]\`), and systems do the work. The guides of the installed version are in \`${folder}\`. Read the one about what you change before you write code: \`queries\` (nodes, traits and systems), \`scenes\`, \`physics\`, \`collision\`, \`input\`, \`rendering\`, \`camera\`, \`audio\`, \`assets\`, \`tween\`, \`testing\`.
+This game is made with Ineka. It differs from the engines you know: nodes are integers, their data is in arrays (\`transform.data.x[node]\`), and systems do the work. The guides of the installed version are in \`${folder}\`. Read the one about what you change before you write code: \`queries\` (nodes, traits and systems), \`scenes\`, \`physics\`, \`collision\`, \`input\`, \`rendering\`, \`three\` (3D), \`camera\`, \`audio\`, \`assets\`, \`tween\`, \`testing\`.
 
 A change to the game is done once it was played. \`npx ineka\` lists what you can ask of the running game: look at it, change its values, advance it by exact steps with keys held, and see what happened. The \`ineka\` MCP server has the same tools. Without a browser, write a test with \`createTestGame\` of \`@ineka/test\`.`
 }

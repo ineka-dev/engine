@@ -24,6 +24,7 @@ const GAMES: Record<string, string> = {
   shooting: 'A ship that shoots, waves of enemies, hits',
   collision: 'Walls that stop the player, coins to take, slow ground',
   physics: 'A pile of balls that a click pushes away',
+  tank: 'In 3D: a tank that drives around walls, with a turret that aims at the pointer',
   camera: 'A camera that follows the player in a large world, and zooms',
   sprites: 'An animated character from a spritesheet',
   tween: 'Seven easings side by side',

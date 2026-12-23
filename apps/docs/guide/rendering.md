@@ -4,7 +4,7 @@ description: Draw shapes, texts, sprites and animations with PixiJS, choose what
 
 # Rendering
 
-`@ineka/pixi` puts your nodes on the screen. You draw with shapes and texts, which need no file, or with sprites, which are images. The drawing itself is done by [PixiJS](https://pixijs.com) v8.
+`@ineka/pixi` puts your nodes on the screen. You draw with shapes and texts, which need no file, or with sprites, which are images. The drawing itself is done by [PixiJS](https://pixijs.com) v8. For models and a camera in space, see [3D](./three).
 
 <Example name="sprites" region="animation" keys="Left and Right run, Space jumps" try="set the 10 of the running fps to 30" touch="ArrowLeft ArrowRight Space" />
 

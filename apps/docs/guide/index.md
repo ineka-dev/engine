@@ -35,7 +35,7 @@ Other engines call this an entity component system. Ineka uses three words for i
 
 ## What you get
 
-- **An engine core of 8.5 kB** (compressed). You add a package when your game needs it: [physics](./physics), [camera](./camera), [sound](./audio), [scenes](./scenes). The game above weighs 24 kB, plus about 140 kB for [PixiJS](https://pixijs.com), which draws it.
+- **An engine core of 9.6 kB** (compressed). You add a package when your game needs it: [physics](./physics), [camera](./camera), [sound](./audio), [scenes](./scenes). The game above weighs 25 kB, plus about 140 kB for [PixiJS](https://pixijs.com), which draws it.
 - **An editor in the running game.** Press the wrench under the game above. You can pause, click a brick and change its values. Your released game does not contain the editor.
 - **Tests that play.** [`@ineka/test`](./testing) runs your game without a browser, presses keys and reads values.
 - **Tools for AI agents.** With [`@ineka/agent`](./agents), a coding agent can play your game, look at it and read its state.
@@ -52,7 +52,7 @@ The cost is a longer `main.ts`: you install and plug in each part yourself.
 
 | Ineka fits | Look elsewhere |
 | --- | --- |
-| 2D games in a browser | 3D: try [three.js](https://threejs.org) or [Godot](https://godotengine.org) |
+| 2D games in a browser, and [3D ones](./three) that play on flat ground | 3D games with jumps, slopes or flight: try [Godot](https://godotengine.org) |
 | You like to write code and use npm packages | You want to draw levels in a visual tool: Godot has one |
 | Small teams, game jams, learning how engines work | A commercial release next month: [Phaser](https://phaser.io) has ten years of answers online |
 | Hundreds or a few thousands of moving things | Joints, polygon shapes or soft bodies |

@@ -1,4 +1,4 @@
-import type { Setup } from './player'
+import type { Game, Setup } from './player'
 
 /** What an example can import. Each one is loaded when the code needs it. */
 const MODULES: Record<string, () => Promise<object>> = {
@@ -16,13 +16,15 @@ const MODULES: Record<string, () => Promise<object>> = {
   '@ineka/pixi': () => import('@ineka/pixi'),
   '@ineka/pointer': () => import('@ineka/pointer'),
   '@ineka/scene': () => import('@ineka/scene'),
+  '@ineka/three': () => import('@ineka/three'),
   '@ineka/tween': () => import('@ineka/tween'),
   'howler': () => import('howler'),
   'pixi.js': () => import('pixi.js'),
+  'three': () => import('three'),
 }
 
-/** Turns the TypeScript that somebody has written into the `setup` of a game. */
-export async function compile(code: string): Promise<Setup> {
+/** Turns the TypeScript that somebody has written into a game. */
+export async function compile(code: string): Promise<Game> {
   const { transform } = await import('sucrase')
   const script = transform(code.replaceAll('import.meta.env.BASE_URL', JSON.stringify(import.meta.env.BASE_URL)), { transforms: ['typescript', 'imports'], production: true }).code
 
@@ -39,5 +41,5 @@ export async function compile(code: string): Promise<Setup> {
   new Function('require', 'exports', script)((name: string) => modules.get(name), exports)
   if (typeof exports.setup !== 'function')
     throw new Error('The game starts with "export function setup(engine: Engine)", and there is none')
-  return exports.setup
+  return { setup: exports.setup, is3D: modules.has('@ineka/three') }
 }

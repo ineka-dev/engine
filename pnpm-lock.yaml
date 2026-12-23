@@ -110,6 +110,9 @@ importers:
       '@ineka/test':
         specifier: workspace:*
         version: link:../../packages/test
+      '@ineka/three':
+        specifier: workspace:*
+        version: link:../../packages/three
       '@ineka/tween':
         specifier: workspace:*
         version: link:../../packages/tween
@@ -125,6 +128,9 @@ importers:
       '@types/howler':
         specifier: ^2.2.13
         version: 2.2.13
+      '@types/three':
+        specifier: ^0.188.0
+        version: 0.188.0
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -143,6 +149,9 @@ importers:
       tailwindcss:
         specifier: ^4.3.1
         version: 4.3.1
+      three:
+        specifier: ^0.188.0
+        version: 0.188.0
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
