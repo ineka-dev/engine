@@ -92,7 +92,7 @@ Each tool of the MCP server is also a command, so you can try them yourself in a
 | `game_advance` | `npx ineka advance '{"steps": 60, "hold": ["gameplay.jump"]}'` | Plays exact steps, and tells what has changed |
 | `game_control` | `npx ineka control '{"action": "restart"}'` | Play, hold, restart, reload |
 | `game_command` | `npx ineka command '{"name": "win"}'` | Your own [commands](./editor#your-own-commands) |
-| `game_performance` | `npx ineka performance` | Frames per second, and the time of each system and of the graphics card |
+| `game_performance` | `npx ineka performance` | Frames per second, the time of each system and of the graphics card, what each pass draws, and what happened in the longest frames |
 | `game_screenshot` | `npx ineka screenshot` | How it looks |
 | `game_logs` | `npx ineka logs` | The console of the page |
 | `ineka_docs` | `npx ineka docs raycast` | These guides, for the installed version |
@@ -100,6 +100,37 @@ Each tool of the MCP server is also a command, so you can try them yourself in a
 `npx ineka advance --help` lists the options of one command. Addresses such as `Player.Transform.x` and conditions such as `count(Brick) == 0` are the ones of [`@ineka/test`](./testing#read-and-write-values).
 
 The page has to be open in a browser. Without one, an agent can still read `ineka_docs` and write [tests](./testing).
+
+### Why a frame is slow
+
+`npx ineka performance` measures the game for two seconds, then counts what ten frames draw:
+
+```json
+{
+  "framesPerSecond": 15,
+  "graphicsCard": {
+    "average": 71.17,
+    "triangles": 72136,
+    "passes": {
+      "mirror": {
+        "milliseconds": 18.59,
+        "drawCalls": 40,
+        "triangles": 19008,
+        "programChanges": 3,
+        "sentKilobytes": 0,
+        "heaviest": [{ "name": "creature", "drawCalls": 1, "triangles": 15000 }]
+      }
+    }
+  },
+  "longestFrames": [{
+    "milliseconds": 368.1,
+    "afterSeconds": 2.4,
+    "why": ["2 new shaders: MeshPhysicalMaterial for Boss", "system three: 334 ms, usually 2.1"]
+  }]
+}
+```
+
+The agent reads that the creatures are most of the mirror, and that the boss needs its material before it appears. (The real answer has more passes and the systems.) [Performance](./performance#find-out-why-the-game-stutters) explains each reason.
 
 ### Exact steps
 

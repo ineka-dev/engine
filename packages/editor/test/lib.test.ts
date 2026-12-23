@@ -1,3 +1,4 @@
+import type { EngineView } from '@ineka/engine'
 import type { SceneNode } from '../src/lib/scene'
 import { addChild, createNode, destroyNode, Engine, Name, NO_NODE, Transform } from '@ineka/engine'
 import { describe, expect, it, vi } from 'vitest'
@@ -149,11 +150,10 @@ describe('profiler of the graphics card', () => {
     }
     profiler.start()
     expect(sample()).toBeUndefined()
-    const [{ profiler: tell, passes }] = engine.graphicsListeners
-    expect(passes).toBe(true)
+    const { profiler: tell } = engine.graphicsListeners.find(({ passes }) => passes)!
 
-    tell({ total: 10, passes: new Map([['shadows', 4]]) })
-    tell({ total: 20, passes: new Map([['shadows', 2], ['glow', 6]]) })
+    tell({ total: 10, time: 0, passes: new Map([['shadows', 4]]) })
+    tell({ total: 20, time: 16, passes: new Map([['shadows', 2], ['glow', 6]]) })
     const expected = { average: 15, passes: [{ name: 'shadows', average: 3 }, { name: 'glow', average: 3 }] }
     expect(sample()).toEqual(expected)
     expect(sample()).toEqual(expected)
@@ -162,6 +162,37 @@ describe('profiler of the graphics card', () => {
     expect(sample()).toBeNull()
     profiler.stop()
     expect(engine.graphicsListeners).toEqual([])
+  })
+})
+
+describe('profiler of what is drawn', () => {
+  it('counts one frame from time to time, outside of the times of the systems, and lets go of the game', () => {
+    const engine = new Engine()
+    const gl = { TRIANGLES: 4, drawElements(..._: number[]) {}, getExtension: () => null }
+    const own = Object.getOwnPropertyDescriptors(gl)
+    engine.context.view = { canvas: { getContext: () => gl } } as unknown as EngineView
+    engine.addSystem('render', () => gl.drawElements(gl.TRIANGLES, 30), { name: 'draw' })
+    const profiler = new Profiler(engine)
+    profiler.start()
+    engine.step(0)
+    expect(profiler.sample()).toHaveLength(engine.systems.length)
+    profiler.countWork(5000)
+    const timings = profiler.sample()
+    engine.step(16)
+    // The frame that is counted has no times.
+    expect(profiler.sample()).toBe(timings)
+    profiler.countWork(5016)
+    expect(profiler.work).toMatchObject({ frames: 1, drawCalls: 1, triangles: 10 })
+    engine.step(32)
+    profiler.countWork(5032)
+    expect(profiler.sample()).not.toBe(timings)
+
+    // In the middle of a frame that is counted.
+    profiler.countWork(6100)
+    expect(profiler.getLongFrames()).toEqual([])
+    profiler.stop()
+    expect(Object.getOwnPropertyDescriptors(gl)).toEqual(own)
+    expect([engine.systemListeners, engine.graphicsListeners]).toEqual([[], []])
   })
 })
 

@@ -1,5 +1,16 @@
 import type { Engine, GraphicsTiming, System } from '@ineka/engine'
-import type { GameDriver } from '@ineka/test'
+import type { DrawWork, FrameWatch, GameDriver, ModelWork, WorkReport } from '@ineka/test'
+import { countWork, watchFrames } from '@ineka/test'
+
+/** What is drawn for one frame. */
+interface Drawn {
+  drawCalls: number
+  triangles: number
+  programChanges: number
+  sentKilobytes: number
+  /** What has the most triangles, by its name. */
+  heaviest?: ModelWork[]
+}
 
 export interface PerformanceReport {
   seconds: number
@@ -11,14 +22,20 @@ export interface PerformanceReport {
     name?: string
     /** Per frame, in milliseconds, or null when the browser does not tell. */
     average: number | null
-    passes?: Record<string, number>
     note?: string
+  } & Partial<Drawn> & {
+    /** The parts of the frame that the game has named. */
+    passes?: Record<string, { milliseconds?: number } & Partial<Drawn>>
   }
   systems: {
     /** All of them, per frame, in milliseconds. */
     average: number
     slowest: Record<string, { average: number, longest: number }>
   }
+  /** Much longer than the others, the longest first, with what happened in them. */
+  longestFrames?: { milliseconds: number, afterSeconds: number, why: string[] }[]
+  /** How often the garbage collector ran, at least. */
+  collectionsPerSecond?: number
   nodeCount: number
   /** The size of the canvas, in pixels. */
   pixels?: string
@@ -26,6 +43,11 @@ export interface PerformanceReport {
 }
 
 const MAX_SYSTEMS = 12
+const MAX_MODELS = 5
+const MAX_LONG_FRAMES = 3
+/** The work is counted after the time was measured, because counting takes time too. */
+const COUNTED_FRAMES = 10
+const MAX_COUNTING = 1000
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i
 
 const round = (value: number): number => Math.round(value * 100) / 100
@@ -67,7 +89,9 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
     for (const [name, time] of timing.passes)
       passes.set(name, (passes.get(name) ?? 0) + time)
   }
-  const stops = [engine.measureSystems(measureSystem), engine.measureGraphics(measureCard, { passes: true }), engine.on('afterStep', () => {
+  const watch = watchFrames(engine)
+  const start = performance.now()
+  let stops = [engine.measureSystems(measureSystem), engine.measureGraphics(measureCard, { passes: true }), engine.on('afterStep', () => {
     // The frame that was running when the measure began is not whole.
     const now = performance.now()
     for (const entry of systems.values()) {
@@ -81,13 +105,20 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
       intervals.push(now - last)
     last = now
   })]
+  const stopMeasuring = (): void => {
+    for (const stop of [...stops, () => watch.stop()])
+      stop()
+    stops = []
+  }
 
+  let work: WorkReport | null
   try {
     await new Promise(resolve => setTimeout(resolve, seconds * 1000))
+    stopMeasuring()
+    work = await countFrames(engine)
   }
   finally {
-    for (const stop of stops)
-      stop()
+    stopMeasuring()
     if (isHeld && !engine.isDestroyed)
       driver.hold()
   }
@@ -111,16 +142,79 @@ export async function measurePerformance({ driver, seconds = 2 }: { driver: Game
     graphicsCard: {
       ...name && { name },
       average: card.count > 0 ? round(card.total / card.count) : null,
-      ...passes.size > 0 && { passes: Object.fromEntries([...passes].map(([pass, time]) => [pass, round(time / card.count)])) },
       ...note && { note },
+      ...work && describeWork(work),
+      ...describePasses(work, new Map([...passes].map(([pass, time]) => [pass, time / card.count]))),
     },
     systems: {
       average: round(slowest.reduce((total, { average }) => total + average, 0)),
       slowest: Object.fromEntries(slowest.slice(0, MAX_SYSTEMS).map(({ name, average, longest }) => [name, { average: round(average), longest: round(longest) }])),
     },
+    ...describeLongFrames(watch, start, seconds),
     nodeCount: driver.list({ limit: 0 }).total,
     ...canvas && { pixels: `${canvas.width} x ${canvas.height}` },
     ...engine.isPaused && { isPaused: true },
+  }
+}
+
+/** Counts a few frames, or none when the renderer does not use WebGL. */
+async function countFrames(engine: Engine): Promise<WorkReport | null> {
+  const counter = countWork(engine)
+  if (!counter)
+    return null
+  let stop = (): void => {}
+  await new Promise<void>((resolve) => {
+    let count = 0
+    const timeout = setTimeout(resolve, MAX_COUNTING)
+    stop = engine.on('afterStep', () => {
+      if (++count < COUNTED_FRAMES)
+        return
+      clearTimeout(timeout)
+      resolve()
+    })
+  })
+  stop()
+  const work = counter.stop()
+  return work.frames > 0 ? work : null
+}
+
+function describeWork({ drawCalls, triangles, programChanges, sentBytes }: DrawWork, models?: readonly ModelWork[]): Drawn {
+  // What is almost nothing next to the rest only makes the answer longer.
+  const heaviest = models?.filter((model, index) => index < MAX_MODELS && model.triangles > triangles / 100)
+  return {
+    drawCalls,
+    triangles,
+    programChanges,
+    sentKilobytes: Math.round(sentBytes / 1024),
+    ...heaviest?.length && { heaviest },
+  }
+}
+
+function describePasses(work: WorkReport | null, times: ReadonlyMap<string, number>): Pick<PerformanceReport['graphicsCard'], 'passes' | 'heaviest'> {
+  const counted = new Map(work?.passes.map(pass => [pass.name, pass]))
+  const names = [...new Set([...counted.keys(), ...times.keys()])]
+  if (names.every(name => name === '')) {
+    const { heaviest } = work?.passes[0] ? describeWork(work.passes[0], work.passes[0].models) : {}
+    return heaviest ? { heaviest } : {}
+  }
+  const describe = (name: string): Partial<Drawn> & { milliseconds?: number } => {
+    const [time, pass] = [times.get(name), counted.get(name)]
+    return { ...time !== undefined && { milliseconds: round(time) }, ...pass && describeWork(pass, pass.models) }
+  }
+  return { passes: Object.fromEntries(names.map(name => [name || '(outside of the passes)', describe(name)])) }
+}
+
+function describeLongFrames(watch: FrameWatch, start: number, seconds: number): Pick<PerformanceReport, 'longestFrames' | 'collectionsPerSecond'> {
+  const longest = watch.getLongest(MAX_LONG_FRAMES)
+  return {
+    ...longest.length > 0 && {
+      longestFrames: longest.map(({ duration, time, reasons }) => ({
+        milliseconds: round(duration),
+        afterSeconds: round((time - start) / 1000),
+        why: reasons.length > 0 ? [...reasons] : ['nothing that can be seen from the page: the graphics card was late, or the browser or the computer did something else'],
+      })),
+    },
+    ...watch.collectionCount > 0 && { collectionsPerSecond: round(watch.collectionCount / seconds) },
   }
 }
 

@@ -155,6 +155,19 @@ describe('the graphics timer', () => {
     expect(timings.map(timing => timing?.total)).toEqual([3])
   })
 
+  it('knows the pass that is drawn, also when nobody measures', () => {
+    const passes: string[] = []
+    const look = (): unknown => passes.push(timer.pass)
+    timer.measureFrame(() => {
+      timer.measurePass('light', () => {
+        timer.measurePass('shadows', look)
+        look()
+      })
+      look()
+    })
+    expect(passes).toEqual(['shadows', 'light', ''])
+  })
+
   it('goes on after an error in the game', () => {
     measure()
     const fail = (): void => timer.measurePass('shadows', () => {

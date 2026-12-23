@@ -37,7 +37,7 @@ If you reload with the editor closed, the game runs at its own speed with all it
 - **Debug layers**: bounds, origins, names and velocities drawn over the game, and [your own](#your-own-debug-layers).
 - **Command palette**: press **Ctrl+K** (⌘K on a Mac), even while the editor is closed, to find [your commands](#your-own-commands), the actions of the editor, and nodes by their name.
 - **Console**: what the game logs, its errors, and a command line that runs [your commands](#your-own-commands) and JavaScript. It knows `engine`, `node` and `nodes` (what is selected), `$_` (the last result), the traits of your game and everything exported by `@ineka/engine`. Suggestions show as you type: **Tab** completes, **Enter** runs the line, and the up arrow brings back the previous ones. `help` lists the commands. While it is closed, warnings and errors show for a moment over the game.
-- **Performance**: the time taken by frames, by the graphics card and by each system, behind the frame rate of the toolbar. Turn a system off to see what it costs.
+- **Performance**: the time taken by frames, by the graphics card and by each system, behind the frame rate of the toolbar. Open a pass to see what it draws and its heaviest models, and one of the longest frames to see what happened in it. Turn a system off to see what it costs.
 - **Time**: pause, advance by one step, slow down or speed up.
 
 The select tool and the debug layers need a renderer that sets `engine.context.view`, as `@ineka/pixi` does.

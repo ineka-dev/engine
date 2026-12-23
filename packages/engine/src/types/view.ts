@@ -22,6 +22,15 @@ export interface CameraView {
   rotation: number
 }
 
+/** What a renderer draws at this moment, for the tools that look at each order to the graphics card. */
+export interface DrawTrace {
+  /** The part of the frame that is being drawn, as the game has named it, or an empty text. */
+  readonly pass: string
+  /** What is being drawn, with a name that its developer knows, or an empty text. */
+  readonly object: string
+  stop: () => void
+}
+
 /**
  * How the world is shown on screen. A renderer plugin sets it as `engine.context.view`,
  * so that tools can draw over the game and find what is under the pointer.
@@ -55,6 +64,8 @@ export interface EngineView {
    * is then at the top left of the view.
    */
   setCamera: (camera: CameraView | null) => void
+  /** Follows what is drawn, until it is stopped. Only for a renderer that draws one object after the other. */
+  traceDraws?: () => DrawTrace
 }
 
 /**

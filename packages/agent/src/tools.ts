@@ -94,7 +94,7 @@ export const GAME_TOOLS: readonly Tool[] = [
   {
     name: 'game_performance',
     title: 'Measure the speed',
-    description: 'Lets the game run for a moment and measures it: frames per second, and how long each system and the graphics card take, in milliseconds. Use it before you change anything to make the game faster, and after.',
+    description: 'Lets the game run for a moment and measures it: frames per second, how long each system and the graphics card take in milliseconds, what each pass draws in one frame with its heaviest models, and what happened in the longest frames. Use it before you change anything to make the game faster, and after.',
     inputSchema: object({
       seconds: { type: 'number', minimum: 0.5, maximum: 20, description: '2 by default' },
     }),

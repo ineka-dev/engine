@@ -1,8 +1,9 @@
-import type { Bounds, CameraView, Engine, EngineView, NodeId, Point } from '@ineka/engine'
+import type { Bounds, CameraView, DrawTrace, Engine, EngineView, NodeId, Point } from '@ineka/engine'
 import type { InstancePools } from './instances'
 import type { WorldMatrices } from './matrices'
 import type { Models } from './models'
 import type { ThreeContext } from './plugin'
+import type { DrawTracer } from './trace'
 import { NO_NODE } from '@ineka/engine'
 import * as THREE from 'three'
 import { Instance } from './instances'
@@ -64,6 +65,7 @@ export class ThreeView implements EngineView {
     private readonly _models: Models,
     private readonly _pools: InstancePools,
     private readonly _matrices: WorldMatrices,
+    private readonly _tracer: DrawTracer,
   ) {
     this._copy.matrixAutoUpdate = false
   }
@@ -170,6 +172,8 @@ export class ThreeView implements EngineView {
     this._camera = camera && { x: camera.x, y: camera.y, zoom: camera.zoom, rotation: camera.rotation }
     this.applyCamera()
   }
+
+  public traceDraws = (): DrawTrace => this._tracer.start()
 
   /** Called for each frame too: the game can use another camera. */
   public applyCamera(): void {

@@ -15,14 +15,21 @@ Do not write a timer or a frame counter: they are there. Measure, change the big
 
 | What is seen | Look at |
 | --- | --- |
-| `graphicsCard` is high | Its `passes`. In 3D: shadows, reflections, `maxPixelRatio`, the number of draw calls. In 2D: filters, big transparent pictures, images that are not in one spritesheet |
+| `graphicsCard.average` is high | Its `passes`: the one with the most `milliseconds`, then its `heaviest` models. Something that nobody sees in this pass, such as the ground in a mirror, is the first thing to take out. In 2D: filters, big transparent pictures, images that are not in one spritesheet |
+| A pass has few `triangles` and many `milliseconds` | Its pixels: `maxPixelRatio`, the size of its target, lights and effects |
+| `drawCalls` is in the hundreds | What is repeated: `Instance` in 3D, one spritesheet in 2D |
+| `sentKilobytes` is in the thousands | What is sent again in each frame: large arrays with `needsUpdate`, a canvas or a video as a texture |
 | One system is high | Loops over all the pairs (use `@ineka/collision`), objects or texts created for each node, `engine.has` inside of the loop |
 | `systems.average` is low, and the frames are long | The graphics card, or a script outside of the systems: a listener, a page around the game |
-| `average` is fine and `longest` is not | A pause of the garbage collector: arrays and objects created at each step. Or something made in one go: a level, a texture |
+| `frame.average` is fine and `frame.longest` is not | `longestFrames`: each one says `why`. To catch a pause, cause it while the measure runs, with a longer `seconds` |
+| `why` names a new shader | Prepare the material while the level loads: `renderer.compileAsync(scene, camera)` |
+| `why` names the garbage collector, or `collectionsPerSecond` is above 5 | Arrays and objects created at each step. The page cannot say how long it took |
 | `graphicsCard.average` is null | The browser does not tell. Draw less for a moment, such as a smaller window: if the frames get shorter, it is the card |
 | `note` says that there is no graphics card | A browser without a window often has none. Ask the developer for the numbers of their own browser |
 
 A computer that shows 60 frames per second on a 60 Hz screen may have nothing left, or almost everything: read the milliseconds, not the frame rate.
+
+The counts come from ten frames after the measure, so they do not make the times longer. A graphics card works after the script: a heavy frame often shows as a pause a few frames later, and `why` then says what that frame has asked for.
 
 The developer sees the same in the Performance window of `@ineka/editor` (F2 in the game). To name the passes of a 3D game, use `three.measure('shadows', draw)`.
 

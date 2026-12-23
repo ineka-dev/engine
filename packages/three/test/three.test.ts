@@ -1,5 +1,6 @@
+import type { DrawTrace } from '@ineka/engine'
 import type { ThreeContext, ThreePluginOptions } from '../src'
-import { addChild, createNode, defineTrait, destroyNode, Engine, removeTrait, Transform } from '@ineka/engine'
+import { addChild, createNode, defineTrait, destroyNode, Engine, Name, removeTrait, Transform } from '@ineka/engine'
 import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineInstances, getWorldMatrix, gltfLoader, Instance, Model, pick, removeInstances, threePlugin, Transform3D } from '../src'
@@ -404,7 +405,40 @@ describe('drawing', () => {
     engine.step()
     expect(renderer.render).toHaveBeenCalledTimes(3)
     expect(profiler).toHaveBeenCalledTimes(1)
-    expect(profiler).toHaveBeenCalledWith({ total: 3, passes: new Map([['scene', 1]]) })
+    expect(profiler).toHaveBeenCalledWith({ total: 3, time: expect.any(Number), passes: new Map([['scene', 1]]) })
+  })
+
+  it('says what is being drawn to the tools that ask, and leaves the renderer alone otherwise', () => {
+    const drawn: string[] = []
+    let trace: DrawTrace | undefined
+    const renderBufferDirect = vi.fn((..._: unknown[]) => void drawn.push(`${trace?.pass}: ${trace?.object}`))
+    const renderer = { ...createRenderer(), renderBufferDirect }
+    // As WebGLRenderer does, for each mesh.
+    renderer.render = vi.fn((scene, camera) => scene.traverse(object => object instanceof THREE.Mesh && renderer.renderBufferDirect(camera, null, object.geometry, object.material, object, null)))
+    const { engine, scene } = setup({ renderer, render: (_, { renderer, scene, camera, measure }) => measure('mirror', () => renderer.render(scene, camera)) })
+    const barrel = createBox()
+    barrel.name = 'barrel'
+    createNode(engine, [Name({ value: 'Tank' }), Model({ object: new THREE.Group().add(createBox(), barrel) })])
+    defineInstances(engine, 'creature', { geometry: new THREE.BoxGeometry(), material: new THREE.MeshBasicMaterial() })
+    const hill = new THREE.Group().add(createBox())
+    hill.name = 'hill'
+    scene.add(createBox(), hill)
+
+    engine.step(0)
+    expect(renderer.renderBufferDirect).toBe(renderBufferDirect)
+    trace = engine.context.view!.traceDraws!()
+    const other = engine.context.view!.traceDraws!()
+    expect([trace.pass, trace.object]).toEqual(['', ''])
+    drawn.length = 0
+    engine.step(16)
+    expect(drawn.sort()).toEqual(['mirror: BoxGeometry', 'mirror: Tank', 'mirror: Tank/barrel', 'mirror: creature', 'mirror: hill'])
+    expect([trace.pass, trace.object]).toEqual(['', ''])
+
+    other.stop()
+    other.stop()
+    expect(renderer.renderBufferDirect).not.toBe(renderBufferDirect)
+    trace.stop()
+    expect(renderer.renderBufferDirect).toBe(renderBufferDirect)
   })
 
   it('draws with the current camera, and tells each new size once', () => {
