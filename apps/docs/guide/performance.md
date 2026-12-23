@@ -70,6 +70,8 @@ engine.measureGraphics((timing) => {
 Both return a function that stops them. Several can listen at once, so your game can measure while the editor is open. When nobody listens, the engine measures nothing.
 
 The time of the graphics card comes a few frames late, and `timing` is `null` when the browser does not tell. It is the time of the whole frame, which is cheap to measure in a released game. Add `{ passes: true }` as the second argument to fill `timing.passes` with the parts that you named with [`measure`](./three-passes#name-each-pass). Browsers round their clock, to 0.1 ms in Chrome and more in Firefox: average many frames before you compare two versions of a system.
+
+For a tool of your own, `countWork(engine)` of [`@ineka/test`](./testing) counts what each pass draws, and `watchFrames(engine)` keeps the long frames with their reasons.
 :::
 
 ## What things cost

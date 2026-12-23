@@ -79,6 +79,12 @@ attribute float aPhaseBefore;
 
 Each of your attributes gets a second one with `Before` in its name. A copy that was not there in the last frame gets its present values, so it does not move.
 
+A mesh without `before` can use the same material, but its shader then has no last frame to read. Test for it, or the mesh is blurred at random:
+
+```glsl
+bool hasBefore = instanceMatrixBefore[0].w == 0.0; // 1.0 without `before`
+```
+
 For a `Model` or another object of the scene, ask for its last `matrixWorld`:
 
 ```ts
