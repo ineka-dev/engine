@@ -1,13 +1,16 @@
 import type { Engine } from '@ineka/engine'
 import type { AdvanceOptions, GameDriver, ListOptions } from '@ineka/test'
 import type { ChatImage, ToolResult } from '../protocol'
+import type { Hints } from './hints'
 import type { Log } from './logs'
 import { destroyNode } from '@ineka/engine'
 import { seedRandom, toJson } from '@ineka/test'
+import { measurePerformance } from './performance'
 
 export interface PageGame {
   readonly driver: GameDriver
   readonly logs: readonly Log[]
+  readonly hints: Hints
 }
 
 /** How long one call can take. An agent cannot do anything else in the meantime. */
@@ -15,15 +18,18 @@ const MAX_SECONDS = 25
 const SEVERITY = ['debug', 'info', 'warn', 'error']
 
 /** Runs a tool on the game of this page. It fails with a message for the agent. */
-export async function runTool({ driver, logs }: PageGame, name: string, args: Record<string, any>): Promise<ToolResult> {
+export async function runTool({ driver, logs, hints }: PageGame, name: string, args: Record<string, any>): Promise<ToolResult> {
   const { engine } = driver
   switch (name) {
-    case 'game_status':
+    case 'game_status': {
+      const listed = hints.list(engine)
       return json({
         ...driver.summarize(),
         selected: getSelection(engine),
         errors: logs.filter(({ level }) => level === 'error').slice(-5).map(formatLog),
+        ...listed.length > 0 && { hints: listed },
       })
+    }
 
     case 'game_inspect': {
       const options: ListOptions = args
@@ -76,6 +82,9 @@ export async function runTool({ driver, logs }: PageGame, name: string, args: Re
       const value = await driver.run(args.name, ...args.args ?? [])
       return value === undefined ? { text: 'Done.' } : json(toJson(value))
     }
+
+    case 'game_performance':
+      return json(await measurePerformance({ driver, seconds: args.seconds }))
 
     case 'game_screenshot':
       return { text: 'The game as it is now.', image: takeScreenshot(engine, args.size) }

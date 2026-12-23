@@ -4,6 +4,7 @@ import type { EditorOptions } from './options'
 import { createApp } from 'vue'
 import Editor from './components/Editor.vue'
 import { isHotkey } from './components/ui/search/search.logic'
+import { trackModality } from './lib/modality'
 import { createSession, SESSION } from './session'
 import css from './styles.css?inline'
 
@@ -47,14 +48,7 @@ export function mountEditor(engine: Engine, options: EditorOptions, logs: LogCap
   shadow.append(root)
   document.body.append(host)
 
-  // The fndn/ui components note the kind of input in use on <html>, out of reach of our styles.
-  const mirrorModality = (): void => {
-    const { fndnInput, fndnFocusInput } = document.documentElement.dataset
-    Object.assign(root.dataset, { fndnInput: fndnInput ?? '', fndnFocusInput: fndnFocusInput ?? '' })
-  }
-  const modality = new MutationObserver(mirrorModality)
-  modality.observe(document.documentElement, { attributeFilter: ['data-fndn-input', 'data-fndn-focus-input'] })
-
+  const stopModality = trackModality(root)
   const session = createSession(engine, options, logs.store)
   const hotkey = options.hotkey ?? 'F2'
   const paletteHotkey = options.paletteHotkey ?? 'k'
@@ -92,7 +86,9 @@ export function mountEditor(engine: Engine, options: EditorOptions, logs: LogCap
     controller.abort()
     session.dispose()
     app.unmount()
-    modality.disconnect()
+    // For the library of the components, see `stopFocusTracking` in the Vite config.
+    window.dispatchEvent(new Event('ineka-editor-removed'))
+    stopModality()
     removeStyles()
     host.remove()
   }

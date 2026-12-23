@@ -44,6 +44,8 @@ export class Stage {
   /** The containers made by the plugin. */
   private readonly _owned = new Set<PIXI.Container>()
   private readonly _placements = new WeakMap<PIXI.Container, Placement>()
+  /** The nodes that have something new to draw since the last frame, oldest first. */
+  private readonly _new = new Set<NodeId>()
   private _frame = 0
   private _nextOrder = 1
 
@@ -52,6 +54,18 @@ export class Stage {
     this.animations = new Animations(_engine)
     this._layers = [shapeDrawing, createSpriteDrawing(_engine, this.animations), textDrawing]
       .map(drawing => ({ drawing, items: new Map() }))
+
+    const drawnTraits = [Render, Display, ...this._layers.map(({ drawing }) => drawing.trait)]
+    for (const trait of drawnTraits)
+      _engine.get(trait).onAdd(nodeId => this._new.add(nodeId))
+    const transform = _engine.get(Transform)
+    // Its number can go to another node before the next frame.
+    transform.onRemove(nodeId => void this._new.delete(nodeId))
+    // The nodes that were there before the plugin.
+    for (const nodeId of transform.activeNodes.subarray(0, transform.activeNodeCount)) {
+      if (drawnTraits.some(trait => _engine.has(nodeId, trait)))
+        this._new.add(nodeId)
+    }
 
     _engine.get(Render).onRemove((nodeId) => {
       const container = _engine.get(Render).data.container[nodeId]
@@ -84,6 +98,7 @@ export class Stage {
   /** Brings the objects up to date with the data. */
   public update(): void {
     this._frame++
+    this._addNew()
     this._updateLayers()
     this._updateDisplays()
 
@@ -170,6 +185,27 @@ export class Stage {
     const container = this._getContainer(nodeId)
     if (container && this._owned.has(container) && !this._isDrawn(nodeId))
       this._engine.get(Render).removeNode(nodeId)
+  }
+
+  /**
+   * Puts the new nodes on the stage in the order they were created, so that the last one is on top.
+   * The traits are updated one after the other: without this, all the texts would cover all the shapes.
+   */
+  private _addNew(): void {
+    if (this._new.size === 0)
+      return
+    // All of them before the first one is placed: a parent can be younger than its child.
+    const nodes = [...this._new]
+    this._new.clear()
+    for (const nodeId of nodes) {
+      if (this._isDrawn(nodeId))
+        this._ensureContainer(nodeId)
+    }
+    this._new.clear()
+    for (const nodeId of nodes) {
+      if (this._getContainer(nodeId))
+        this._place(nodeId)
+    }
   }
 
   private _updateLayers(): void {

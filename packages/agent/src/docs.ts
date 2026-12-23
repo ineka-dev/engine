@@ -49,7 +49,8 @@ export function askDocs(docs: ReadonlyMap<string, string>, { query, page }: { qu
 
 export function searchDocs(docs: ReadonlyMap<string, string>, query: string): Section[] {
   const words = [...new Set(getWords(query))]
-  const sections = [...docs].flatMap(([page, text]) => splitSections(page, text))
+  // The guides explain the examples, and link to them.
+  const sections = [...docs].filter(([page]) => !page.startsWith('example-')).flatMap(([page, text]) => splitSections(page, text))
   // A word that is everywhere says little.
   const weights = words.map((word) => {
     const count = sections.filter(({ text }) => countWord(text, word) > 0).length

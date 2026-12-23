@@ -109,6 +109,11 @@ export function pickNode(engine: Engine, x: number, y: number, tolerance: number
   if (!view)
     return NO_NODE
 
+  // A 3D renderer knows what is in front: rectangles cover each other too much there.
+  const seen = view.pick?.(x, y) ?? NO_NODE
+  if (seen !== NO_NODE)
+    return seen
+
   const nodes = engine.query(Transform)
   const { data } = engine.get(Transform)
   let picked = NO_NODE

@@ -1,5 +1,6 @@
 import type { NodeId, Point } from '@ineka/engine'
 import type { Howl } from 'howler'
+import type { HowlSound } from './howl'
 import type { Mixer } from './Mixer'
 import { NO_NODE } from '@ineka/engine'
 import { Audio } from './Audio'
@@ -59,6 +60,8 @@ function round(value: number): number {
 
 /** One sound being played: what it should be, and what howler was last told. */
 export class Voice implements PlayingSound {
+  /** What the methods of the `Howl` need, to only change this sound. */
+  public readonly id: number
   public volume: number
   public rate: number
   public loop: boolean
@@ -87,9 +90,9 @@ export class Voice implements PlayingSound {
   private readonly _howlRate: number
   private readonly _howlLoop: boolean
 
-  private _sentVolume: number
-  private _sentRate: number
-  private _sentLoop: boolean
+  private _sentVolume: number = 1
+  private _sentRate: number = 1
+  private _sentLoop: boolean = false
   /** Null as long as howler does not have to pan this sound. */
   private _sentPan: number | null = null
   private _sentPaused: boolean = false
@@ -97,8 +100,8 @@ export class Voice implements PlayingSound {
   constructor(
     private readonly _mixer: Mixer,
     public readonly howl: Howl,
-    /** What `Howl.play` has returned. */
-    public readonly id: number,
+    /** One that does not play yet, see {@link start}. */
+    private readonly _sound: HowlSound,
     options: PlaySoundOptions,
     /** The node whose `Audio` trait gives the values, or `NO_NODE`. */
     public readonly nodeId: NodeId = NO_NODE,
@@ -115,9 +118,16 @@ export class Voice implements PlayingSound {
     if (fade > 0)
       this._fadeSpeed = 1 / fade
 
-    this._howlVolume = this._sentVolume = howl.volume(id) as number
-    this._howlRate = this._sentRate = howl.rate(id)
-    this._howlLoop = this._sentLoop = howl.loop(id)
+    const id = this.id = _sound._id
+    this._howlVolume = _sound._volume
+    this._howlRate = _sound._rate
+    this._howlLoop = _sound._loop
+
+    this._readTrait()
+    const heard = _mixer.hear(this)
+    this._prepare(heard)
+    if (heard)
+      howl.stereo(this._sentPan = round(heard.pan), id)
 
     howl.on('play', this._onPlay, id)
     howl.on('end', this._onEnd, id)
@@ -125,10 +135,15 @@ export class Voice implements PlayingSound {
     howl.on('playerror', this._end, id)
     // It has no sound ID: it is about the file.
     howl.on('loaderror', this._end)
+  }
 
-    this._readTrait()
-    // At once and not on the next frame, or the start would be heard with the wrong values.
-    this._send()
+  /** Returns false when howler cannot play it. */
+  public start(): boolean {
+    if (this.howl.play(this.id) != null)
+      return true
+    this._isStarting = false
+    this._end()
+    return false
   }
 
   public get isPaused(): boolean {
@@ -187,8 +202,11 @@ export class Voice implements PlayingSound {
       this._end()
       return
     }
-    if (this._isStarting)
+    if (this._isStarting) {
+      if (this._isWaiting)
+        this._prepare(this._mixer.hear(this))
       return
+    }
 
     if (this.isPaused !== this._sentPaused) {
       this._sentPaused = this.isPaused
@@ -197,12 +215,19 @@ export class Voice implements PlayingSound {
       }
       else {
         this._isStarting = true
+        this._prepare(this._mixer.hear(this))
         if (this.howl.play(this.id) == null)
           this._end()
         return
       }
     }
     this._send()
+  }
+
+  /** Whether howler will start it later: it waits for its file, or for a click. */
+  private get _isWaiting(): boolean {
+    // After an error, howler can already use it for something else, with another ID.
+    return this._isStarting && this._sound._id === this.id && !this.howl.playing(this.id)
   }
 
   private _readTrait(): void {
@@ -215,6 +240,17 @@ export class Voice implements PlayingSound {
     this.group = data.group[this.nodeId]
     this.range = data.range[this.nodeId]
     this.ignorePause = Boolean(data.ignorePause[this.nodeId])
+  }
+
+  /**
+   * Sets what a sound that does not play yet will start with. It is written and not told: howler would
+   * put it in a queue that can wait until after the start.
+   */
+  private _prepare(heard: { volume: number } | null): void {
+    // Howler starts it even when it was paused in the meantime: it is then paused as soon as it plays.
+    this._sentVolume = this._sound._volume = this.isPaused ? 0 : this._getVolume(heard)
+    this._sentRate = this._sound._rate = this._getRate()
+    this._sentLoop = this._sound._loop = this._howlLoop || this.loop
   }
 
   private _send(): void {
@@ -230,14 +266,22 @@ export class Voice implements PlayingSound {
     if (pan !== this._sentPan && (heard || this._sentPan !== null))
       howl.stereo(this._sentPan = pan, id)
 
-    const rate = clamp(this._howlRate * this.rate, MIN_RATE, MAX_RATE)
+    const rate = this._getRate()
     if (rate !== this._sentRate)
       howl.rate(this._sentRate = rate, id)
 
-    const gain = this._mixer.getGain(this.group) * this._fade * (heard ? heard.volume : 1)
-    const volume = round(clamp(this._howlVolume * clamp(this.volume, 0, 1) * gain, 0, 1))
+    const volume = this._getVolume(heard)
     if (volume !== this._sentVolume)
       howl.volume(this._sentVolume = volume, id)
+  }
+
+  private _getRate(): number {
+    return clamp(this._howlRate * this.rate, MIN_RATE, MAX_RATE)
+  }
+
+  private _getVolume(heard: { volume: number } | null): number {
+    const gain = this._mixer.getGain(this.group) * this._fade * (heard ? heard.volume : 1)
+    return round(clamp(this._howlVolume * clamp(this.volume, 0, 1) * gain, 0, 1))
   }
 
   private readonly _onPlay = (): void => {
@@ -275,6 +319,9 @@ export class Voice implements PlayingSound {
     const { howl, id } = this
     if (!this._isStarting)
       howl.off('play', this._onPlay, id)
+    // Howler may start it anyway, and `_onPlay` then stops it.
+    else if (this._isWaiting)
+      this._sound._volume = 0
     howl.off('end', this._onEnd, id)
     howl.off('stop', this._end, id)
     howl.off('playerror', this._end, id)

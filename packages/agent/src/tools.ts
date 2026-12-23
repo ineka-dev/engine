@@ -20,7 +20,7 @@ export const GAME_TOOLS: readonly Tool[] = [
   {
     name: 'game_status',
     title: 'Look at the whole game',
-    description: 'The running game at a glance: scene, how many nodes have each name and trait, systems in order, actions and their controls, commands, what the developer has selected in the editor, recent errors, and silent mistakes such as a trait without its plugin. Start here.',
+    description: 'The running game at a glance: scene, how many nodes have each name and trait, systems in order, actions and their controls, commands, what the developer has selected in the editor, recent errors, silent mistakes such as a trait without its plugin, and what the project could use. Start here.',
     inputSchema: object({}),
     isReadOnly: true,
   },
@@ -92,6 +92,15 @@ export const GAME_TOOLS: readonly Tool[] = [
     isReadOnly: true,
   },
   {
+    name: 'game_performance',
+    title: 'Measure the speed',
+    description: 'Lets the game run for a moment and measures it: frames per second, and how long each system and the graphics card take, in milliseconds. Use it before you change anything to make the game faster, and after.',
+    inputSchema: object({
+      seconds: { type: 'number', minimum: 0.5, maximum: 20, description: '2 by default' },
+    }),
+    isReadOnly: false,
+  },
+  {
     name: 'game_logs',
     title: 'Read the console',
     description: 'The last messages of the console of the page, with the errors.',
@@ -106,7 +115,7 @@ export const GAME_TOOLS: readonly Tool[] = [
 export const DOCS_TOOL: Tool = {
   name: 'ineka_docs',
   title: 'Read the documentation of Ineka',
-  description: 'The guides of the installed version of Ineka. A few words find the sections about them, and `page` gives a whole guide. Without anything, the list of guides. It works without a running game.',
+  description: 'The guides of the installed version of Ineka. A few words find the sections about them, and `page` gives a whole guide, or the code of an example. Without anything, the list. It works without a running game.',
   inputSchema: object({
     query: { type: 'string', description: 'What to look for, such as `one-way platform` or `raycast`' },
     page: { type: 'string', description: 'The name of a guide, such as `physics`' },

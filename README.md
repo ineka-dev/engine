@@ -19,7 +19,7 @@
 
 Ineka is a **small and customizable** game engine made as **a passion project** to learn more about game and web development.
 
-This project uses a blazingly fast **Data-Oriented Graph** and **Trait Sparse Sets** instead of a traditional Object-Oriented ECS, while still providing a highly composable Developer Experience.
+You describe the things in your game with small pieces of data, called **traits**, and write **systems** that work on all the things that share them. An editor opens on top of the running game, and your released game does not contain it.
 
 I prefer to warn you that this project was **made for personal use** but nothing is stopping you from using it or contributing.
 
@@ -28,6 +28,12 @@ I prefer to warn you that this project was **made for personal use** but nothing
 Install the engine, and the packages that your game needs:
 ```bash
 npm install @ineka/engine @ineka/pixi pixi.js
+```
+
+Add the editor, and the package that lets coding agents play your game. A release contains neither of them:
+```bash
+npm install @ineka/editor
+npm install -D @ineka/agent
 ```
 
 Then use a bundler like [Vite](https://vite.dev/) to run and build your game. The [installation guide](https://ineka-dev.github.io/engine/guide/installation) has a complete setup.
@@ -42,6 +48,7 @@ This concept aims to **reduce bloat** and offer **a large panel of customization
 | --- | --- |
 | [`@ineka/engine`](./packages/engine) | The graph, the traits, the systems and the game loop |
 | [`@ineka/pixi`](./packages/pixi) | Rendering with [PixiJS](https://pixijs.com) |
+| [`@ineka/three`](./packages/three) | Rendering in 3D with [three.js](https://threejs.org) |
 | [`@ineka/camera`](./packages/camera) | A camera that follows, zooms and shakes |
 | [`@ineka/howler`](./packages/howler) | Sound with [howler.js](https://howlerjs.com) |
 | [`@ineka/keyboard`](./packages/keyboard) | Keyboard input |

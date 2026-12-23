@@ -1,4 +1,4 @@
-import type { Engine, System } from '@ineka/engine'
+import type { Engine, GraphicsTiming, System } from '@ineka/engine'
 
 const HISTORY = 120
 
@@ -10,15 +10,24 @@ export interface SystemTiming {
   peak: number
 }
 
-/** Measures frames and systems, from `start` to `stop`. */
+/** What the graphics card did, on average per frame, in milliseconds. */
+export interface GraphicsSample {
+  average: number
+  passes: { name: string, average: number }[]
+}
+
+/** Measures frames, systems and the graphics card, from `start` to `stop`. */
 export class Profiler {
   /** The duration of the last frames in milliseconds, oldest first. */
   public frames: number[] = []
+  /** Undefined while nothing is known, and null when the browser does not tell. */
+  public graphics: GraphicsSample | null | undefined
 
   private _frameCount = 0
   private _totals = new Map<System, { total: number, current: number, peak: number }>()
   private _timings: SystemTiming[] = []
   private _last: number | null = null
+  private _graphics = { count: 0, total: 0, passes: new Map<string, number>() }
 
   constructor(private readonly _engine: Engine) {}
 
@@ -30,11 +39,14 @@ export class Profiler {
         this._totals.set(system, entry = { total: 0, current: 0, peak: 0 })
       entry.current += duration
     }
+    this.graphics = undefined
+    this._engine.graphicsProfiler = this._onGraphics
     this._engine.on('afterStep', this._onFrame)
   }
 
   public stop(): void {
     this._engine.profiler = null
+    this._engine.graphicsProfiler = null
     this._engine.off('afterStep', this._onFrame)
   }
 
@@ -44,8 +56,9 @@ export class Profiler {
     return 1000 * this.frames.length / this.frames.reduce((sum, frame) => sum + frame, 0)
   }
 
-  /** The timings since the last call. */
+  /** The timings since the last call. It also updates `graphics`. */
   public sample(): SystemTiming[] {
+    this._sampleGraphics()
     if (this._frameCount === 0)
       return this._timings
     this._timings = this._engine.systems.map((system) => {
@@ -55,6 +68,27 @@ export class Profiler {
     this._totals.clear()
     this._frameCount = 0
     return this._timings
+  }
+
+  private _sampleGraphics(): void {
+    const { count, total, passes } = this._graphics
+    // The results come late when the card is slow: the previous ones stay in the meantime.
+    if (count === 0)
+      return
+    this.graphics = { average: total / count, passes: Array.from(passes, ([name, time]) => ({ name, average: time / count })) }
+    this._graphics = { count: 0, total: 0, passes: new Map() }
+  }
+
+  private _onGraphics = (timing: GraphicsTiming | null): void => {
+    if (!timing) {
+      this.graphics = null
+      return
+    }
+    const sum = this._graphics
+    sum.count++
+    sum.total += timing.total
+    for (const [name, time] of timing.passes)
+      sum.passes.set(name, (sum.passes.get(name) ?? 0) + time)
   }
 
   private _onFrame = (): void => {

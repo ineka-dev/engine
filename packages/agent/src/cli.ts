@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { PERMISSION_TOOL } from './chat/claude'
 import { askDocs, readDocs } from './docs'
-import { init } from './init'
+import { getNextSteps, init } from './init'
 import { createMcpServer, serveLines } from './mcp'
 import { callServer } from './server/call'
 import { findServer, listServers } from './server/registry'
@@ -81,7 +81,9 @@ async function main([command, input, ...rest]: string[]): Promise<void> {
   if (command === 'init') {
     const done = init(process.cwd())
     console.log(done.join('\n') || 'Everything is up to date.')
-    console.log('\nAdd inekaAgent() from @ineka/agent to the plugins of vite.config.ts if it is not there yet.')
+    const steps = getNextSteps(process.cwd())
+    if (steps.length > 0)
+      console.log(`\n${steps.join('\n')}`)
     return
   }
 

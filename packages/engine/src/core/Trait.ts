@@ -3,7 +3,7 @@ import type { Engine } from './Engine'
 import type { Column, NumberField } from './fields'
 import { EngineError } from '../errors/EngineError'
 import { NO_NODE } from '../types/node'
-import { cloneDefault, createColumn } from './fields'
+import { cloneDefault, createColumn, isDecimal } from './fields'
 
 export type TraitDataSchema = Record<string, any>
 
@@ -44,7 +44,7 @@ export interface TraitEditorHints {
   fields?: Record<string, FieldEditorHint>
 }
 
-export interface TraitConfig {
+export interface TraitConfig<T extends TraitDataSchema = any> {
   /** A stable name, used by tools and to identify the trait in saved data. */
   name?: string
   /** Traits a node must already have. */
@@ -56,10 +56,23 @@ export interface TraitConfig {
    * a trait that only makes sense while the game runs.
    */
   transient?: true | string[]
+  /**
+   * The number fields that `fixed-step` systems change little by little, and that must look smooth.
+   * As for `Transform`, they hold a value between the last two steps during the `render` phase.
+   *
+   * @example
+   * ```ts
+   * const Turret = defineTrait({ angle: 0, recoil: 0 }, { interpolate: { angle: 'angle', recoil: 'number' } })
+   * ```
+   */
+  interpolate?: { [K in keyof T]?: FieldInterpolation }
   /** The ID of the plugin that gives it an effect: tools can tell when it is not installed. */
   plugin?: string
   editor?: TraitEditorHints
 }
+
+/** How a field goes from one value to the next: straight, or the short way around for an angle in radians. */
+export type FieldInterpolation = 'number' | 'angle'
 
 let nextTraitId = 0
 const traitsByName = new Map<string, TraitDefinition<any>>()
@@ -87,6 +100,7 @@ export interface TraitDefinition<T extends TraitDataSchema> {
   readonly requires: readonly TraitDefinition<any>[]
   readonly autoAdd: readonly TraitDefinition<any>[]
   readonly transient: true | readonly string[]
+  readonly interpolate?: Readonly<Record<string, FieldInterpolation>>
   readonly plugin?: string
   readonly editor?: TraitEditorHints
   /** Factory function to attach the trait to a node during creation */
@@ -121,7 +135,7 @@ export interface TraitDefinition<T extends TraitDataSchema> {
  */
 export function defineTrait<T extends TraitDataSchema>(
   schema: T,
-  config: TraitConfig = {},
+  config: TraitConfig<NoInfer<T>> = {},
 ): TraitDefinition<T> {
   const id = nextTraitId++
 
@@ -130,15 +144,22 @@ export function defineTrait<T extends TraitDataSchema>(
     return Object.assign(initializer, { def, initial })
   }) as TraitDefinition<T>
 
+  const columns = Object.entries(schema).map(([key, value]) => createColumn(key, value))
+  for (const key of Object.keys(config.interpolate ?? {})) {
+    if (!isDecimal(schema[key]))
+      throw new TypeError(`Cannot interpolate ${key} in ${config.name ?? `trait ${id}`}: only number and f64() fields can be`)
+  }
+
   // `name` is read-only on functions, so it has to be defined and not assigned.
   Object.defineProperties(def, {
     id: { value: id },
     name: { value: config.name ?? `Trait ${id}` },
     schema: { value: schema },
-    columns: { value: Object.entries(schema).map(([key, value]) => createColumn(key, value)) },
+    columns: { value: columns },
     requires: { value: config.requires ?? [] },
     autoAdd: { value: config.autoAdd ?? [] },
     transient: { value: config.transient ?? [] },
+    interpolate: { value: config.interpolate },
     plugin: { value: config.plugin },
     editor: { value: config.editor },
   })

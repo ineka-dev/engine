@@ -14,6 +14,7 @@
     "docs:build": "typedoc && turbo run build --filter=@ineka/docs",
     "example:dev": "turbo run dev --filter=@ineka/example...",
     "example:build": "turbo run build --filter=@ineka/example",
+    "snapshot": "node scripts/snapshot.mjs",
     "release:publish": "turbo run build && changeset publish",
     "release:version": "changeset version"
   },

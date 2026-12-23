@@ -31,6 +31,11 @@ Try them in the example game:
 pnpm example:dev
 ```
 
+Or in a game of your own, in another folder. Name the packages the first time:
+```bash
+pnpm snapshot ../my-game engine pixi
+```
+
 Run the linter, the type checks and the tests:
 
 ```bash

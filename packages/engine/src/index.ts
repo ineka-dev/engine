@@ -22,6 +22,8 @@ export { EventEmitter } from './core/EventEmitter'
 export { f64, i32, nodeRef } from './core/fields'
 export type { Column, NumberField } from './core/fields'
 export { Graph } from './core/Graph'
+export { GraphicsTimer } from './core/GraphicsTimer'
+export type { GraphicsProfiler, GraphicsTiming } from './core/GraphicsTimer'
 export { InputState } from './core/InputState'
 export type { InputStateOptions } from './core/InputState'
 export { findSimilarName } from './core/names'
@@ -33,6 +35,7 @@ export { defineTrait, findTrait, TraitInstance } from './core/Trait'
 
 export type {
   FieldEditorHint,
+  FieldInterpolation,
   TraitArrays,
   TraitConfig,
   TraitDataSchema,

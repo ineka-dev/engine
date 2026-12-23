@@ -4,6 +4,7 @@ import type { InputDevice } from '../types/input'
 import type { NodeId } from '../types/node'
 import type { EngineOptions } from '../types/options'
 import type { DebugLayer, EngineView } from '../types/view'
+import type { GraphicsProfiler } from './GraphicsTimer'
 import type { System, SystemFunction, SystemOptions, SystemPhase, SystemProfiler } from './System'
 import type { TraitDataSchema, TraitDefinition } from './Trait'
 import { EngineError } from '../errors/EngineError'
@@ -119,6 +120,11 @@ export class Engine extends EventEmitter<EngineEvents> {
 
   /** Set it to measure systems. When it is null, nothing is measured. */
   public profiler: SystemProfiler | null = null
+  /**
+   * Set it to measure how long the graphics card works on each frame. When it is null, nothing is
+   * measured. The renderer calls it, a few frames later.
+   */
+  public graphicsProfiler: GraphicsProfiler | null = null
 
   private _hooks: NonNullable<EngineOptions['hooks']>
   private _systems: Record<SystemPhase, readonly System[]> = { 'input': [], 'fixed-step': [], 'step': [], 'transform': [], 'render': [] }
@@ -336,6 +342,13 @@ export class Engine extends EventEmitter<EngineEvents> {
         this.signatures.push(new Uint32Array(this.graph.maxNodes))
       instance = new TraitInstance<any>(this, def)
       this._traits.set(def.id, instance)
+      if (def.interpolate && this._interpolation) {
+        // It stays when the plugin that uses the trait first is removed.
+        const cleanups = this._cleanups
+        this._cleanups = null
+        this._interpolation.follow(instance)
+        this._cleanups = cleanups
+      }
     }
     return instance as TraitInstance<T>
   }
@@ -541,6 +554,7 @@ export class Engine extends EventEmitter<EngineEvents> {
     this._queriesByTrait.clear()
     this._traits.clear()
     this.profiler = null
+    this.graphicsProfiler = null
     this.clear()
   }
 

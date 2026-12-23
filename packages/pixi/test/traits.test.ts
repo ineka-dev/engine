@@ -221,6 +221,34 @@ it('orders nodes by z, then by age', () => {
   expect(order().at(-1)).toBe(nodes[0])
 })
 
+it('draws the nodes of one frame in the order they were created, whatever they draw', () => {
+  const { engine, assets, frame, app } = setup()
+  assets.set('sky', createTexture())
+  const container = new PIXI.Container()
+  const createAll = (): NodeId[] => [
+    createNode(engine, [Transform(), Sprite({ texture: 'sky' })]),
+    createNode(engine, [Transform(), Text({ text: 'Score' })]),
+    createNode(engine, [Transform(), Shape()]),
+    createNode(engine, [Transform(), Render({ container })]),
+    createNode(engine, [Transform(), Sprite({ texture: 'sky' }), Display()]),
+  ]
+  const getOrder = (nodes: NodeId[]): number[] => {
+    const drawn = getDrawn(engine.context.pixi!.world)
+    return nodes.map(node => drawn.indexOf(getContainer(engine, node)!))
+  }
+  // The first node leaves its number to the last one.
+  destroyNode(engine, createNode(engine, [Transform(), Shape()]))
+  const nodes = createAll()
+  frame()
+  expect(getOrder(nodes)).toEqual([0, 1, 2, 3, 4])
+
+  // Also for the nodes that were there before the plugin.
+  engine.uninstall('pixi')
+  engine.use(pixiPlugin({ app }))
+  frame()
+  expect(getOrder(nodes)).toEqual([0, 1, 2, 3, 4])
+})
+
 it('gives the z of a graphics to the children drawn next to it, on the first frame', () => {
   const { engine, frame } = setup()
   const [body, hat, tree] = [new PIXI.Graphics(), new PIXI.Graphics(), new PIXI.Graphics()]

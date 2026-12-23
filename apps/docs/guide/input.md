@@ -1,6 +1,18 @@
+---
+description: Keyboard, gamepad, mouse and touch, and named actions that players can change
+---
+
 # Input
 
-Each device is a separate package. Install the ones your game needs:
+Input is what the player does with a keyboard, a gamepad, a mouse or a finger. You can read each device from your systems, or name your actions once, such as "jump", and let the player choose the controls.
+
+<Example name="input" region="rebind" keys="Space jumps. Click the button, then press another key" touch="Space KeyJ" />
+
+Each device is a package. Install the ones your game needs:
+
+```bash
+npm install @ineka/keyboard
+```
 
 | Package | For |
 | --- | --- |
@@ -9,21 +21,22 @@ Each device is a separate package. Install the ones your game needs:
 | `@ineka/pointer` | The mouse, touch and pens |
 | `@ineka/actions` | Named actions over all of them, that the player can change |
 
-For a small game, read the devices directly. When the same action has several controls, or when the player can choose them, use [actions](#actions).
+Read a device directly for a prototype or a game with one control. Use [actions](#actions) as soon as "jump" has two buttons, or if you plan a menu to change the keys.
 
----
-
-## 1. Down, Pressed, Released
+## Down, pressed or released
 
 All devices answer the same three questions:
 
-- **Down**: is it held now? For a move, or a shot that repeats.
-- **Pressed**: did it just go down? For a jump, or a menu.
-- **Released**: did it just go up? For a shot that is charged.
+| Question | Meaning | Good for |
+| --- | --- | --- |
+| Down | Is it held now? | A move, a shot that repeats |
+| Pressed | Did it go down since the last time? | A jump, a menu |
+| Released | Did it go up since the last time? | A charged shot |
 
-You can ask them in any system. A press is seen by **exactly one** `fixed-step` and by **exactly one** frame, on a slow or a fast screen, even if the key goes up before the next frame.
+You can ask in any system. One `fixed-step` and one frame see each press, on a slow or a fast screen.
 
-`fixed-step` and `step` systems stop while the engine is paused, but devices are still read. To close a pause menu, use an `input` system that runs after the device (or after `actions`):
+::: tip Read the keys of a pause menu in the input phase
+`fixed-step` and `step` systems stop while the engine is paused, so they cannot see the key that resumes the game. Put this system in the `input` phase, after the device:
 
 ```ts
 engine.addSystem('input', () => {
@@ -36,9 +49,25 @@ engine.addSystem('input', () => {
 }, { name: 'pause', after: 'keyboard' })
 ```
 
----
+With actions, write `after: 'actions'`. [Menus and pause](./menus) builds the rest.
+:::
 
-## 2. Keyboard
+::: details Why a press is never lost, and never seen twice
+A screen of 144 Hz draws two or three frames for one fixed step, and a screen of 30 Hz draws one frame for two steps. With a single "pressed in this frame" flag, `fixed-step` would lose jumps on the first one and jump twice on the second.
+
+Each device keeps two views of its buttons, one for the frames and one for `fixed-step`. The `input` phase, at the start of a frame, moves the new events to the first view and copies them in a list. The next fixed step takes everything from that list. `isKeyPressed` looks at `engine.phase` to choose the view.
+
+| Situation | What your systems see |
+| --- | --- |
+| A tap shorter than a frame | Down, pressed and released, in the same frame |
+| Three frames before a fixed step | The press waits for this step |
+| Two fixed steps in one frame | The press is in the first one |
+| The game is paused | The frames see the press. The steps do not get it later |
+
+Your own device gets all this with `InputState`. Source: [`InputState.ts`](https://github.com/ineka-dev/engine/blob/main/packages/engine/src/core/InputState.ts).
+:::
+
+## Read the keyboard
 
 ```ts
 import { isKeyDown, isKeyPressed, keyboardPlugin } from '@ineka/keyboard'
@@ -54,32 +83,39 @@ engine.addSystem('fixed-step', (engine, delta) => {
 }, { name: 'player' })
 ```
 
-- A key is a **place** on the keyboard, not a letter. `W`, `A`, `S` and `D` are always together, also on a French keyboard, where they write Z, Q, S and D.
-- `SHIFT`, `CONTROL`, `ALT` and `META` are either side. Add `_LEFT` or `_RIGHT` for only one.
-- `preventDefault: true` stops the arrows and Space from scrolling the page. Give a list to choose the keys: `['SPACE', 'TAB']`.
-- Keys typed in a form field are ignored. When the page loses the focus, all keys are released.
+`preventDefault: true` stops the arrows and Space from scrolling the page. Give a list to choose the keys: `['SPACE', 'TAB']`.
 
----
+- **A key is a place on the keyboard.** `W`, `A`, `S` and `D` stay together on a French keyboard, where they write Z, Q, S and D.
+- **`SHIFT`, `CONTROL`, `ALT` and `META` mean either side.** Add `_LEFT` or `_RIGHT` for only one.
+- **There are two rows of digits.** Write `isKeyPressed(engine, '1')` for the 1 above the letters, and `'NUMPAD_1'` for the one on the numeric keypad.
+- **Keys typed in a form field do not reach the game.** When the page loses the focus, the plugin releases all the keys.
 
-## 3. Gamepad
+[Move a player](./movement) turns these keys into a character.
+
+## Read a gamepad
 
 ```ts
-import { gamepadPlugin, getAxis, getTrigger, isPadPressed, vibratePad } from '@ineka/gamepad'
+import { gamepadPlugin, getAxis, getTrigger, isPadPressed } from '@ineka/gamepad'
 
 engine.use(gamepadPlugin())
 
 engine.addSystem('fixed-step', (engine, delta) => {
-  const { data } = engine.get(Transform)
   const speed = 200 + getTrigger(engine, 'RT') * 200
-  data.x[player] += getAxis(engine, 'LEFT_X') * speed * delta
+  engine.get(Transform).data.x[player] += getAxis(engine, 'LEFT_X') * speed * delta
   if (isPadPressed(engine, 'A'))
-    vibratePad(engine, { duration: 100 })
+    jump(player)
 }, { name: 'player' })
 ```
 
-The names of the buttons are the ones of an Xbox controller. Left and up are negative on a stick. A direction of a stick is also a button, which is useful in a menu: `isPadPressed(engine, 'LEFT_Y-')` is up.
+The buttons have the names of an Xbox controller, and `A` is the bottom one on every gamepad. `getAxis` goes from -1 to 1, with left and up negative. `getTrigger` goes from 0 to 1.
 
-A stick rarely rests exactly at 0. Below the `deadzone` (0.15 by default) it counts as 0, and its values start from 0 after it.
+A direction of a stick is also a button, which helps in a menu: `isPadPressed(engine, 'LEFT_Y-')` is up. `vibratePad(engine, { duration: 100 })` makes the gamepad vibrate.
+
+A stick rarely rests at 0. The `deadzone` is how far the player has to push it before it counts: 0.15 by default. Change it with `gamepadPlugin({ deadzone: 0.2 })`.
+
+::: warning The gamepad is plugged in, but nothing happens
+Browsers only show a gamepad once the player has pressed a button on it. Write "Press a button" on your title screen. In an iframe of another site, the iframe also needs `allow="gamepad"`.
+:::
 
 ### Several players
 
@@ -94,11 +130,9 @@ for (const pad of getPads(engine)) {
 engine.on('gamepadDisconnected', () => engine.pause())
 ```
 
-Browsers only show a gamepad once the player has pressed a button on it.
+## Follow the mouse or a finger
 
----
-
-## 4. Mouse and Touch
+A pointer is a mouse, a pen or a finger over the game. `getPointer` returns `null` when there is none, which is most of the time on a phone:
 
 ```ts
 import { getPointer, isPointerPressed, pointerPlugin } from '@ineka/pointer'
@@ -107,39 +141,34 @@ engine.use(pointerPlugin())
 
 engine.addSystem('step', (engine) => {
   const pointer = getPointer(engine)
-  if (!pointer)
-    return // Nothing is over the game
-
-  const { x, y } = pointer.world
-  aimAt(turret, x, y)
-  if (isPointerPressed(engine))
-    shoot(turret)
-}, { name: 'aim' })
+  if (pointer && isPointerPressed(engine))
+    createTarget(engine, pointer.world.x, pointer.world.y)
+}, { name: 'pointer' })
 ```
 
-A pointer has two positions:
+- `pointer.world` is a place in the world, like a `Transform`. It follows the [camera](./camera), even when the mouse does not move.
+- `pointer.view` is a place on the screen of the game. Use it for what does not move with the camera, such as a joystick.
 
-- `pointer.world` is in the world, like a `Transform`. It follows the camera, even when the mouse does not move.
-- `pointer.view` is on the screen of the game. Use it for what does not move with the camera.
+A finger holds the `LEFT` button, which is the default. The other ones are `RIGHT`, `MIDDLE`, `BACK` and `FORWARD`. To use the right button, install `pointerPlugin({ blockContextMenu: true })`, or the browser opens its menu.
 
-A finger holds the `LEFT` button. The other ones are `RIGHT`, `MIDDLE`, `BACK` and `FORWARD`. To use the right button, install the plugin with `blockContextMenu: true`.
+### Click on a node
 
-### A button
+`isNodeClicked` is true when the left button goes down, then up, on the same node. `isPointerOver` tells you when to light it up:
 
 ```ts
 engine.addSystem('step', (engine) => {
-  const { container } = engine.get(Render).data
-  container[playButton]!.alpha = isPointerOver(engine, playButton) ? 1 : 0.8
+  const { alpha } = engine.get(Display).data
+  alpha[playButton] = isPointerOver(engine, playButton) ? 1 : 0.8
   if (isNodeClicked(engine, playButton))
     startGame()
 }, { name: 'play button' })
 ```
 
-Both use the rectangle around what the node draws. If two nodes overlap, both are clicked.
+Both use the rectangle around what the node draws, without its children. If two nodes overlap, one click counts for both, but a hidden node gets none. To test the exact shape of a node that has a `Collider`, use [`queryPoint`](./collision#find-what-is-around).
 
-### Several fingers
+### Use several fingers
 
-`getPointers` gives all of them. Here, a finger on the left half moves the player, while another one shoots:
+`getPointers` gives all of them. Here, a finger on the left half moves the player while another one shoots:
 
 ```ts
 for (const pointer of getPointers(engine)) {
@@ -151,17 +180,19 @@ for (const pointer of getPointers(engine)) {
 }
 ```
 
-`pointer.id` stays the same until the finger is lifted.
+`pointer.id` stays the same until the player lifts the finger.
 
-### The wheel
+### Read the wheel
 
-`getWheel(engine)` is how far the wheel has just turned: about 100 for a notch, positive downwards. Use `preventScroll: true` to keep the page still.
+`getWheel(engine)` is how far the wheel has turned since the last time: about 100 for a notch, positive downwards. Install `pointerPlugin({ preventScroll: true })` to keep the page still.
 
----
+## Name your actions {#actions}
 
-## 5. Actions {#actions}
+With `@ineka/actions`, your game asks for a jump, and a list says which controls make one. You can then support a second device without touching your systems.
 
-With actions, the game asks for a *jump*, not for the Space key:
+```bash
+npm install @ineka/actions
+```
 
 ```ts
 import { actionsPlugin, defineActions, getActionVector, isActionPressed } from '@ineka/actions'
@@ -191,11 +222,14 @@ engine.addSystem('fixed-step', (engine, delta) => {
 }, { name: 'player' })
 ```
 
-A list makes a **button**. Read it with `isActionDown`, `isActionPressed`, `isActionReleased`, and `getActionValue` for a trigger. Directions make a **vector**. Read it with `getActionVector`: a diagonal is not faster.
+| You write | You get | Read it with |
+| --- | --- | --- |
+| A list | A button | `isActionDown`, `isActionPressed`, `isActionReleased`, or `getActionValue` for a trigger |
+| Directions | A vector | `getActionVector`. A diagonal is not faster than a straight line |
 
-An action is pressed once, even when two controls hold it. It is released when the last one is.
+An action is pressed once, even when two controls hold it. It is released when the player lets go of the last one. The action ignores a device that you did not install.
 
-### Names of the controls
+### Write the name of a control
 
 A control is `device:control`:
 
@@ -205,9 +239,9 @@ A control is `device:control`:
 | `gamepad` | A button (`A`, `RT`, `START`) or a direction of a stick (`LEFT_X-`, `LEFT_Y+`) |
 | `pointer` | A button (`LEFT`, `RIGHT`) or the wheel (`WHEEL_UP`, `WHEEL_DOWN`) |
 
-These names are not checked by TypeScript. Open the console: a device warns about a name that it does not know, except for a misspelled key such as `Spcae`.
+TypeScript does not check these names, but the devices do. If a control does nothing, look in the console for a message such as `The keyboard has no control "Spcae": use "Space"`.
 
-### A game and its menu
+### Separate the game from its menu
 
 Define one set for each situation. The same control can be in both:
 
@@ -217,6 +251,7 @@ export const Menu = defineActions('menu', {
 })
 
 engine.use(actionsPlugin([Gameplay, Menu]))
+setActionsEnabled(engine, Menu, false)
 
 function openMenu() {
   setActionsEnabled(engine, Gameplay, false)
@@ -225,13 +260,15 @@ function openMenu() {
 }
 ```
 
-A button that is held when its set is turned on has to be pressed again. The A button that closes the menu does not make the player jump.
+All the sets are on at the start. If the player holds a button while you turn its set on, they have to press it again: the A that closes the menu does not make the player jump.
 
-### Let the player choose
+### Let the player choose the keys
+
+`waitForControl` gives the next control that the player uses, or `null` if they press Escape. Your actions do nothing until then. The example at the top of this page uses it for one key. With several controls for each action, replace one of them, and check that no other action has it:
 
 ```ts
 async function changeJump(previous: Control) {
-  const control = await waitForControl(engine) // Escape cancels it
+  const control = await waitForControl(engine)
   if (!control)
     return
 
@@ -245,21 +282,17 @@ async function changeJump(previous: Control) {
 }
 ```
 
-No action works while the engine waits for a control. `getBindings(engine, Gameplay.jump)` gives what to show in the menu, and `setBindings` changes all the controls of an action at once.
-
-When the game starts, restore what was saved:
+Restore the choices when the game starts:
 
 ```ts
 loadBindings(engine, JSON.parse(localStorage.getItem('bindings') ?? 'null'))
 ```
 
-Only what the player has changed is saved. `resetBindings(engine)` puts the defaults back, for everything, a set or an action.
+`saveBindings` only holds what the player has changed, so the other actions follow the defaults of your next version. `resetBindings(engine)` puts the defaults back.
 
----
+## Add your own device
 
-## 6. Your Own Device
-
-Actions read any device in `engine.inputs`. A plugin can add one, for example the buttons of a touch screen. See `InputDevice` in the API reference, and [Writing a Plugin](./plugins.md).
+Actions read any device in `engine.inputs`. A [plugin](./plugins) can add one, for example the buttons of a touch screen:
 
 ```ts
 engine.inputs.set('screen', device)
@@ -267,4 +300,4 @@ engine.inputs.set('screen', device)
 defineActions('gameplay', { jump: ['keyboard:Space', 'screen:JUMP'] })
 ```
 
-`InputState`, from `@ineka/engine`, does the work for the buttons: call `press` and `release`, and it answers like the other devices.
+`device` is an `InputDevice`, described in the API reference. For its buttons, use `InputState` from `@ineka/engine`: call `press` and `release` on it, and it answers "pressed" and "released" with the same rules as the other devices.

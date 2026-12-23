@@ -1,12 +1,25 @@
+---
+description: Select and change nodes in the running game, console, your own commands and debug layers
+---
+
 # Editor
 
-`@ineka/editor` opens over your running game, to look at it and change it while it plays.
+Is the jump too high? With the editor, you change it while the game runs, until it feels right. `@ineka/editor` opens over your game: you select nodes, change their values, slow time down and run your own commands.
+
+<Example name="breakout" code="false" keys="Press the wrench, or click the game and press F2" touch="ArrowLeft ArrowRight Space" />
+
+Try it on this game:
+
+1. Click the paddle at the bottom. Its properties open: scroll down to `Paddle`, and set `speed` to 1000.
+2. Drag a brick somewhere else.
+3. Open the layers of the toolbar and turn on `Colliders` and `Velocities`.
+4. Press **Ctrl+K** (⌘K on a Mac), type "speed" and choose `Speed 0.25×`. Then play with the arrows and Space.
 
 ```bash
 npm install @ineka/editor
 ```
 
-Add the plugin after the renderer, then press **F2** or the button in the corner:
+Add the plugin after the renderer, then press **F2** or the button in the corner of your game:
 
 ```ts
 import { editorPlugin } from '@ineka/editor'
@@ -15,57 +28,72 @@ engine.use(pixiPlugin({ app }))
 engine.use(editorPlugin())
 ```
 
-A small toolbar opens over the game, and nothing else. Each tool is a window that you open when you need it: drag it by its header, resize it from any edge or corner.
+It is a tool for development: [your players do not get it](#in-production).
 
-Windows stick to the page and to each other with the same gap; hold **Alt** to place them freely. Double-click an edge to give a window its first size back. When the page gets smaller, windows make room for each other, and take it back afterwards. From the keyboard, focus the title of a window: the arrow keys move it, and resize it with **Shift**.
+## Pick a tool
 
-## What is remembered
-
-Reloading the page brings the editor back as you left it:
-
-- The windows, the select tool and the filter of the console, for all your games.
-- For each game, by the title of its page: the debug layers, the selected nodes, the open groups, the history of the console, the speed, and the systems you turned off. The console tells you when systems are still off.
-
-If you reload with the editor closed, the game runs at its own speed with all its systems. To start again, open the command palette and choose "Reset the windows" or "Forget the settings of the editor".
-
-## Tools
-
-- **Scene**: the nodes of the game, and right under them the properties of the selected ones. Point at a row to find it in the game, and at a node in the game to find its row. Double-click a row to rename it, drag it onto another to move it there. The copy button gives the selected node, or the whole scene, as JSON that [`@ineka/scene`](./scenes) can load.
-- **Select tool**: click a node in the game to select it, drag it to move it. Turn it off to give the mouse back to the game.
-- **Several nodes**: Shift-click in the game, Ctrl-click in the list, or click a group such as "Brick (42)". What differs shows as "Mixed", and an edit goes to all of them.
-- **Properties**: edit values while the game runs, add or remove traits. Drag the name of a number to change it, or use the arrow keys.
-- **Debug layers**: bounds, origins, names and velocities drawn over the game, and [your own](#your-own-debug-layers).
-- **Command palette**: press **Ctrl+K** (⌘K on a Mac), even while the editor is closed, to find [your commands](#your-own-commands), the actions of the editor, and nodes by their name.
-- **Console**: what the game logs, its errors, and a command line that runs [your commands](#your-own-commands) and JavaScript. It knows `engine`, `node` and `nodes` (what is selected), `$_` (the last result), the traits of your game and everything exported by `@ineka/engine`. Suggestions show as you type: **Tab** completes, **Enter** runs the line, and the up arrow brings back the previous ones. `help` lists the commands. While it is closed, warnings and errors show for a moment over the game.
-- **Performance**: the time taken by frames and by each system, behind the frame rate of the toolbar. Turn a system off to see what it costs.
-- **Time**: pause, advance by one step, slow down or speed up.
+| You want | Use |
+| --- | --- |
+| To find a node, move it, change its values | Scene, and the select tool |
+| To run a command by its name | The command palette, **Ctrl+K** |
+| To see shapes, speeds, names | Debug layers |
+| To read errors, or run some JavaScript | Console |
+| To know what makes the game slow | Performance |
+| To see a fast thing happen | Pause, one step, 0.1× speed |
 
 The select tool and the debug layers need a renderer that sets `engine.context.view`, as `@ineka/pixi` does.
 
-## In production
+## Change a node
 
-The package has two versions: the editor, and an empty plugin. Bundlers pick the first one in development and the second one in production builds, through the `development` [export condition](https://nodejs.org/api/packages.html#community-conditions-definitions). There is nothing to remove from your code: no part of the editor is in the released game.
+The Scene window lists the nodes, with the properties of the selected ones under them.
 
-Vite and webpack set this condition by themselves. With another bundler, add `development` to its conditions while you develop (esbuild: `--conditions=development`). Without it you get the empty plugin, never the opposite.
+- **Select** with a click in the game or in the list. Drag a node in the game to move it.
+- **Select several** with **Shift** in the game, **Ctrl** in the list, or a click on a group such as "Brick (42)". Values that differ show as "Mixed", and an edit goes to all of them.
+- **Edit** a number by dragging its name, or with the arrow keys. You can add and remove traits too.
+- **Rename** with a double-click on a row. Drag a row onto another one to make it a child.
+- **Copy** the selected node, or the whole scene, as JSON that [`@ineka/scene`](./scenes) can load.
 
-To keep the editor in a production build, for a test version for example, import it from `@ineka/editor/always`.
+The select tool takes the clicks. Turn it off to give the mouse back to the game.
 
-In development, a closed editor measures nothing: it only keeps the last messages of the console.
+::: details Why does a value jump back after you change it?
+You write in the same arrays as the systems, and the last one to write wins. A system that computes a value at each step, such as the `y` of a platform that swings, writes over yours 1/60 s later. Change what it computes from, or turn the system off in the Performance window.
 
-## Chat
+- The fields under "Computed", such as `worldX`, come from other ones. Change `x`.
+- A `Body` keeps its speed while you drag it. Pause the game first.
+- The windows read the game 10 times per second. For a value that changes faster, slow the game to 0.1×, or run it one step at a time.
+:::
 
-With the Vite plugin of [`@ineka/agent`](./agents), the toolbar has a chat with the coding agent of your machine. Type `@` to mention a node or a value of the running game, choose a node in the game with the target button, or attach a picture of the screen. The nodes, traits, values and errors of the other windows have a button to ask about them.
+::: warning Your edits are gone after a reload
+The editor changes the game in memory, not your code. Once a value feels right, write it in your code.
+:::
 
-## Options
+## Use the console
 
-```ts
-editorPlugin({
-  open: true, // Start open the first time.
-  hotkey: 'F4',
-  paletteHotkey: 'p', // Ctrl+P or ⌘P. Set it to false for no shortcut.
-  commands: { level }, // More values for the console.
-})
+The console shows what the game logs and the errors that nobody catches. Its command line runs JavaScript and [your commands](#your-own-commands):
+
+```js
+engine.time.scale = 0.2
+engine.get(Transform).data.x[node] = 100
+addBalls(50)
 ```
+
+| Name | |
+| --- | --- |
+| `engine` | The engine of your game |
+| `node`, `nodes` | The last selected node, and all of them |
+| `$_` | The last result |
+| `Transform`, `Velocity`, `Player`… | The traits of your game, by their name |
+| `createNode`, `destroyNode`… | Everything that `@ineka/engine` exports |
+
+**Tab** completes, **Enter** runs the line, and the up arrow brings back the previous ones. `help` lists the commands. This line changes all the nodes that you have selected:
+
+```js
+nodes.forEach(id => engine.get(Transform).data.scaleX[id] = 2)
+```
+
+## Find what is slow
+
+Click the frame rate in the toolbar. The Performance window shows how long the graphics card and each system take, and lets you turn a system off. [Performance](./performance) tells what to do next.
 
 ## Your own commands
 
@@ -76,51 +104,108 @@ import { addCommand } from '@ineka/editor'
 
 addCommand(engine, 'win', () => loadLevel(2), { description: 'Win the level' })
 
-addCommand(engine, 'spawnBall', (count = 1) => {
+addCommand(engine, 'addBalls', (count = 3) => {
   for (let i = 0; i < count; i++)
-    spawnPrefab(engine, Ball)
+    createBall(engine)
 })
 ```
 
-Each command is then in two places:
+The palette shows the description, or the name written as words: "Add balls". In the console, write `win`, or `addBalls(10)`. The console prints what a command returns, and waits for a promise. A command that needs an argument opens the console with the call already started.
 
-- In the palette, by its description, or by its name written as words: "Spawn ball".
-- In the console, with suggestions: `win`, or `spawnBall(3)`.
+Commands that you add in a [scene](./scenes) or in a [plugin](./plugins) leave with it. Anywhere else, call the function that `addCommand` returns.
 
-When a command cannot run without arguments, the palette opens the console with the call already started, and a reminder of the arguments. What a command returns is written in the console, and a promise is waited for.
-
-Commands added in a [scene](./scenes) or in a plugin are removed with it. Anywhere else, call the function that `addCommand` returns.
-
-In production builds `addCommand` does nothing, and bundlers remove the code of your commands: players will not find your cheats. If you import the editor from `@ineka/editor/always`, import `addCommand` from there too.
+[Agents](./agents) and [tests](./testing) can run your commands too.
 
 ## Your own debug layers
 
-A layer is a function called on each frame while it is shown. It draws in world coordinates:
+A layer is a function that draws over the game on each frame while it is shown. It uses the coordinates of the world. This one shows how far each cannon can shoot:
 
 ```ts
-editorPlugin({
-  layers: {
-    Colliders: ({ engine, rect }) => {
-      const query = engine.query(Transform, Collider)
-      const [transform, collider] = query.traits
-      for (let i = 0; i < query.activeNodeCount; i++) {
-        const id = query.activeNodes[i]
-        rect(transform.data.worldX[id], transform.data.worldY[id], collider.data.width[id], collider.data.height[id])
-      }
+engine.debugLayers.set('Ranges', ({ engine, circle }) => {
+  const cannons = engine.query(Transform, Cannon)
+  const { worldX, worldY } = engine.get(Transform).data
+  const { range } = engine.get(Cannon).data
+  for (let i = 0; i < cannons.activeNodeCount; i++) {
+    const id = cannons.activeNodes[i]
+    circle(worldX[id], worldY[id], range[id])
+  }
+})
+```
+
+| Function | Draws |
+| --- | --- |
+| `line(x1, y1, x2, y2, color)` | A line |
+| `rect(x, y, width, height, color)` | A rectangle, from its center |
+| `circle(x, y, radius, color)` | A circle |
+| `text(x, y, text, color)` | A label under the point |
+
+In [3D](./three), these shapes lie on the ground. To draw higher, add a height after the color: `circle(x, y, 5, 'red', 3)`. `line` takes a second one for its end.
+
+The color is green when you give none. If a layer throws, the console tells you and the layer stays off.
+
+`Bounds`, `Origins` and `Names` are there in any game. The packages bring theirs: `Colliders`, `Velocities` and `Camera`.
+
+You can add a layer at any time, also from a scene or a plugin that starts later. Remove it with `engine.debugLayers.delete('Ranges')`.
+
+You cannot add a window of your own. To follow a number, draw it with `text` in a layer, or return it from a command.
+
+## Names and fields
+
+The bricks of the game above are "Node 7", "Node 8" and so on in the list. Give a `Name` to your nodes to find them, and nodes with the same name form a group:
+
+```ts
+createNode(engine, [Name({ value: 'Cannon' }), Transform({ x: 320, y: 30 }), Cannon()])
+```
+
+Describe in the trait how to edit its fields:
+
+```ts
+const Cannon = defineTrait({ range: 200, wait: 0 }, {
+  name: 'Cannon',
+  editor: {
+    fields: {
+      range: { type: 'slider', min: 50, max: 400, step: 10 },
+      wait: { readonly: true },
     },
   },
 })
 ```
 
-## Names and fields
+| Hint | |
+| --- | --- |
+| `min`, `max` | The editor keeps the number between them |
+| `step` | How much an arrow key, or a drag of one pixel, changes the number |
+| `type: 'slider'` | A slider, with `min` and `max` |
+| `readonly` | For what the game computes: the field goes under "Computed" |
 
-Name your nodes and traits to find them in the editor, and describe how a field is edited:
+`editor: { hidden: true }` hides a whole trait.
+
+## Arrange the windows
+
+Drag a window by its header, and resize it from any edge or corner. Windows stick to the page and to each other; hold **Alt** to place them freely. From the keyboard, focus the title of a window: the arrow keys move it, and resize it with **Shift**.
+
+The editor comes back as you left it when you reload the page: the windows, the debug layers, the selected nodes, the history of the console, the speed, and the systems you turned off. If you reload with the editor closed, the game runs at its own speed with all its systems. To start again, open the command palette and choose "Reset the windows" or "Forget the settings of the editor".
+
+## Chat
+
+With the Vite plugin of [`@ineka/agent`](./agents), the toolbar has a chat with the coding agent of your machine. Type `@` to mention a node or a value of the running game, or attach a picture of the screen. See [The chat](./agents#the-chat).
+
+## Options
 
 ```ts
-const player = createNode(engine, [Name({ value: 'Player' }), Transform()])
-
-export const Health = defineTrait({ value: 100 }, {
-  name: 'Health',
-  editor: { fields: { value: { type: 'slider', min: 0, max: 100, step: 1 } } },
+editorPlugin({
+  open: true, // Start open the first time.
+  hotkey: 'F4',
+  paletteHotkey: 'p', // Ctrl+P or ⌘P. Set it to false for no shortcut.
+  layers: { Ranges: drawRanges }, // More debug layers.
+  commands: { level }, // More values for the console.
 })
 ```
+
+## In production
+
+The package has two versions: the editor for development, and an empty plugin for production builds. You have nothing to remove from your code. The released game contains neither the editor nor your commands.
+
+Bundlers choose with the `development` [export condition](https://nodejs.org/api/packages.html#community-conditions-definitions). Vite and webpack set it for you. With another bundler, add it while you develop (esbuild: `--conditions=development`), or you get the empty plugin.
+
+To keep the editor in a production build, for a test version for example, import it from `@ineka/editor/always`. Import `addCommand` from there too.

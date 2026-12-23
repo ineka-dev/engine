@@ -139,6 +139,30 @@ describe('profiler', () => {
   })
 })
 
+describe('profiler of the graphics card', () => {
+  it('gives the average of the frames that are known, and keeps the last one in the meantime', () => {
+    const engine = new Engine()
+    const profiler = new Profiler(engine)
+    const sample = (): Profiler['graphics'] => {
+      profiler.sample()
+      return profiler.graphics
+    }
+    profiler.start()
+    expect(sample()).toBeUndefined()
+
+    engine.graphicsProfiler!({ total: 10, passes: new Map([['shadows', 4]]) })
+    engine.graphicsProfiler!({ total: 20, passes: new Map([['shadows', 2], ['glow', 6]]) })
+    const expected = { average: 15, passes: [{ name: 'shadows', average: 3 }, { name: 'glow', average: 3 }] }
+    expect(sample()).toEqual(expected)
+    expect(sample()).toEqual(expected)
+
+    engine.graphicsProfiler!(null)
+    expect(sample()).toBeNull()
+    profiler.stop()
+    expect(engine.graphicsProfiler).toBeNull()
+  })
+})
+
 describe('production stub', () => {
   it('leaves the engine untouched', () => {
     const engine = new Engine()

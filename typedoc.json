@@ -2,6 +2,7 @@
   "entryPoints": [
     "packages/engine/src/index.ts",
     "packages/pixi/src/index.ts",
+    "packages/three/src/index.ts",
     "packages/howler/src/index.ts",
     "packages/keyboard/src/index.ts",
     "packages/gamepad/src/index.ts",
@@ -20,7 +21,8 @@
   "out": "apps/docs/api",
   "skipErrorChecking": true,
   "plugin": [
-    "typedoc-plugin-markdown"
+    "typedoc-plugin-markdown",
+    "./apps/docs/typedoc-plugin.mjs"
   ],
   "hideGenerator": true,
   "readme": "none",

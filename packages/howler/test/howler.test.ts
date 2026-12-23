@@ -21,7 +21,7 @@ import {
   stop,
   stopMusic,
 } from '../src'
-import { createFile, installAudio, listen, listenHtml5 } from './browser'
+import { createFile, installAudio, listen, listenHtml5, starts } from './browser'
 
 installAudio()
 
@@ -304,6 +304,36 @@ it('fades in and out', async () => {
   expect(listen()).toHaveLength(1)
   stop(engine, node)
   expect(listen()).toEqual([])
+})
+
+it('starts a sound with its values, and not with the ones of its file', async () => {
+  engine.context.view = createView(0, 0)
+  setVolume(engine, 0.5)
+  const other = playSound(engine, 'theme', { volume: 0.8 })!
+  starts.length = 0
+  playSound(engine, 'boom', { volume: 0.2, rate: 2 })
+  await wait(0.6)
+  // The same place in howler is used again.
+  playSound(engine, 'boom', { volume: 0.4, at: { x: 50, y: 0 }, range: 100 })
+  playMusic(engine, 'theme', { fade: 1 })
+  expect(starts).toEqual([{ volume: 0.1, pan: 0, rate: 2 }, { volume: 0.1, pan: 0.5, rate: 1 }, { volume: 0, pan: 0, rate: 1 }])
+  // The file and its other sounds keep their own.
+  expect([boom.volume(), boom.rate(), theme.volume()]).toEqual([1, 1, 1])
+  expect(theme.volume((other as unknown as { id: number }).id)).toBe(0.4)
+})
+
+it('starts a sound that was loading with the values of now', async () => {
+  const late = new Howl({ src: createFile(1, 'b'), format: 'wav' })
+  const playing = playSound(engine, late, { volume: 0.2 })!
+  setMuted(engine, true)
+  starts.length = 0
+  await wait(0.2)
+  expect(starts).toEqual([{ volume: 0, pan: 0, rate: 1 }])
+  setMuted(engine, false)
+  playing.volume = 0.3
+  await wait(0.1)
+  expect(volumes()).toEqual([0.3])
+  late.unload()
 })
 
 it('changes music with a crossfade, and keeps the one that already plays', async () => {

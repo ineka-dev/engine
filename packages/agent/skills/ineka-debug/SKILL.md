@@ -21,3 +21,5 @@ Look at the running game before you read all the code. The `ineka` MCP tools and
 | Everything happens twice | Systems added at each start of a scene, but outside of its `enter` |
 | It is not the same after a restart, or gets worse with each one | Something kept outside of the scene: a variable of the module, a listener |
 | It stutters or crosses the screen | A teleport without `engine.snap(node)`, or gameplay in `step` |
+| It is slow | The `ineka-performance` skill: `game_performance` tells which system, or the graphics card |
+| You want to see shapes, contacts or speeds | The debug layers of `@ineka/editor`, or your own with `engine.debugLayers.set` (`page: editor`). Do not draw them in the game |

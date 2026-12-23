@@ -28,7 +28,7 @@ export interface PointerPluginOptions {
 /**
  * A Plugin that reads the mouse, the fingers and the pens over the game.
  *
- * It needs a renderer such as `@ineka/pixi`, which can be installed before or after it.
+ * It needs a renderer such as `@ineka/pixi` or `@ineka/three`, which can be installed before or after it.
  * The buttons are also in `engine.inputs`, with `WHEEL_UP` and `WHEEL_DOWN` for each move of the wheel.
  *
  * @example

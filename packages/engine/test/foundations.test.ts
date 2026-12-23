@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addChild, createNode, defineTrait, destroyNode, Engine, findTrait, InputState, nodeRef, Transform } from '../src'
+import { addChild, createNode, defineTrait, destroyNode, Engine, f64, findTrait, i32, InputState, nodeRef, Transform } from '../src'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -206,6 +206,133 @@ describe('smooth motion', () => {
     expect(system.enabled).toBe(true)
     expect(data.x[node]).toBe(engine.get(Transform).data.x[node])
     expect(others.every(id => engine.get(Transform).data.x[id] === 7)).toBe(true)
+  })
+
+  it('goes on when nodes without a Transform make the graph grow during a step', () => {
+    const { engine, data, node, drawn } = setup({ initialCapacity: 4 })
+    engine.addSystem('fixed-step', () => createNode(engine))
+    for (let i = 0; i < 40; i++)
+      engine.step(i * 1000 / 60 + 8)
+    expect(engine.graph.maxNodes).toBeGreaterThan(4)
+    expect(data.x[node]).toBeGreaterThan(100)
+    // One step behind at most: the values from before the graph has grown are still there.
+    expect(drawn.every((x, i) => i === 0 || (x >= drawn[i - 1] && x - drawn[i - 1] <= 20))).toBe(true)
+  })
+
+  it('smooths every field, and gives all of them back', () => {
+    const { engine, data, node, mover } = setup()
+    mover.enabled = false
+    const child = createNode(engine, [Transform({ x: 1, scaleX: 3 })])
+    addChild(engine, node, child)
+    engine.addSystem('fixed-step', () => {
+      data.y[node] += 8
+      data.rotation[node] += 1
+      data.scaleX[node] *= 2
+      data.scaleY[node] *= 4
+    })
+    const read = (id: number): number[] => [data.x[id], data.y[id], data.rotation[id], data.scaleX[id], data.scaleY[id], data.worldX[id], data.worldY[id], data.worldRotation[id], data.worldScaleX[id], data.worldScaleY[id]]
+    let shown: number[] = []
+    engine.addSystem('render', () => shown = [...read(node), ...read(child)])
+    engine.step(0)
+    engine.step(1000 / 60)
+    engine.step(1000 / 40)
+    const alpha = engine.time.alpha
+    const [y, rotation, scaleX, scaleY] = [8 * alpha, alpha, 1 + alpha, 1 + 3 * alpha]
+    const expected = [
+      ...[0, y, rotation, scaleX, scaleY],
+      ...[0, y, rotation, scaleX, scaleY],
+      ...[1, 0, 0, 3, 1],
+      ...[scaleX * Math.cos(rotation), y + scaleX * Math.sin(rotation), rotation, scaleX * 3, scaleY],
+    ]
+    expect(alpha).toBeGreaterThan(0)
+    expect(shown).toHaveLength(expected.length)
+    shown.forEach((value, i) => expect(value).toBeCloseTo(expected[i], 4))
+
+    const real = [...read(node), ...read(child)]
+    expect(real.slice(0, 10)).toEqual([0, 8, 1, 2, 4, 0, 8, 1, 2, 4])
+    engine.updateWorldTransforms()
+    expect([...read(node), ...read(child)]).toEqual(real)
+  })
+
+  it('gives back the world transforms that a render system computes again', () => {
+    const { engine, data } = setup()
+    const still = createNode(engine, [Transform({ x: 5 })])
+    engine.addSystem('render', () => {
+      data.x[still] += 1
+      engine.updateWorldTransforms()
+    })
+    engine.step(0)
+    engine.step(25)
+    expect([data.x[still], data.worldX[still]]).toEqual([7, 6])
+  })
+
+  it('forgets a node that is destroyed after the step, and the one that takes its ID', () => {
+    const { engine, data, node, drawn, mover } = setup()
+    engine.step(0)
+    engine.addSystem('step', () => {
+      if (!mover.enabled)
+        return
+      mover.enabled = false
+      destroyNode(engine, node)
+    })
+    engine.step(25)
+    const next = createNode(engine, [Transform({ x: 300 })])
+    expect(next).toBe(node)
+    drawn.length = 0
+    engine.step(28)
+    engine.step(60)
+    expect(drawn).toEqual([300, 300])
+    expect(data.x[next]).toBe(300)
+  })
+
+  it('smooths the fields that a trait names, and only these', () => {
+    const Turret = defineTrait({ angle: 0, recoil: f64(), shots: 0 }, { interpolate: { angle: 'angle', recoil: 'number' } })
+    const engine = new Engine({ initialCapacity: 2 })
+    // The trait is used first by a plugin that is then removed.
+    engine.use({ id: 'turrets', install: engine => void engine.get(Turret) })
+    engine.uninstall('turrets')
+    const node = createNode(engine, [Turret({ angle: 3, recoil: 0.1 })])
+    createNode(engine, [Turret()])
+    const { data } = engine.get(Turret)
+    engine.addSystem('fixed-step', () => {
+      data.angle[node] = data.angle[node] > 0 ? -3 : 3
+      data.recoil[node] += 0.1
+      data.shots[node] += 1
+    })
+    let shown: number[] = []
+    engine.addSystem('render', () => shown = [data.angle[node], data.recoil[node], data.shots[node]])
+    engine.step(0)
+    engine.step(25)
+    const { alpha } = engine.time
+    // The short way around: through PI and not through 0.
+    expect(shown[0]).toBeCloseTo(3 + (Math.PI * 2 - 6) * alpha, 5)
+    expect(shown[1]).toBeCloseTo(0.1 + 0.1 * alpha, 10)
+    expect(shown[2]).toBe(1)
+    expect([data.angle[node], data.recoil[node]]).toEqual([-3, 0.2])
+
+    engine.step(1000 / 60 * 2 + 1)
+    data.recoil[node] = 5
+    engine.snap(node)
+    engine.step(1000 / 60 * 2 + 2)
+    expect(shown[1]).toBe(5)
+  })
+
+  it('smooths a move while another field changes on each frame', () => {
+    const { engine, data, node, drawn } = setup()
+    engine.addSystem('step', () => void (data.rotation[node] += 0.5))
+    const turns: number[] = []
+    engine.addSystem('render', () => void turns.push(data.rotation[node]))
+    for (let i = 0; i < 9; i++)
+      engine.step(i * 1000 / 240)
+    expect(new Set(drawn).size).toBeGreaterThan(4)
+    expect(turns).toEqual(turns.map((_, i) => (i + 1) / 2))
+    expect(data.rotation[node]).toBe(4.5)
+    expect(data.x[node] % 10).toBe(0)
+  })
+
+  it('refuses to smooth what is not a decimal number', () => {
+    for (const field of [false, 'a', i32(), nodeRef()])
+      expect(() => defineTrait({ field }, { name: 'Door', interpolate: { field: 'number' } })).toThrow('Cannot interpolate field in Door')
   })
 
   it('can be turned off', () => {
