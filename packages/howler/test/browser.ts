@@ -21,12 +21,21 @@ class FakePanner extends FakeNode { pan = new FakeParam(0) }
 /** The sources that can be heard now, whatever started them. */
 const playing = new Set<FakeSource>()
 
+interface Heard { volume: number, pan: number, rate: number }
+
+/** How each sound was at the moment it started: the audio can play it before anything else is said. */
+export const starts: Heard[] = []
+
 class FakeSource extends FakeNode {
   playbackRate = new FakeParam(1)
   buffer = null
   loop = false
   onended: (() => void) | null = null
-  start(): void { playing.add(this) }
+  start(): void {
+    playing.add(this)
+    starts.push(...hear(this))
+  }
+
   stop(): void { playing.delete(this) }
   // Howler does it when the sound has reached its end.
   override disconnect(): void { playing.delete(this) }
@@ -107,14 +116,16 @@ export function click(): void {
   document.dispatchEvent(new Event('click'))
 }
 
+function hear({ output, playbackRate }: FakeSource): Heard[] {
+  const panner = output instanceof FakePanner ? output : null
+  const gain = panner ? panner.output : output
+  // Howler also plays an empty sound to unlock the audio.
+  return gain instanceof FakeGain ? [{ volume: gain.gain.value, pan: panner?.pan.value ?? 0, rate: playbackRate.value }] : []
+}
+
 /** What the player hears, from the loudest to the quietest. */
-export function listen(): { volume: number, pan: number, rate: number }[] {
-  return [...playing].flatMap(({ output, playbackRate }) => {
-    const panner = output instanceof FakePanner ? output : null
-    const gain = panner ? panner.output : output
-    // Howler also plays an empty sound to unlock the audio.
-    return gain instanceof FakeGain ? [{ volume: gain.gain.value, pan: panner?.pan.value ?? 0, rate: playbackRate.value }] : []
-  }).sort((a, b) => b.volume - a.volume)
+export function listen(): Heard[] {
+  return [...playing].flatMap(hear).sort((a, b) => b.volume - a.volume)
 }
 
 /** A file that lasts this many seconds. The ones with another content have another URL. An empty file cannot be read. */

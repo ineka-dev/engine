@@ -4,7 +4,7 @@ import type { PlaySoundOptions } from './Voice'
 import { getTransformParent, NO_NODE, resolveNodeRef, Transform } from '@ineka/engine'
 import { Howler } from 'howler'
 import { Audio } from './Audio'
-import { hasFailed } from './howl'
+import { hasFailed, takeSound } from './howl'
 import { clamp, Voice } from './Voice'
 
 interface Level {
@@ -79,12 +79,10 @@ export class Mixer {
   public start(howl: Howl, options: PlaySoundOptions, nodeId?: NodeId): Voice | null {
     if (Howler.noAudio || hasFailed(howl) || howl.state() === 'unloaded')
       return null
-    // Without this name, howler would resume a paused sound of the same Howl instead of starting one.
-    const id = howl.play('__default')
-    if (id == null)
-      return null
     this._placeListener()
-    const voice = new Voice(this, howl, id, options, nodeId)
+    const voice = new Voice(this, howl, takeSound(howl), options, nodeId)
+    if (!voice.start())
+      return null
     this.voices.add(voice)
     return voice
   }

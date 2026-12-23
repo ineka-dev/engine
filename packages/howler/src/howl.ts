@@ -12,6 +12,25 @@ export function hasFailed(howl: Howl): boolean {
   return failedSounds.has(howl)
 }
 
+/** The part of the sounds of howler that its types leave out: what `Howl.play` starts from. */
+export interface HowlSound {
+  /** It changes when howler uses the same object for another sound. */
+  readonly _id: number
+  _volume: number
+  _rate: number
+  _loop: boolean
+}
+
+/**
+ * Takes a sound that is not used, with the values of its `Howl`. It plays with `howl.play(sound._id)`.
+ *
+ * `Howl.play` alone takes one and starts it at once. The audio runs on its own thread: it could then
+ * play the first milliseconds at full volume, before howler is told the right one, and that clicks.
+ */
+export function takeSound(howl: Howl): HowlSound {
+  return (howl as unknown as { _inactiveSound: () => HowlSound })._inactiveSound()
+}
+
 /** Creates a `Howl` that says when its file cannot be loaded, which howler does not. */
 export function createHowl(options: HowlOptions): Howl {
   const howl: Howl = new Howl({

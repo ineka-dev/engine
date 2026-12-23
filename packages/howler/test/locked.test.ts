@@ -1,7 +1,7 @@
 import { createNode, Engine } from '@ineka/engine'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Audio, howlerPlugin, isPlaying, pause, play, playMusic, playSound, resume, setVolume, sound, soundLoader } from '../src'
-import { click, createFile, installAudio, listen } from './browser'
+import { click, createFile, installAudio, listen, starts } from './browser'
 
 installAudio({ isLocked: true })
 afterEach(() => void vi.useRealTimers())
@@ -39,9 +39,14 @@ it('starts what was asked before the first click, as it should be by then', asyn
 
   click()
   await wait(50)
+  // The ones that were paused or stopped before the click are not heard at all.
+  expect(starts.map(({ volume }) => volume).sort()).toEqual([0, 0, 0.5, 0.6])
   engine.step()
   expect(listen()).toEqual([{ volume: 0.6, pan: 0, rate: 1 }, { volume: 0.5, pan: 0, rate: 1 }])
   expect([isPlaying(engine, node), isPlaying(engine, paused)]).toEqual([true, false])
+  resume(engine, paused)
+  expect(starts.at(-1)!.volume).toBe(1)
+  pause(engine, paused)
   engine.destroy()
   await wait(50)
   expect(listen()).toEqual([])
