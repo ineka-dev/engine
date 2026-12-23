@@ -59,7 +59,9 @@ for (const name of wanted) {
     .forEach(other => wanted.add(other))
 }
 
-// Another version each time: a game has kept old files after an update that did not change it.
+// Another version each time. With the same one, `npm install` keeps the old files when the game was played since the last
+// install, and the new lock file came with `git pull`: Vite writes in `node_modules`, so npm no longer trusts its own list
+// of what is there, and believes the lock file.
 const time = new Date().toISOString().replace(/\D/g, '').slice(0, 14)
 const getVersion = name => packages.get(name).manifest.version.replace(/\d+$/, time)
 
