@@ -36,7 +36,7 @@ A game can run at 60 frames per second and still stop for a moment when a boss a
 | `the garbage collector ran, probably for a part of it` | Create fewer objects in your loops: see [Write a faster system](#write-a-faster-system) |
 | `another script of the page: 70 ms, loadLevel in /src/level.ts` | This code runs outside of your systems. Split it, or run it before the game starts |
 
-Sometimes the list says that the reason is not known. The browser or the computer did something else, and your game can do nothing about it.
+When nothing in the game explains a long frame, look at the page around it. In one game, Chrome stopped for about 100 ms the first time it painted a CSS gradient behind a text, and a picture in its place solved it. Filters and shadows can be worth a try too. If nothing appears on the page at this moment, the browser or the computer did something else.
 
 A system is one number, whatever it calls. [`npx ineka performance`](./agents#find-out-why-the-game-is-slow), from `@ineka/agent`, gives the same measures and the functions that take this time.
 

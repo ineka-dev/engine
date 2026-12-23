@@ -63,13 +63,13 @@ function setEnabled(system: System, isEnabled: boolean): void {
         <h3 class="m-0 flex h-7 items-center text-xs font-medium">
           Longest frames
         </h3>
-        <Collapsible v-for="{ duration, time, reasons } in longFrames" :key="time" variant="inline" caret="start" :label="reasons[0] ?? 'For a reason that is not known'" :meta="`${duration.toFixed(0)} ms`" :trigger-class="ROW" label-class="flex-1 first-letter:uppercase">
+        <Collapsible v-for="{ duration, time, reasons } in longFrames" :key="time" variant="inline" caret="start" :label="reasons[0] ?? 'Nothing in the game explains it'" :meta="`${duration.toFixed(0)} ms`" :trigger-class="ROW" label-class="flex-1 first-letter:uppercase">
           <ul class="m-0 flex list-none flex-col gap-1 ps-5 pt-0.5 pb-2 leading-normal text-ink-2">
             <li v-for="reason in reasons" :key="reason" class="wrap-anywhere first-letter:uppercase">
               {{ reason }}
             </li>
             <li v-if="!reasons.length">
-              Nothing in the game explains it: the browser or the computer did something else.
+              The page may paint something new, such as a gradient, a filter or a shadow in CSS.
             </li>
             <li>{{ getAge(time) }}</li>
           </ul>

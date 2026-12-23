@@ -224,7 +224,7 @@ function describeLongFrames(watch: FrameWatch, start: number, seconds: number): 
       longestFrames: longest.map(({ duration, time, reasons }) => ({
         milliseconds: round(duration),
         afterSeconds: round((time - start) / 1000),
-        why: reasons.length > 0 ? [...reasons] : ['not known: the page saw nothing special'],
+        why: reasons.length > 0 ? [...reasons] : ['nothing in the game explains it. The page may paint something new: look at the gradients, filters and shadows in the CSS of what appears at this moment'],
       })),
     },
     ...watch.collectionCount > 0 && { collectionsPerSecond: round(watch.collectionCount / seconds) },

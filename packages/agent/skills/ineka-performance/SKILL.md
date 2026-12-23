@@ -26,6 +26,7 @@ Do not write a timer or a frame counter: they are there. Measure, change the big
 | `systems.average` is low, and the frames are long | The graphics card, or a script outside of the systems: a listener, a page around the game |
 | `frame.average` is fine and `frame.longest` is not | `longestFrames`: each one says `why`. To catch a pause, cause it while the measure runs, with a longer `seconds` |
 | `why` names a new shader | Prepare the material while the level loads: `renderer.compileAsync(scene, camera)` |
+| `why` says that nothing in the game explains it | The page around the canvas: a CSS gradient, `filter`, `backdrop-filter` or `box-shadow` that appears at this moment. Take it out and measure again. If that was it, use a picture |
 | `why` names the garbage collector, or `collectionsPerSecond` is above 5 | Arrays and objects created at each step. The page cannot say how long it took |
 | `graphicsCard.average` is null | The browser does not tell. Draw less for a moment, such as a smaller window: if the frames get shorter, it is the card |
 | `note` says that there is no graphics card | A browser without a window often has none. Ask the developer for the numbers of their own browser |
