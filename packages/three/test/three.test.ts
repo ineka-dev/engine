@@ -2,7 +2,7 @@ import type { ThreeContext, ThreePluginOptions } from '../src'
 import { addChild, createNode, defineTrait, destroyNode, Engine, removeTrait, Transform } from '@ineka/engine'
 import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineInstances, getWorldMatrix, Instance, Model, pick, removeInstances, threePlugin, Transform3D } from '../src'
+import { defineInstances, getWorldMatrix, gltfLoader, Instance, Model, pick, removeInstances, threePlugin, Transform3D } from '../src'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -353,12 +353,12 @@ describe('view', () => {
 describe('drawing', () => {
   it('lets the game draw, with matrices that are up to date and computed once', () => {
     const passes: number[] = []
+    const object = createBox()
     const render = vi.fn((_: number, three: ThreeContext) => {
       expect(three.scene.matrixWorldAutoUpdate).toBe(false)
       passes.push(object.matrixWorld.elements[12])
     })
     const { engine, renderer, scene } = setup({ render })
-    const object = createBox()
     createNode(engine, [Transform({ x: 7 }), Model({ object })])
     engine.step(0)
     engine.step(20)
@@ -383,5 +383,37 @@ describe('drawing', () => {
     expect(onResize).toHaveBeenLastCalledWith({ width: 400, height: 300, pixelRatio: 1 })
     expect(engine.context.view!.width).toBe(400)
     expect(renderer.render).toHaveBeenLastCalledWith(scene, other)
+  })
+})
+
+describe('loaders', () => {
+  /** One triangle, with its data in the file. */
+  function createGltf(): string {
+    const positions = new Uint8Array(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer)
+    const json = {
+      asset: { version: '2.0' },
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: 'Mech', mesh: 0 }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }],
+      bufferViews: [{ buffer: 0, byteLength: 36 }],
+      buffers: [{ byteLength: 36, uri: `data:application/octet-stream;base64,${btoa(String.fromCharCode(...positions))}` }],
+    }
+    return `data:model/gltf+json;base64,${btoa(JSON.stringify(json))}`
+  }
+
+  it('loads a model, and frees it', async () => {
+    // Node does not have it, and three.js only makes one to report progress.
+    vi.stubGlobal('ProgressEvent', class {})
+    const gltf = await gltfLoader.load(createGltf())
+    const mesh = gltf.scene.getObjectByName('Mech') as THREE.Mesh
+    expect(mesh.geometry.getAttribute('position').count).toBe(3)
+    const onDispose = vi.fn()
+    mesh.geometry.addEventListener('dispose', onDispose)
+    ;(mesh.material as THREE.Material).addEventListener('dispose', onDispose)
+    gltfLoader.unload!(gltf)
+    expect(onDispose).toHaveBeenCalledTimes(2)
+    vi.unstubAllGlobals()
   })
 })

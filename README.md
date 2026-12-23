@@ -42,6 +42,7 @@ This concept aims to **reduce bloat** and offer **a large panel of customization
 | --- | --- |
 | [`@ineka/engine`](./packages/engine) | The graph, the traits, the systems and the game loop |
 | [`@ineka/pixi`](./packages/pixi) | Rendering with [PixiJS](https://pixijs.com) |
+| [`@ineka/three`](./packages/three) | Rendering in 3D with [three.js](https://threejs.org) |
 | [`@ineka/camera`](./packages/camera) | A camera that follows, zooms and shakes |
 | [`@ineka/howler`](./packages/howler) | Sound with [howler.js](https://howlerjs.com) |
 | [`@ineka/keyboard`](./packages/keyboard) | Keyboard input |

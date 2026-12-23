@@ -1,6 +1,7 @@
 export type { ViewSize } from './fit'
 export { defineInstances, Instance, removeInstances } from './instances'
 export type { InstancesOptions } from './instances'
+export { createGltfLoader, gltfLoader, textureLoader } from './loaders'
 export { Model } from './model'
 export { threePlugin } from './plugin'
 export type { ThreeContext, ThreePluginOptions, ThreeRenderer } from './plugin'
