@@ -1,7 +1,7 @@
 {
   "name": "@ineka/engine",
   "type": "module",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "description": "A small and customizable game engine",
   "author": "Colin Espinas",
   "license": "MIT",

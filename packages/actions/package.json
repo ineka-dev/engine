@@ -1,7 +1,7 @@
 {
   "name": "@ineka/actions",
   "type": "module",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Input actions and rebinding for Ineka Engine",
   "author": "Colin Espinas",
   "license": "MIT",

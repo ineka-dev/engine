@@ -1,7 +1,7 @@
 {
   "name": "@ineka/assets",
   "type": "module",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Asset loading for Ineka Engine",
   "author": "Colin Espinas",
   "license": "MIT",
