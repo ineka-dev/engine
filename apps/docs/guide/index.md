@@ -35,7 +35,7 @@ Other engines call this an entity component system. Ineka uses three words for i
 
 ## What you get
 
-- **An engine core of 9.6 kB** (compressed). You add a package when your game needs it: [physics](./physics), [camera](./camera), [sound](./audio), [scenes](./scenes). The game above weighs 25 kB, plus about 140 kB for [PixiJS](https://pixijs.com), which draws it.
+- **An engine core of 9.8 kB** (compressed). You add a package when your game needs it: [physics](./physics), [camera](./camera), [sound](./audio), [scenes](./scenes). The game above weighs 25 kB, plus about 140 kB for [PixiJS](https://pixijs.com), which draws it.
 - **An editor in the running game.** Press the wrench under the game above. You can pause, click a brick and change its values. Your released game does not contain the editor.
 - **Tests that play.** [`@ineka/test`](./testing) runs your game without a browser, presses keys and reads values.
 - **Tools for AI agents.** With [`@ineka/agent`](./agents), a coding agent can play your game, look at it and read its state.

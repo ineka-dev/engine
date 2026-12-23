@@ -25,7 +25,7 @@ onMounted(() => {
         Make 2D games in TypeScript, and edit them while they run
       </h1>
       <p class="mt-4 text-lg leading-relaxed text-pretty text-ink-2">
-        Ineka is a small engine for the browser. Start with 9.6 kB, and add a package when your game needs it.
+        Ineka is a small engine for the browser. Start with 9.8 kB, and add a package when your game needs it.
       </p>
       <div class="mt-6 flex flex-wrap gap-3">
         <a :href="withBase('/guide/tutorial.html')" data-slot="button" :class="main.base({ class: LINK })"><span data-slot="button-label" :class="main.label()">Build your first game</span></a>
