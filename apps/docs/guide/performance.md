@@ -25,7 +25,9 @@ The editor reads the clock before and after each system. Some of the work is els
 - **The engine between two systems**: the updates of the queries, and the smooth movement described below.
 - **The garbage collector.** An object that you create for each node at each step ends as a pause of a few milliseconds, at any moment. Reuse arrays, and return numbers.
 
-The Performance tab of the browser sees all three. To log your systems without the editor, call `engine.measureSystems`. For the graphics card, call `engine.measureGraphics`:
+A system is one number, whatever it calls. To see [which functions take its time](./agents#find-the-slow-function), run `npx ineka performance`.
+
+The Performance tab of the browser sees all of this. To log your systems without the editor, call `engine.measureSystems`. For the graphics card, call `engine.measureGraphics`:
 
 ```ts
 const stop = engine.measureSystems((system, milliseconds) => {

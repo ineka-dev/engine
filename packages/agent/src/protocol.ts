@@ -108,6 +108,8 @@ export interface PageInfo {
   readonly isVisible: boolean
   /** Whether a game has started in it. */
   readonly hasGame: boolean
+  /** `performance.timeOrigin`, which tells two pages with the same address apart. */
+  readonly openedAt: number
 }
 
 /** The events of the websocket of Vite, which carries everything between the page and the server. */

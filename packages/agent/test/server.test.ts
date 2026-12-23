@@ -62,7 +62,7 @@ it('asks the page that is in front', async () => {
   const pages = new Pages()
   const page = () => ({ send: vi.fn(), socket: {} }) as any
   const [front, back] = [page(), page()]
-  const info = { title: '', url: '', hasGame: true }
+  const info = { title: '', url: '', hasGame: true, openedAt: 0 }
   pages.update(front, { ...info, isVisible: true })
   pages.update(back, { ...info, isVisible: false })
   const result = pages.call('game_status', {})
@@ -83,7 +83,7 @@ it('waits for a page that loads again', async () => {
   const pages = new Pages()
   const result = pages.call('game_status', {})
   const client = { send: vi.fn((_: string, { id }: { id: number }) => pages.answer(client, id, { text: 'here' })) } as any
-  pages.update(client, { title: '', url: '', isVisible: true, hasGame: true })
+  pages.update(client, { title: '', url: '', isVisible: true, hasGame: true, openedAt: 0 })
   expect(await result).toEqual({ text: 'here' })
 })
 
