@@ -92,7 +92,7 @@ Each tool of the MCP server is also a command, so you can try them yourself in a
 | `game_advance` | `npx ineka advance '{"steps": 60, "hold": ["gameplay.jump"]}'` | Plays exact steps, and tells what has changed |
 | `game_control` | `npx ineka control '{"action": "restart"}'` | Play, hold, restart, reload |
 | `game_command` | `npx ineka command '{"name": "win"}'` | Your own [commands](./editor#your-own-commands) |
-| `game_performance` | `npx ineka performance` | [Why the game is slow](#find-out-why-the-game-is-slow): the time of each system and of the graphics card, what each pass draws, the longest frames, and the slow functions |
+| `game_performance` | `npx ineka performance` | [Why the game is slow](#find-out-why-the-game-is-slow) |
 | `game_screenshot` | `npx ineka screenshot` | How it looks |
 | `game_logs` | `npx ineka logs` | The console of the page |
 | `ineka_docs` | `npx ineka docs raycast` | These guides, for the installed version |
@@ -136,7 +136,7 @@ An agent that advances the game takes it off the clock. Click the badge "An agen
 
 ### Find out why the game is slow
 
-`npx ineka performance` measures the game for 5 seconds. Read the answer in this order: the times, the passes and their models, then the functions.
+`npx ineka performance` measures the game for 5 seconds. This is a part of its answer:
 
 ```json
 {
@@ -168,13 +168,11 @@ An agent that advances the game takes it off the clock. Click the badge "An agen
 }
 ```
 
-The graphics card takes more time than the systems, so the agent looks at the passes. In the mirror, the creatures have most of the triangles, and the rocks need 34 draw calls that one [`Instance`](./three#draw-thousands-of-copies) can replace. The game also stopped for 422 ms when the boss appeared, because its material was not ready. (The real answer has the other passes and the functions.)
+The graphics card takes more time than the systems, so the agent looks at the passes. In the mirror, the creatures have most of the triangles, and the rocks need 34 draw calls that one [`Instance`](./three#draw-thousands-of-copies) can replace. The game also stopped for 422 ms when the boss appeared, because its material was not ready.
 
 Times are in milliseconds, and the counts are for one frame. The agent counts after it has measured the times, because counting makes a frame slower. [Performance](./performance#find-out-why-the-game-stutters) explains each reason of a long frame.
 
-### Find the slow function
-
-"The system `three` takes 6 ms" does not say what to change. The same answer lists the functions that take this time, in your code and in your packages:
+When a system is the slow part, the same answer lists the functions that take its time, in your code and in your packages:
 
 ```json
 {
@@ -186,21 +184,11 @@ Times are in milliseconds, and the counts are for one frame. The agent counts af
       "systems": "think",
       "samples": 33
     }
-  ],
-  "byTotalTime": [
-    {
-      "name": "renderObject",
-      "package": "three",
-      "at": "node_modules/three/build/three.module.js:16843",
-      "total": 2.97,
-      "systems": "three",
-      "samples": 18
-    }
   ]
 }
 ```
 
-Times are in milliseconds per frame. `own` is the time of the function without what it calls. `total` is with it, and is left out when it is the same. When several systems call a function, `systems` has its time for each one. `at` leads to your file, before Vite changed it.
+Times are in milliseconds per frame. `own` is the time of the function without what it calls, and `at` leads to your file, before Vite changed it. A second list, `byTotalTime`, has the functions that take long because of all that they call.
 
 This works in Chrome and Edge, and you have nothing to set up. The browser notes which function runs about every 10 ms, so a measure of 5 seconds, the default, finds the big ones. For smaller ones, measure for longer: `npx ineka performance '{"seconds": 20}'`.
 

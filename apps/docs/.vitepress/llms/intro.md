@@ -1,6 +1,6 @@
 # Ineka
 
-> A small 2D game engine for the browser, in TypeScript. Nodes are numbers, traits hold their data in arrays, and systems change this data. You install one npm package for each feature. The editor opens inside the running game.
+> A small game engine for the browser, in TypeScript. It draws in 2D with PixiJS, or in 3D with three.js. Nodes are numbers, traits hold their data in arrays, and systems change this data. You install one npm package for each feature. The editor opens inside the running game.
 
 Ineka is young, and code that you remember may be for an older version. Read the page about a package before you use it.
 

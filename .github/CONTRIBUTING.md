@@ -1,65 +1,41 @@
 # How to contribute
 
-Any help and contribution is welcome, feel free to submit issues and/or contribute to the project.
+Issues and pull requests are welcome. For a big change, open an issue first, so that we agree on it before you write the code.
 
-If you want to contribute but don’t know what to do, take a look at these two labels: [help wanted](https://github.com/ineka-dev/engine/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) and [good first issue](https://github.com/ineka-dev/engine/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+If you look for something to do, these labels are a good start: [help wanted](https://github.com/ineka-dev/engine/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) and [good first issue](https://github.com/ineka-dev/engine/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
-## Prerequisites
+## Set up the project
 
-- Fork the repository and clone your fork.
-- Create a branch and name it explicitly, like so: `feature/name-of-the-feature`
-- Install dependencies with [pnpm](https://pnpm.io): `pnpm install`.
-
-## Development workflow
-
-In most cases you'll start from `next` branch and merge back to `next` branch.
-Exceptions can be made for hotfixes but need to stay exceptionals.
-
-To build your changes run:
+You need the LTS version of [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io). Fork the repository, clone your fork, then:
 
 ```bash
+pnpm install
 pnpm build
 ```
 
-Or build in development mode:
-```bash
-pnpm dev
-```
+Create a branch from `main`, with a name such as `feature/raycast-filter` or `fix/key-names`.
 
-Try them in the example game:
-```bash
-pnpm example:dev
-```
+## See your change
 
-Or in a game of your own, in another folder. Name the packages the first time:
-```bash
-pnpm snapshot ../my-game engine pixi
-```
+| Command | What it opens |
+| --- | --- |
+| `pnpm example:dev` | The example game. It follows your changes in the packages |
+| `pnpm docs:dev` | This documentation |
+| `pnpm snapshot ../my-game engine pixi` | Puts the packages in a game of your own. The next time, leave out their names |
 
-Run the linter, the type checks and the tests:
+## Before you open a pull request
 
 ```bash
+pnpm build
 pnpm lint
 pnpm typecheck
 pnpm test
 ```
 
-The components in `packages/editor/src/components/ui` come from [fndn/ui](https://github.com/ColinEspinas/fndn-ui): update them with its command line, and do not edit them by hand.
+- Run `pnpm changeset` if people who use the packages will notice the change. Your text goes in the changelog, so write it for them. Do not change the versions or the changelogs yourself.
+- Update the guide in `apps/docs/guide`. A new page also goes in `apps/docs/.vitepress/nav.ts`. The API reference comes from the comments in the code.
+- Commit `pnpm-lock.yaml` when you add or update a dependency.
+- Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `fix(collision): …`.
+- The components in `packages/editor/src/components/ui` and `apps/docs/.vitepress/theme/ui` come from [fndn/ui](https://github.com/ColinEspinas/fndn-ui). Update them with its command line, and do not edit them by hand.
 
-Describe a change that users will notice with `pnpm changeset`.
-
-**Don’t forget to update documentation for your changes.**
-As we are using TypeDoc for documentation generation we need you to use JSDoc/TSDoc as much as possible.
-
-**Please update the lock file (`pnpm-lock.yaml`) if you add or update dependencies.**
-
-## Other notes
-
-- If you have commit access to repository and want to make big change or not sure about something, make a new branch and open pull request.
-- Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), like so: `feat(scope): topic` (this repository is [commitizen friendly](https://github.com/commitizen/cz-cli), we recommend you use it to avoid any trouble).
-- Don’t commit generated files.
-- Don’t change version number and changelog.
-
-## Need help?
-
-If you want to contribute but have any questions, concerns or doubts, feel free to ping maintainers. Ideally create a pull request with `WIP` (Work In Progress) in its title and ask questions in the pull request description.
+Not finished, or not sure? Open a draft pull request and ask your question in it.

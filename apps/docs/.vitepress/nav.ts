@@ -30,6 +30,7 @@ export const GUIDES: NavGroup[] = [
     items: [
       guide('Rendering', 'rendering'),
       guide('3D', 'three'),
+      guide('3D passes and effects', 'three-passes'),
       guide('Camera', 'camera'),
       guide('Input', 'input'),
       guide('Collision', 'collision'),
@@ -71,9 +72,9 @@ export interface Package {
 }
 
 export const PACKAGES: Package[] = [
-  { name: 'engine', guide: 'concepts', size: '9.6', text: 'Nodes, traits, systems and the game loop' },
+  { name: 'engine', guide: 'concepts', size: '9.8', text: 'Nodes, traits, systems and the game loop' },
   { name: 'pixi', guide: 'rendering', size: '5.1', text: 'Shapes, sprites, texts and animations, with PixiJS' },
-  { name: 'three', guide: 'three', size: '6.4', text: 'Models and thousands of copies in 3D, with three.js' },
+  { name: 'three', guide: 'three', size: '11.4', text: 'Models and thousands of copies in 3D, with three.js' },
   { name: 'collision', guide: 'collision', size: '7.6', text: 'What touches what, rays, and characters that slide along walls' },
   { name: 'scene', guide: 'scenes', size: '4.2', text: 'Levels, prefabs and saved games' },
   { name: 'physics', guide: 'physics', size: '3.5', text: 'Speed, gravity, pushes and bounces' },

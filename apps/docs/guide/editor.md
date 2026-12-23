@@ -182,9 +182,9 @@ const Cannon = defineTrait({ range: 200, wait: 0 }, {
 
 ## Arrange the windows
 
-Drag a window by its header, and resize it from any edge or corner. Windows stick to the page and to each other; hold **Alt** to place them freely. From the keyboard, focus the title of a window: the arrow keys move it, and resize it with **Shift**.
+Drag a window by its header, and resize it from any edge or corner. Windows stick to the page and to each other; hold **Alt** to place them freely. Double-click an edge to give a window its first size back. From the keyboard, focus the title of a window: the arrow keys move it, and resize it with **Shift**.
 
-The editor comes back as you left it when you reload the page: the windows, the debug layers, the selected nodes, the history of the console, the speed, and the systems you turned off. If you reload with the editor closed, the game runs at its own speed with all its systems. To start again, open the command palette and choose "Reset the windows" or "Forget the settings of the editor".
+The editor comes back as you left it when you reload the page: the windows, the debug layers, the selected nodes, the history of the console, the speed, and the systems you turned off. It knows each game by the title of its page. If you reload with the editor closed, the game runs at its own speed with all its systems. To start again, open the command palette and choose "Reset the windows" or "Forget the settings of the editor".
 
 ## Chat
 

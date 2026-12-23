@@ -18,7 +18,7 @@ At 60 frames per second, a frame has 16.7 ms for everything. Test on the slowest
 
 ### See what a pass draws
 
-Under the time of the graphics card, the window counts what your game asks it to draw in one frame: draw calls, triangles, shader changes, and the data that you send. Open a [pass](./three#draw-in-several-passes) to see its own numbers and its heaviest models, by the name of their node or of their object in three.js.
+Under the time of the graphics card, the window counts what your game asks it to draw in one frame: draw calls, triangles, shader changes, and the data that you send. In 3D, open a [pass](./three-passes#name-each-pass) to see its own numbers and its heaviest models, by the name of their node or of their object in three.js.
 
 Look for what does not belong there. A mirror that draws 213,000 triangles of ground needs a simpler ground, and a shadow pass does not need the grass. With PixiJS, the window shows the totals: it draws many sprites in one call, so no model has a number of its own.
 
@@ -38,20 +38,22 @@ A game can run at 60 frames per second and still stop for a moment when a boss a
 
 Sometimes the list says that the reason is not known. The browser or the computer did something else, and your game can do nothing about it.
 
-A coding agent gets all of this with [`npx ineka performance`](./agents#find-out-why-the-game-is-slow), from `@ineka/agent`, and the functions that take the time of each system.
+A system is one number, whatever it calls. [`npx ineka performance`](./agents#find-out-why-the-game-is-slow), from `@ineka/agent`, gives the same measures and the functions that take this time.
 
 ::: details What does the editor not count?
 The editor reads the clock before and after each system. Some of the work is elsewhere:
 
 - **The graphics card, in some browsers.** The renderer prepares the orders, and the card draws after the system returns. Chrome and Edge tell how long it takes on many computers. Firefox and Safari do not, and the window then says "not available". If your systems take 3 ms and the game still runs at 30 frames per second, look at the pixels: big transparent pictures over each other, filters, a canvas with too many pixels for the screen.
-- **The engine between two systems**: the updates of the queries, and the smooth movement described below.
+- **The engine between two systems**: the updates of the queries, and the [smooth movement](#smooth-movement-has-a-price).
 - **The garbage collector.** An object that you create for each node at each step ends as a pause of a few milliseconds, at any moment. Reuse arrays, and return numbers. The browser says that it ran, and not for how long: this is why "Longest frames" says "probably".
 
 Counting takes time too: 0.15 ms for a frame with 500 draw calls. The editor counts one frame per second and leaves it out of the times of the systems. With WebGPU, it counts nothing.
 
-A system is one number, whatever it calls. To see [which functions take its time](./agents#find-the-slow-function), run `npx ineka performance`.
+The Performance tab of the browser sees all of this.
+:::
 
-The Performance tab of the browser sees all of this. To log your systems without the editor, call `engine.measureSystems`. For the graphics card, call `engine.measureGraphics`:
+::: details Measure without the editor
+`engine.measureSystems` calls your function after each system, and `engine.measureGraphics` for each frame of the graphics card:
 
 ```ts
 const stop = engine.measureSystems((system, milliseconds) => {
@@ -67,7 +69,7 @@ engine.measureGraphics((timing) => {
 
 Both return a function that stops them. Several can listen at once, so your game can measure while the editor is open. When nobody listens, the engine measures nothing.
 
-The time of the graphics card comes a few frames late, and `timing` is `null` when the browser does not tell. It is the time of the whole frame, which is cheap to measure in a released game. Add `{ passes: true }` as the second argument to fill `timing.passes` with the parts that you named with [`measure`](./three#draw-in-several-passes). Browsers round their clock, to 0.1 ms in Chrome and more in Firefox: average many frames before you compare two versions of a system.
+The time of the graphics card comes a few frames late, and `timing` is `null` when the browser does not tell. It is the time of the whole frame, which is cheap to measure in a released game. Add `{ passes: true }` as the second argument to fill `timing.passes` with the parts that you named with [`measure`](./three-passes#name-each-pass). Browsers round their clock, to 0.1 ms in Chrome and more in Firefox: average many frames before you compare two versions of a system.
 :::
 
 ## What things cost
@@ -138,55 +140,12 @@ PixiJS puts sprites in one group while they use few different textures, up to 16
 
 With [`@ineka/three`](./three), your systems can take 2 ms and the graphics card 50 ms. A fast card hides this, so test on the slowest computer you want to support. A fast card also lowers its own speed when it has little to do: it can show 9 ms for work that it would finish sooner if it had to. Trust the number of the slow computer. Then try these, from the most useful:
 
-1. **Fewer pixels.** A sharp screen has a pixel ratio of 2 or more, which means four times the pixels. Set `maxPixelRatio: 1` to see what they cost. If the game becomes fast, choose something between, such as `1.5`, or let the plugin [choose for each computer](#let-the-plugin-choose-the-number-of-pixels).
-2. **Fewer passes.** Shadows, reflections and glow draw the scene again. Give each pass a name with [`measure`](./three#draw-in-several-passes), and look at the most expensive one. A smaller shadow map or a reflection at half the size is often enough.
+1. **Fewer pixels.** A sharp screen has a pixel ratio of 2 or more, which means four times the pixels. Set `maxPixelRatio: 1` to see what they cost. If the game becomes fast, choose something between, such as `1.5`, or let the plugin [choose for each computer](./three-passes#draw-fewer-pixels-on-a-slow-computer).
+2. **Fewer passes.** Shadows, reflections and glow draw the scene again. Give each pass a [name](./three-passes#name-each-pass), and look at the most expensive one. A smaller shadow map or a reflection at half the size is often enough.
 3. **Fewer orders.** Each `Model` is at least one. Use an [`Instance`](./three#draw-thousands-of-copies) for what you repeat.
-4. **Fewer triangles.** A creature that is 40 pixels high does not need 10,000 of them. Give your copies [simpler levels far away](./three#make-far-copies-simpler) and `cull: true`. A mirror and a shadow map draw them again, so [give these passes a simpler level](./three#give-a-pass-its-own-copies) too.
+4. **Fewer triangles.** A creature that is 40 pixels high does not need 10,000 of them. Give your copies [simpler levels far away](./three#make-far-copies-simpler) and `cull: true`. A mirror and a shadow map draw them again, so [give these passes a simpler level](./three-passes#give-a-pass-its-own-copies) too.
 
 If fewer pixels change nothing, the card is not what is slow: look at the systems again.
-
-### Let the plugin choose the number of pixels
-
-With `adaptive`, the plugin draws fewer pixels while the graphics card is late, and more again when it has time:
-
-```ts
-import { AdaptiveScale, threePlugin } from '@ineka/three'
-
-engine.use(threePlugin({
-  renderer,
-  scene,
-  camera,
-  fitTo: window,
-  adaptive: new AdaptiveScale(),
-}))
-```
-
-The canvas keeps its size on the page, and `maxPixelRatio` stays the most. It is off by default because you can see it work: the edges get softer or sharper from one frame to the next. On a sharp screen the change is small. On a screen with a pixel ratio of 1, you notice it in a scene that stands still.
-
-Two options set the limits: `new AdaptiveScale({ least: 0.7, framerate: 60 })`. `least` is the smallest width and height, as a part of the full size. The default is `0.6`, which draws 36 % of the pixels. `framerate` is the aim, 60 by default, also on a screen that shows 120.
-
-If you draw in several passes, scale the scene alone. Keep the canvas, the texts and the frames that you blend with the new one at the full size, and the change is harder to see:
-
-```ts
-const resolution = new AdaptiveScale({ least: 0.5 })
-resolution.watch(engine, (scale) => {
-  sceneTarget.setSize(width * scale, height * scale)
-})
-```
-
-`resolution.scale` is the current scale, for when the window changes. To let the player choose, write to `engine.context.three!.maxPixelRatio` from your menu.
-
-::: details How does it decide?
-It looks at windows of 0.7 seconds:
-
-- **Smaller** after two windows in a row where the frames are late and the graphics card is busy. A blast of half a second changes nothing. If your script is what is slow, a smaller picture does not help: it notices this after a second, and goes back.
-- **Larger**, one size at a time. It waits 4 seconds when the time of the card says that there is room. A card with little to do slows itself down and seems busy, so without this sign it tries after 10 seconds. When a try was wrong, it goes back within about a second, and waits longer before the next one, up to two and a half minutes.
-- **Nothing** in the first two seconds, when a game prepares its shaders, and for 0.4 seconds after each change.
-
-Firefox and Safari do not tell how long the card works. It then uses the time between two frames, and tries more often.
-
-Source: [`adaptive-scale.ts`](https://github.com/ineka-dev/engine/blob/main/packages/three/src/adaptive-scale.ts).
-:::
 
 ## Check less
 

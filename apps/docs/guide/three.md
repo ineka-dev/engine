@@ -167,7 +167,7 @@ With 2,500 copies of a shape with 1,728 triangles, we went from 4.3 million tria
 - A level can have a `material` of its own, for example without a normal map.
 - With `until` on the last level, the plugin does not draw what is farther.
 - A copy that comes back changes at 90 % of the distance: at 19.8 for a limit of 22. It does not flicker between two levels when it stays around the limit.
-- A shadow map of three.js uses the same levels as the picture, also for the copies out of view. For cheaper shadows, draw them [in a pass of your own](#draw-in-several-passes).
+- A shadow map of three.js uses the same levels as the picture, also for the copies out of view. For cheaper shadows, draw them [in a pass of your own](./three-passes#give-a-pass-its-own-copies).
 :::
 
 ## Find what is under the pointer
@@ -206,98 +206,11 @@ engine.addSystem('render', (engine) => {
 }, { name: 'follow', before: 'three' })
 ```
 
-## Draw in several passes
-
-For a reflection, a glow or an `EffectComposer`, draw the frame yourself with `render`:
-
-```ts
-engine.use(threePlugin({
-  renderer,
-  scene,
-  camera,
-  fitTo: window,
-  onResize: ({ width, height, pixelRatio }) => {
-    target.setSize(width * pixelRatio, height * pixelRatio)
-  },
-  render: (delta, { renderer, scene, camera, measure }) => {
-    measure('water', () => {
-      renderer.setRenderTarget(target)
-      renderer.render(scene, waterCamera)
-    })
-    measure('scene', () => {
-      renderer.setRenderTarget(null)
-      renderer.render(scene, camera)
-    })
-  },
-}))
-```
-
-`measure` gives a name to a pass. The Performance window of the [editor](./editor) then shows how long the graphics card works on it. When nobody measures, it only draws.
-
-`onResize` runs before the first frame, then each time the size changes.
-
-### Give a pass its own copies
-
-The [levels](#make-far-copies-simpler) and `cull` follow the camera of the game. The camera of a mirror or of a light sees other copies. Draw such a pass in `withCopies`:
-
-```ts
-render: (delta, { renderer, scene, camera, measure, withCopies }) => {
-  measure('water', () => withCopies({ simpler: 1 }, () => {
-    renderer.setRenderTarget(target)
-    renderer.render(scene, waterCamera)
-  }))
-  // …
-}
-```
-
-| Option | What the pass draws |
-| --- | --- |
-| `{}` | All the copies, with their level |
-| `{ simpler: 1 }` | All the copies, one level simpler than in the scene |
-| `{ level: 1 }` | All the copies, with the second level or a simpler one |
-| `{ level: Infinity }` | All the copies, with the simplest level |
-| `inView: true`, with any of them | Only the copies that the camera of the game sees, with the `margin` of `cull` |
-
-### Know where things were one frame ago
-
-Motion blur and temporal smoothing need the movement of each pixel. For the copies, `before: true` gives the last frame to the shader:
-
-```ts
-defineInstances(engine, 'creature', {
-  geometry,
-  material,
-  attributes: { aPhase: [Walk, 'phase'] },
-  before: true,
-})
-```
-
-```glsl
-attribute mat4 instanceMatrixBefore;
-attribute float aPhase;
-attribute float aPhaseBefore;
-```
-
-Each of your attributes gets a second one with `Before` in its name. A copy that was not there in the last frame gets its present values, so it does not move.
-
-For a `Model` or another object of the scene, ask for its last `matrixWorld`:
-
-```ts
-const velocity = new THREE.ShaderMaterial({
-  uniforms: { matrixBefore: { value: new THREE.Matrix4() } },
-  vertexShader,
-  fragmentShader,
-})
-velocity.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
-  velocity.uniforms.matrixBefore.value = engine.context.three!.getMatrixBefore(object)
-  velocity.uniformsNeedUpdate = true
-}
-```
-
-Objects can share this material, for example as `scene.overrideMaterial`. three.js only reads `uniformsNeedUpdate` on a `ShaderMaterial`: the materials that it provides cannot get a value for each object this way. `getMatrixBefore` does not know the bones and the morph targets, so an animated character moves as one block. Keep the last matrices of the camera yourself.
-
 ## Keep it fast
 
-A 3D game waits for the graphics card more often than for your systems. Test on a laptop without a graphics card, and see [Draw less in 3D](./performance#draw-less-in-3d). With the `adaptive` option, the plugin [lowers the number of pixels](./performance#let-the-plugin-choose-the-number-of-pixels) on a computer that is too slow.
+A 3D game waits for the graphics card more often than for your systems. Test on a laptop without a graphics card, and see [Draw less in 3D](./performance#draw-less-in-3d). The plugin can also [draw fewer pixels](./three-passes#draw-fewer-pixels-on-a-slow-computer) on a computer that is too slow.
+
+For a mirror, a glow or an `EffectComposer`, go on with [3D passes and effects](./three-passes).
 
 ::: details What the plugin does at each frame
 The `three` system runs at the end of the `render` phase:
