@@ -17,6 +17,7 @@ export class CanvasFit {
   private _hasResized = true
   private _camera: THREE.Camera | null = null
   private _maxPixelRatio = 0
+  private _scale = 0
 
   constructor(private readonly _three: ThreeContext, private readonly _target: HTMLElement | Window) {
     const onResize = (): void => {
@@ -31,8 +32,10 @@ export class CanvasFit {
   }
 
   public update(): void {
-    const { renderer, camera, maxPixelRatio } = this._three
-    if (!this._hasResized && camera === this._camera && maxPixelRatio === this._maxPixelRatio)
+    const { renderer, camera, maxPixelRatio, adaptive } = this._three
+    const scale = adaptive?.scale ?? 1
+    const hasNewRatio = maxPixelRatio !== this._maxPixelRatio || scale !== this._scale
+    if (!this._hasResized && camera === this._camera && !hasNewRatio)
       return
     const [width, height] = 'innerWidth' in this._target
       ? [this._target.innerWidth, this._target.innerHeight]
@@ -41,12 +44,14 @@ export class CanvasFit {
     if (!(width > 0 && height > 0))
       return
 
-    if (this._hasResized || maxPixelRatio !== this._maxPixelRatio) {
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio))
+    // It makes the picture again by itself when the ratio is another one.
+    if (this._hasResized || hasNewRatio)
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio) * scale)
+    if (this._hasResized)
       renderer.setSize(width, height)
-    }
     this._hasResized = false
     this._maxPixelRatio = maxPixelRatio
+    this._scale = scale
     this._camera = camera
     setAspect(camera, width / height)
   }

@@ -1,4 +1,5 @@
 import type { Plugin } from '@ineka/engine'
+import type { AdaptiveScale } from './adaptive-scale'
 import type { ViewSize } from './fit'
 import { GraphicsTimer } from '@ineka/engine'
 import * as THREE from 'three'
@@ -19,6 +20,8 @@ export interface ThreeContext<R extends ThreeRenderer = ThreeRenderer> {
   camera: THREE.Camera
   /** Lower it to draw fewer pixels, for example when the game is too slow. Only used with `fitTo`. */
   maxPixelRatio: number
+  /** The one of the `adaptive` option: its `scale` says how large the picture is now. */
+  readonly adaptive: AdaptiveScale | null
   /**
    * Draws a part of a frame in `render`, and gives it a name: the Performance window of the editor
    * then shows how long the graphics card works on it. It only draws when nobody measures.
@@ -43,6 +46,18 @@ export interface ThreePluginOptions<R extends ThreeRenderer = ThreeRenderer> {
    * @default 2
    */
   maxPixelRatio?: number
+  /**
+   * Draws fewer pixels while the graphics card is late, and more again when it has time. The canvas
+   * keeps its size on the page, and `maxPixelRatio` stays the most. Needs `fitTo`.
+   *
+   * To scale only a part of your own pipeline, call its `watch` instead of giving it to the plugin.
+   *
+   * @example
+   * ```ts
+   * threePlugin({ renderer, scene, camera, fitTo: window, adaptive: new AdaptiveScale() })
+   * ```
+   */
+  adaptive?: AdaptiveScale
   /** Called before the first frame, and before each frame that has another size. */
   onResize?: (size: ViewSize) => void
   /**
@@ -87,16 +102,20 @@ declare module '@ineka/engine' {
  * engine.use(threePlugin({ renderer, scene: new THREE.Scene(), camera, fitTo: window }))
  * ```
  */
-export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, fitTo, maxPixelRatio = 2, onResize, render }: ThreePluginOptions<R>): Plugin {
+export function threePlugin<R extends ThreeRenderer>({ renderer, scene, camera, fitTo, maxPixelRatio = 2, adaptive, onResize, render }: ThreePluginOptions<R>): Plugin {
+  if (adaptive && !fitTo)
+    throw new Error('The adaptive option of threePlugin changes the pixels of the canvas that follows fitTo: set fitTo too, or call the watch method of the AdaptiveScale to scale your own pipeline')
   return {
     id: 'three',
     install(engine) {
       const timer = new GraphicsTimer(engine, () => (renderer as Partial<THREE.WebGLRenderer>).getContext?.())
-      const three: ThreeContext<R> = { renderer, scene, camera, maxPixelRatio, measure: (pass, draw) => timer.measurePass(pass, draw) }
+      const three: ThreeContext<R> = { renderer, scene, camera, maxPixelRatio, adaptive: adaptive ?? null, measure: (pass, draw) => timer.measurePass(pass, draw) }
       const matrices = new WorldMatrices(engine)
       const models = new Models(engine, scene)
       const pools = getInstancePools(engine)
       pools.setScene(scene)
+      // The canvas changes just before the next drawing, which `fit` takes care of.
+      three.adaptive?.watch(engine, () => {})
       const fit = fitTo && typeof window !== 'undefined' ? new CanvasFit(three, fitTo) : null
       const view = new ThreeView(engine, three, models, pools, matrices)
 
