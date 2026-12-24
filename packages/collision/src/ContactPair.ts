@@ -8,7 +8,7 @@ export interface Contact {
   /** The direction that moves the first node out of the second one. Its length is 1. */
   readonly normalX: number
   readonly normalY: number
-  /** How deep they are in each other, in pixels. */
+  /** How deep they are in each other, in the unit of the game. */
   readonly depth: number
   /** Where they touch, in the world. */
   readonly x: number

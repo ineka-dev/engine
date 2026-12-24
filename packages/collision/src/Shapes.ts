@@ -1,6 +1,8 @@
 import type { Engine, NodeId, TraitInstance } from '@ineka/engine'
+import type { Depths } from './narrow'
 import { NO_NODE, Transform } from '@ineka/engine'
 import { Collider } from './Collider'
+import { createDepths } from './narrow'
 
 /** The number of values that decide where a shape is. */
 const INPUTS = 13
@@ -21,6 +23,9 @@ export class Shapes {
   public boundsX!: Float64Array
   public boundsY!: Float64Array
 
+  /** How deep they go in each other. */
+  public readonly depths: Depths
+
   /** An index that no node uses, for the shape of a query. */
   public scratch: number = 0
 
@@ -31,7 +36,8 @@ export class Shapes {
   private readonly _transform: TraitInstance<typeof Transform.schema>
   private readonly _collider: TraitInstance<typeof Collider.schema>
 
-  constructor(private readonly _engine: Engine) {
+  constructor(private readonly _engine: Engine, public readonly unitsPerMeter: number = 100) {
+    this.depths = createDepths(unitsPerMeter)
     this._transform = _engine.get(Transform)
     this._collider = _engine.get(Collider)
     this.resize()

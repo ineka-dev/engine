@@ -3,7 +3,7 @@ import type { CollisionWorld } from './CollisionWorld'
 import { EngineError, Transform } from '@ineka/engine'
 import { Collider } from './Collider'
 import { getWorld } from './contacts'
-import { collide, createManifold, HIT_DEPTH, REST_DEPTH } from './narrow'
+import { collide, createManifold } from './narrow'
 
 /** How many times a movement can change direction. */
 const MAX_SLIDES = 4
@@ -53,6 +53,7 @@ export function moveAndSlide(engine: Engine, nodeId: NodeId, dx: number, dy: num
 
   world.refresh(nodeId)
   const { shapes } = world
+  const { depths } = shapes
   const startX = shapes.x[nodeId]
   const startY = shapes.y[nodeId]
   const result: MoveResult = { x: 0, y: 0, hits: [], onFloor: false, onCeiling: false, onWall: false }
@@ -70,8 +71,8 @@ export function moveAndSlide(engine: Engine, nodeId: NodeId, dx: number, dy: num
     }
     const { time, normalX, normalY } = world.hit
     // A little back, so that the rest of the movement slides on the surface.
-    shapes.x[nodeId] += dx * time + normalX * (HIT_DEPTH - REST_DEPTH)
-    shapes.y[nodeId] += dy * time + normalY * (HIT_DEPTH - REST_DEPTH)
+    shapes.x[nodeId] += dx * time + normalX * (depths.hit - depths.rest)
+    shapes.y[nodeId] += dy * time + normalY * (depths.hit - depths.rest)
     addHit(result, node, normalX, normalY)
 
     const against = dx * normalX + dy * normalY
@@ -95,8 +96,9 @@ export function moveAndSlide(engine: Engine, nodeId: NodeId, dx: number, dy: num
 
 /** Moves a shape out of the one it is the deepest in. Returns whether there was one. */
 function pushOut(world: CollisionWorld, nodeId: NodeId, result: MoveResult): boolean {
+  const { depths } = world.shapes
   let deepest: NodeId | null = null
-  let depth = HIT_DEPTH
+  let depth = depths.hit
   let normalX = 0
   let normalY = 0
   for (const other of world.search(nodeId, 0, 0)) {
@@ -107,8 +109,8 @@ function pushOut(world: CollisionWorld, nodeId: NodeId, result: MoveResult): boo
   }
   if (deepest === null)
     return false
-  world.shapes.x[nodeId] += normalX * (depth - REST_DEPTH)
-  world.shapes.y[nodeId] += normalY * (depth - REST_DEPTH)
+  world.shapes.x[nodeId] += normalX * (depth - depths.rest)
+  world.shapes.y[nodeId] += normalY * (depth - depths.rest)
   addHit(result, deepest, normalX, normalY)
   return true
 }

@@ -2,9 +2,9 @@ import type { NodeId } from '@ineka/engine'
 import type { Shapes } from './Shapes'
 import { NO_NODE } from '@ineka/engine'
 
-/** Cells of 16 pixels: smaller shapes share them. */
-const MIN_LEVEL = 4
-const MAX_LEVEL = 30
+/** The smallest cells, in meters: 16 pixels by default. Smaller shapes share them. */
+const CELL_SIZE = 0.16
+const MAX_LEVEL = 26
 const OUTSIDE = -1
 
 /**
@@ -26,10 +26,13 @@ export class Grid {
   private _level!: Int8Array
   private _cellX!: Int32Array
   private _cellY!: Int32Array
+  /** The size of the cells of the first grid. */
+  private readonly _cellSize: number
   /** How many shapes each grid holds. */
   private readonly _counts = new Int32Array(MAX_LEVEL + 1)
 
   constructor(private readonly _shapes: Shapes) {
+    this._cellSize = CELL_SIZE * _shapes.unitsPerMeter
     this.resize()
   }
 
@@ -57,15 +60,16 @@ export class Grid {
     const { x, y, boundsX, boundsY } = this._shapes
     const size = Math.max(boundsX[id], boundsY[id]) * 2
     // Also false for NaN. A shape without a size touches nothing.
-    const isInside = size > 0 && size <= 2 ** MAX_LEVEL && Math.abs(x[id]) < 1e12 && Math.abs(y[id]) < 1e12
+    const isInside = size > 0 && size <= this._cellSize * 2 ** MAX_LEVEL && Math.abs(x[id]) < 1e12 && Math.abs(y[id]) < 1e12
     if (!isInside) {
       this.remove(id)
       return
     }
 
-    const level = Math.max(MIN_LEVEL, 32 - Math.clz32(Math.ceil(size) - 1))
-    const cellX = Math.floor(x[id] / 2 ** level) | 0
-    const cellY = Math.floor(y[id] / 2 ** level) | 0
+    const level = 32 - Math.clz32(Math.ceil(size / this._cellSize) - 1)
+    const cellSize = this._cellSize * 2 ** level
+    const cellX = Math.floor(x[id] / cellSize) | 0
+    const cellY = Math.floor(y[id] / cellSize) | 0
     if (this._level[id] === level && this._cellX[id] === cellX && this._cellY[id] === cellY)
       return
 
@@ -120,11 +124,11 @@ export class Grid {
     const bottom = Math.max(fromY, toY) + halfHeight
     const slope = toX === fromX ? 0 : (toY - fromY) / (toX - fromX)
 
-    for (let level = MIN_LEVEL; level <= MAX_LEVEL; level++) {
+    for (let level = 0; level <= MAX_LEVEL; level++) {
       const count = this._counts[level]
       if (count === 0)
         continue
-      const size = 2 ** level
+      const size = this._cellSize * 2 ** level
       const reach = size / 2
       const firstX = Math.floor((left - reach) / size)
       const lastX = Math.floor((right + reach) / size)

@@ -33,7 +33,7 @@ engine.run()
 - `transform.data.x[id]` is the value of one node: there is no node object and no `update()` method.
 - Put gameplay in the `fixed-step` phase, which runs 60 times per second. The rate of `step` depends on the screen.
 - Give each system a `name`, and an order: `before: 'collision'` for what moves nodes, `after: 'physics'` for what reacts to contacts and destroys nodes.
-- Install the plugin of each package that has one, or its traits do nothing: `Body` needs `physicsPlugin`, and `Collider` needs `collisionPlugin`.
+- Install the plugin of each package that has one, or its traits do nothing: `Body` needs `physicsPlugin`, and `Collider` needs `collisionPlugin`. In a game where 1 is one meter, as is common in 3D, use `collisionPlugin({ unitsPerMeter: 1 })`: the default is for pixels.
 - `Transform` is the center of a shape and of a collider, and `y` goes down.
 - Booleans are `0` and `1` in the arrays of a trait. Write `isOpen[id] = 1` and `if (isOpen[id])`: TypeScript refuses `isOpen[id] = true`.
 - Loop up to `query.activeNodeCount`. The array `query.activeNodes` is longer than the list.

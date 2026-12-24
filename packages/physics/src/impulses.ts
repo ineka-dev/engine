@@ -50,8 +50,8 @@ export function applyImpulse(engine: Engine, nodeId: NodeId, x: number, y: numbe
  *
  * @param engine The engine instance.
  * @param nodeId The node to push.
- * @param x The acceleration in pixels per second squared, times the mass.
- * @param y The acceleration in pixels per second squared, times the mass.
+ * @param x The acceleration in units per second squared, times the mass.
+ * @param y The acceleration in units per second squared, times the mass.
  * @param pointX Where the node is pushed, in the world. Its center by default.
  * @param pointY Where the node is pushed, in the world. Its center by default.
  */

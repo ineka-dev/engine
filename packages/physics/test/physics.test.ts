@@ -1,5 +1,5 @@
 import type { NodeId, TraitInitializer } from '@ineka/engine'
-import { Collider, collisionPlugin, forEachContactStarted, isTouching } from '@ineka/collision'
+import { Collider, collisionPlugin, forEachContactStarted, isTouching, moveAndSlide } from '@ineka/collision'
 import { addChild, createNode, defineTrait, destroyNode, Engine, removeTrait, Transform } from '@ineka/engine'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyForce, applyImpulse, Body, physicsPlugin, Velocity } from '../src'
@@ -297,6 +297,44 @@ describe('the plugin', () => {
   it('needs collisions, and runs after them', () => {
     expect(() => new Engine().use(physicsPlugin())).toThrow('collision')
     expect(engine.systems.map(system => system.name)).toEqual(['collision', 'physics', 'transform'])
+  })
+
+  it('gives the same game whatever the unit is', () => {
+    // A power of two changes no digit, so every value has to be the same.
+    const play = (size: number): number[] => {
+      engine = new Engine({ initialCapacity: 64 }).use(collisionPlugin({ unitsPerMeter: 100 * size })).use(physicsPlugin())
+      engine.step(now = 0)
+      const shape = (x: number, y: number, width: number, height: number, rotation = 0): TraitInitializer[] =>
+        [Transform({ x: x * size, y: y * size, rotation }), Collider({ width: width * size, height: height * size })]
+      const ball = (x: number, y: number, radius: number): TraitInitializer[] =>
+        [Transform({ x: x * size, y: y * size }), Collider({ radius: radius * size })]
+
+      for (let i = 0; i < 40; i++)
+        createNode(engine, shape(i * 16, 400, 16, 16))
+      createNode(engine, shape(0, 300, 20, 400))
+      createNode(engine, shape(640, 300, 20, 400))
+      createNode(engine, shape(450, 330, 200, 10, 0.4))
+      for (let i = 0; i < 30; i++) {
+        const [x, y] = [60 + i * 97 % 520, 300 - i * 25]
+        createNode(engine, [...(i % 3 ? shape(x, y, 12 + i, 20, i % 2) : ball(x, y, 4 + i / 3)), Velocity({ x: (i * 53 % 200 - 100) * size }), Body({ bounce: i % 4 / 5 })])
+      }
+      // Two that are in each other: they are pushed apart at the highest speed.
+      createNode(engine, [...ball(300, -600, 40), Body()])
+      createNode(engine, [...ball(302, -600, 40), Body()])
+      const player = createNode(engine, shape(200, 300, 14, 24))
+      const corner = createNode(engine, ball(100, 380, 9))
+      engine.addSystem('fixed-step', (_, delta) => {
+        moveAndSlide(engine, player, 90 * size * delta, 300 * size * delta)
+        moveAndSlide(engine, corner, -120 * size * delta, 40 * size * delta)
+      }, { before: 'collision' })
+      run(6)
+      const { x, y, rotation } = engine.get(Transform).data
+      return [...x.map(value => value / size), ...y.map(value => value / size), ...rotation]
+    }
+
+    const inPixels = play(1)
+    expect(play(1 / 64)).toEqual(inPixels)
+    expect(play(4)).toEqual(inPixels)
   })
 
   it('can change gravity while the game runs', () => {

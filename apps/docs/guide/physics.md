@@ -22,7 +22,7 @@ engine.use(collisionPlugin())
 engine.use(physicsPlugin({ gravity: 1000 }))
 ```
 
-Gravity is in pixels per second squared, and 1000 is the default. Use `gravity: 0` for a game seen from above, or `{ x, y }` for another direction. You can change it during the game with `engine.context.physics.gravity.y = 500`.
+Gravity is in pixels per second squared, and 1000 is the default. In a game in meters, with `collisionPlugin({ unitsPerMeter: 1 })`, the default is 10. Use `gravity: 0` for a game seen from above, or `{ x, y }` for another direction. You can change it during the game with `engine.context.physics.gravity.y = 500`.
 
 ## Move a node in a straight line
 

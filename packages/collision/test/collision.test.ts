@@ -1,7 +1,7 @@
 import type { NodeId } from '@ineka/engine'
 import { addChild, createNode, defineTrait, destroyNode, Engine, NO_NODE, removeTrait, Transform } from '@ineka/engine'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { Collider, collisionPlugin, forEachContact, forEachContactEnded, forEachContactStarted, isTouching } from '../src'
+import { Collider, collisionPlugin, forEachContact, forEachContactEnded, forEachContactStarted, isTouching, moveAndSlide } from '../src'
 
 const Ball = defineTrait({}, { name: 'TestBall' })
 const Brick = defineTrait({}, { name: 'TestBrick' })
@@ -271,6 +271,25 @@ describe('the plugin', () => {
     step()
     expect(isTouching(engine, first, last)).toBe(false)
     expect(isTouching(engine, last)).toBe(true)
+  })
+
+  it('stops a character close to the wall in a game in meters', () => {
+    engine = new Engine().use(collisionPlugin({ unitsPerMeter: 1 }))
+    createNode(engine, [Transform({ x: 6 }), Collider({ width: 2, height: 10 })])
+    const player = createNode(engine, [Transform(), Collider({ radius: 0.6 })])
+    engine.step(now = 0)
+    for (let i = 0; i < 60; i++) {
+      expect(moveAndSlide(engine, player, 0.1, 0.01).onWall).toBe(i >= 44)
+      step()
+    }
+    expect(Math.abs(engine.get(Transform).data.x[player] - 4.4)).toBeLessThan(0.001)
+    expect(engine.get(Transform).data.y[player]).toBeCloseTo(0.6, 3)
+    expect(isTouching(engine, player)).toBe(true)
+  })
+
+  it('refuses a unit that makes no sense', () => {
+    for (const unitsPerMeter of [0, -1, Number.NaN, Number.POSITIVE_INFINITY])
+      expect(() => new Engine().use(collisionPlugin({ unitsPerMeter }))).toThrow('unitsPerMeter')
   })
 
   it('leaves nothing behind, and can be installed again', () => {

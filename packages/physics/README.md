@@ -33,7 +33,7 @@ engine.run()
 
 | Option | Default | |
 | --- | --- | --- |
-| `gravity` | `1000` | In pixels per second squared. A number pulls down, `{ x, y }` pulls anywhere |
+| `gravity` | `1000` | In pixels per second squared. A number pulls down, `{ x, y }` pulls anywhere. The default is 10 with `collisionPlugin({ unitsPerMeter: 1 })` |
 
 ## Body
 

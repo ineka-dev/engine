@@ -1,21 +1,33 @@
 import type { Shapes } from './Shapes'
 
-/**
- * How deep things at rest stay in each other, in pixels. What is just next to something does not touch it,
- * so this keeps a resting node in contact instead of touching every other step.
- */
-export const REST_DEPTH = 0.05
-/** Less than this is a rounding error: two tiles side by side do not touch. */
-const MIN_DEPTH = 0.001
-/**
- * Two parallel boxes that only meet by the tip of a corner do not touch. Without this, a box that slides on a row of
- * tiles is stopped by the side of the next tile. It has to be between `REST_DEPTH` and `HIT_DEPTH`.
- */
-const CORNER_DEPTH = 0.08
-/** How deep a moving shape goes before it hits something: more than at rest, so that it can slide. */
-export const HIT_DEPTH = 0.1
-/** Points this far from the surface are part of a contact, so that a box at rest keeps both of its corners. */
-const POINT_MARGIN = 0.1
+/** The small distances that decide what touches, in the unit of the game. */
+export interface Depths {
+  /**
+   * How deep things at rest stay in each other. What is just next to something does not touch it,
+   * so this keeps a resting node in contact instead of touching every other step.
+   */
+  readonly rest: number
+  /** Less than this is a rounding error: two tiles side by side do not touch. */
+  readonly min: number
+  /**
+   * Two parallel boxes that only meet by the tip of a corner do not touch. Without this, a box that slides on a row of
+   * tiles is stopped by the side of the next tile. It has to be between `rest` and `hit`.
+   */
+  readonly corner: number
+  /** How deep a moving shape goes before it hits something: more than at rest, so that it can slide. */
+  readonly hit: number
+  /** Points this far from the surface are part of a contact, so that a box at rest keeps both of its corners. */
+  readonly margin: number
+  /** How much better the side of the first box has to be to replace the one of the second box. */
+  readonly side: number
+}
+
+/** The depths for a game with this many units in a meter. */
+export function createDepths(unitsPerMeter: number): Depths {
+  // Chosen for a game in pixels, with 100 of them in a meter.
+  const scale = unitsPerMeter / 100
+  return { rest: 0.05 * scale, min: 0.001 * scale, corner: 0.08 * scale, hit: 0.1 * scale, margin: 0.1 * scale, side: 0.01 * scale }
+}
 
 /** A place where two shapes touch. */
 export interface ManifoldPoint {
@@ -106,7 +118,7 @@ function collideCircles(shapes: Shapes, a: number, b: number, out: Manifold): bo
     return false
   const distance = Math.sqrt(squared)
   const depth = reach - distance
-  if (depth < MIN_DEPTH)
+  if (depth < shapes.depths.min)
     return false
   const normalX = distance > 0 ? dx / distance : 0
   const normalY = distance > 0 ? dy / distance : -1
@@ -143,7 +155,7 @@ function collideCircleBox(shapes: Shapes, circle: number, box: number, sign: num
     // A flat side gives an exact normal, so that a ball bounces for a long time without drifting.
     const distance = outX === 0 ? Math.abs(outY) : outY === 0 ? Math.abs(outX) : Math.hypot(outX, outY)
     depth = radius - distance
-    if (depth < MIN_DEPTH)
+    if (depth < shapes.depths.min)
       return false
     localX = outX / distance
     localY = outY / distance
@@ -155,7 +167,7 @@ function collideCircleBox(shapes: Shapes, circle: number, box: number, sign: num
 }
 
 function collideBoxes(shapes: Shapes, a: number, b: number, out: Manifold): boolean {
-  const { cos, sin, halfWidth, halfHeight } = shapes
+  const { cos, sin, halfWidth, halfHeight, depths } = shapes
   const dx = shapes.x[a] - shapes.x[b]
   const dy = shapes.y[a] - shapes.y[b]
   // How much the boxes are turned from each other.
@@ -164,24 +176,24 @@ function collideBoxes(shapes: Shapes, a: number, b: number, out: Manifold): bool
 
   // How deep they are in each other, along the two axes of each box.
   const bx = halfWidth[b] + halfWidth[a] * turnCos + halfHeight[a] * turnSin - Math.abs(dx * cos[b] + dy * sin[b])
-  if (bx < MIN_DEPTH)
+  if (bx < depths.min)
     return false
   const by = halfHeight[b] + halfWidth[a] * turnSin + halfHeight[a] * turnCos - Math.abs(dy * cos[b] - dx * sin[b])
-  if (by < MIN_DEPTH)
+  if (by < depths.min)
     return false
   const ax = halfWidth[a] + halfWidth[b] * turnCos + halfHeight[b] * turnSin - Math.abs(dx * cos[a] + dy * sin[a])
-  if (ax < MIN_DEPTH)
+  if (ax < depths.min)
     return false
   const ay = halfHeight[a] + halfWidth[b] * turnSin + halfHeight[b] * turnCos - Math.abs(dy * cos[a] - dx * sin[a])
-  if (ay < MIN_DEPTH)
+  if (ay < depths.min)
     return false
 
   // The side of the box that the other one touches. When they are as good, always the same one:
   // changing back and forth would shake a stack.
-  const isOnA = Math.min(ax, ay) < Math.min(bx, by) * 0.95 - 0.01
+  const isOnA = Math.min(ax, ay) < Math.min(bx, by) * 0.95 - depths.side
   const depthX = isOnA ? ax : bx
   const depthY = isOnA ? ay : by
-  if (depthX < CORNER_DEPTH && depthY < CORNER_DEPTH && Math.min(turnCos, turnSin) < 0.1)
+  if (depthX < depths.corner && depthY < depths.corner && Math.min(turnCos, turnSin) < 0.1)
     return false
 
   const face = isOnA ? a : b
@@ -231,7 +243,7 @@ function collideBoxes(shapes: Shapes, a: number, b: number, out: Manifold): bool
       position = Math.max(-1, Math.min(1, ((t > 0 ? limit : -limit) - middleT) / halfT))
     const n = middleN + halfN * position
     const depth = surface - n
-    if (depth < -POINT_MARGIN)
+    if (depth < -depths.margin)
       continue
     const pointT = middleT + halfT * position
     const point = out.points[out.pointCount++]
@@ -243,7 +255,7 @@ function collideBoxes(shapes: Shapes, a: number, b: number, out: Manifold): bool
     point.id = sideId + (end > 0 ? 1 : 0)
     out.depth = Math.max(out.depth, depth)
   }
-  return out.pointCount > 0 && out.depth >= MIN_DEPTH
+  return out.pointCount > 0 && out.depth >= depths.min
 }
 
 /** A hit at the very start, when the movement goes deeper. */

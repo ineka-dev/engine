@@ -30,6 +30,12 @@ engine.addSystem('fixed-step', () => {
 engine.run()
 ```
 
+## Options
+
+| Option | Default | |
+| --- | --- | --- |
+| `unitsPerMeter` | `100` | How many units one meter is in your game: 100 for a game in pixels, 1 for a game in meters |
+
 ## Collider
 
 | Field | Default | |

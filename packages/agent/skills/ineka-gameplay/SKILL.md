@@ -29,6 +29,7 @@ Ineka is not like the engines you know, and the code that you remember may be fo
 ## Mistakes that make no error
 
 - **The order of systems.** What moves things goes `before: 'collision'`. What reacts to contacts, and destroys nodes, goes `after: 'physics'`. Give each system a `name`.
+- **The unit of collisions.** The default is for a game in pixels. In a game where 1 is one meter, as is common in 3D, use `collisionPlugin({ unitsPerMeter: 1 })`, or characters stop 5 cm inside the walls.
 - **`fixed-step` for gameplay**, not `step`: `step` depends on the screen.
 - **Booleans are 0 and 1** in the arrays: `isOpen[id] = 1`, and `if (isOpen[id])`, not `=== true`.
 - **`activeNodeCount` changes when the system ends**, not at once after `destroyNode`. Ask "was it the last one?" in a system that comes after.

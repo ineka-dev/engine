@@ -64,7 +64,11 @@ const drone = createNode(engine, [
 
 A child follows its parent in 3D too. In the example, the turret is a child of the tank and the barrel is a child of the turret, so the system only turns the turret.
 
-Choose a unit and keep it: 1 for one meter works well. Collisions have no preference, and lights and shadows of three.js are easier to set with small numbers.
+Choose a unit and keep it. 1 for one meter works well, because lights and shadows of three.js are easier to set with small numbers. If you use [collisions](./collision), give them the same unit. They expect a game in pixels, and would let your characters stop 5 cm inside the walls:
+
+```ts
+engine.use(collisionPlugin({ unitsPerMeter: 1 }))
+```
 
 ## Put a model on a node
 

@@ -5,7 +5,7 @@ import { Velocity } from './traits'
 
 declare module '@ineka/engine' {
   interface EngineContext {
-    /** Change `gravity.x` and `gravity.y` at any time, in pixels per second squared. */
+    /** Change `gravity.x` and `gravity.y` at any time, in units per second squared. */
     physics?: { readonly gravity: Point }
   }
 }
@@ -16,8 +16,8 @@ export type { BodyType } from './traits'
 
 export interface PhysicsPluginOptions {
   /**
-   * In pixels per second squared. A number pulls down, and 0 is for games seen from above.
-   * @default 1000
+   * In units per second squared. A number pulls down, and 0 is for games seen from above.
+   * By default, 10 meters per second squared: 1000 in pixels, or 10 with `collisionPlugin({ unitsPerMeter: 1 })`.
    */
   gravity?: number | Point
 }
@@ -39,12 +39,13 @@ const LOOK_AHEAD = 0.25
  * engine.use(physicsPlugin({ gravity: 1200 }))
  * ```
  */
-export function physicsPlugin({ gravity = 1000 }: PhysicsPluginOptions = {}): Plugin {
+export function physicsPlugin({ gravity }: PhysicsPluginOptions = {}): Plugin {
   return {
     id: 'physics',
     requires: ['collision'],
     install(engine) {
-      const physics = { gravity: typeof gravity === 'number' ? { x: 0, y: gravity } : { ...gravity } }
+      const pull = gravity ?? 10 * engine.context.collision!.shapes.unitsPerMeter
+      const physics = { gravity: typeof pull === 'number' ? { x: 0, y: pull } : { ...pull } }
       const solver = new Solver(engine, physics.gravity)
       engine.context.physics = physics
       engine.debugLayers.set('Velocities', drawVelocities)

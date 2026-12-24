@@ -8,15 +8,11 @@ import { Body, Velocity } from './traits'
 const SUBSTEPS = 4
 /** How many times all the contacts are solved in each part: each one changes the others. */
 const ITERATIONS = 2
-/** How deep things at rest stay in each other, in pixels, so that their contact goes on. */
-const REST_DEPTH = 0.05
-/** What is left of that when something stops against another one. */
-const STEP_BACK = 0.05
 /** Contacts are stiff springs, with a lot of damping: how many times per second they would swing. */
 const STIFFNESS = 60
 const DAMPING = 10
-/** The highest speed at which nodes that are too deep move apart, so that they do not jump. */
-const MAX_PUSH_SPEED = 400
+/** The highest speed at which nodes that are too deep move apart, so that they do not jump, in meters per second. */
+const MAX_PUSH_SPEED = 4
 
 /** One corner of a contact. */
 interface PointConstraint {
@@ -79,8 +75,14 @@ export class Solver {
   private readonly _constraints: Constraint[] = []
   private _count = 0
 
+  /** How deep things at rest stay in each other, so that their contact goes on. */
+  private readonly _restDepth: number
+  private readonly _maxPushSpeed: number
+
   constructor(private readonly _engine: Engine, private readonly _gravity: Point) {
     this._collision = _engine.context.collision!
+    this._restDepth = this._collision.shapes.depths.rest
+    this._maxPushSpeed = MAX_PUSH_SPEED * this._collision.shapes.unitsPerMeter
     this._moving = _engine.query(Transform, Velocity)
     this._body = _engine.get(Body)
   }
@@ -258,13 +260,13 @@ export class Solver {
           wanted = target.bounce
         }
         else {
-          const excess = this._getDepth(constraint, target) - REST_DEPTH
+          const excess = this._getDepth(constraint, target) - this._restDepth
           // Not touching yet, it can come closer, but not go through.
           if (excess < 0) {
             wanted = excess / substep
           }
           else if (canSeparate) {
-            wanted = Math.min(excess * rate, MAX_PUSH_SPEED)
+            wanted = Math.min(excess * rate, this._maxPushSpeed)
             isSoft = true
           }
         }
@@ -332,7 +334,7 @@ export class Solver {
           moveY -= this._fallY[id] * delta / SUBSTEPS / 2
         }
         const distance = Math.hypot(moveX, moveY)
-        if (distance > REST_DEPTH && shapes.boundsX[id] > 0) {
+        if (distance > this._restDepth && shapes.boundsX[id] > 0) {
           const time = this._findHit(id, moveX, moveY, distance, longest)
           if (time < 1) {
             moveX = moveX * time + this._stepBackX
@@ -395,7 +397,7 @@ export class Solver {
         continue
       time = collision.hit.time
       // When both move, each one does half of the way back. All of it twice would end the contact.
-      const back = this._inverseMass[other] > 0 ? STEP_BACK / 2 : STEP_BACK
+      const back = this._inverseMass[other] > 0 ? this._restDepth / 2 : this._restDepth
       this._stepBackX = collision.hit.normalX * back
       this._stepBackY = collision.hit.normalY * back
     }
@@ -429,7 +431,7 @@ export class Solver {
       const side = (other.a === circle) === (pair.a === circle) ? 1 : -1
       const alignment = (other.normalX * pair.normalX + other.normalY * pair.normalY) * side
       // Would it still touch this one, once out of the other one?
-      if (alignment > 0.5 && pair.depth - other.depth * alignment < 0.005)
+      if (alignment > 0.5 && pair.depth - other.depth * alignment < this._restDepth / 10)
         return true
     }
     return false

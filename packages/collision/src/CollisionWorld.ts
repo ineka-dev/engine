@@ -4,7 +4,7 @@ import { getTransformParent, NO_NODE, Transform } from '@ineka/engine'
 import { Collider } from './Collider'
 import { ContactPair } from './ContactPair'
 import { Grid } from './Grid'
-import { collide, createManifold, HIT_DEPTH, sweep } from './narrow'
+import { collide, createManifold, sweep } from './narrow'
 import { Shapes } from './Shapes'
 
 /**
@@ -37,10 +37,10 @@ export class CollisionWorld {
   /** Nodes that have received a shape that is not computed yet. */
   private readonly _added: NodeId[] = []
 
-  constructor(private readonly _engine: Engine) {
+  constructor(private readonly _engine: Engine, unitsPerMeter?: number) {
     this._collider = _engine.get(Collider)
     this._transform = _engine.get(Transform)
-    this.shapes = new Shapes(_engine)
+    this.shapes = new Shapes(_engine, unitsPerMeter)
     this._grid = new Grid(this.shapes)
     this._hasMoved = new Uint8Array(_engine.graph.maxNodes)
 
@@ -131,7 +131,7 @@ export class CollisionWorld {
   }
 
   /** Whether a shape that moves hits another one that does not. The details are in `hit`. */
-  public sweep(index: number, dx: number, dy: number, other: NodeId, depth: number = HIT_DEPTH): boolean {
+  public sweep(index: number, dx: number, dy: number, other: NodeId, depth: number = this.shapes.depths.hit): boolean {
     return sweep(this.shapes, index, dx, dy, other, depth, this.hit)
   }
 

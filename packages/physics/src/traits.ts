@@ -1,7 +1,7 @@
 import { defineTrait, Transform } from '@ineka/engine'
 
 /**
- * How fast a node moves in the world, in pixels per second, and turns, in radians per second.
+ * How fast a node moves in the world, in units per second, and turns, in radians per second.
  * A node with a `Velocity` and no `Body` simply moves, through everything.
  *
  * @example

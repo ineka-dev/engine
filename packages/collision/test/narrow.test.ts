@@ -1,7 +1,7 @@
 import { Engine } from '@ineka/engine'
 import { expect, it } from 'vitest'
 import { Grid } from '../src/Grid'
-import { collide, createManifold, HIT_DEPTH, sweep } from '../src/narrow'
+import { collide, createManifold, sweep } from '../src/narrow'
 import { Shapes } from '../src/Shapes'
 
 /** The same numbers at each run. */
@@ -65,6 +65,7 @@ it('sees the same contact from both sides', () => {
 
 it('sweeps like many small moves', () => {
   const shapes = new Shapes(new Engine())
+  const { hit: hitDepth } = shapes.depths
   const random = createRandom(3)
   const manifold = createManifold()
   const hit = { time: 0, normalX: 0, normalY: 0 }
@@ -76,7 +77,7 @@ it('sweeps like many small moves', () => {
     const [x, y, dx, dy] = [shapes.x[0], shapes.y[0], random(-200, 200), random(-200, 200)]
     if (collide(shapes, 0, 1, manifold))
       continue
-    const isHit = sweep(shapes, 0, dx, dy, 1, HIT_DEPTH, hit)
+    const isHit = sweep(shapes, 0, dx, dy, 1, hitDepth, hit)
     let first = -1
     let deepest = 0
     for (let step = 1; step <= STEPS; step++) {
@@ -85,7 +86,7 @@ it('sweeps like many small moves', () => {
       if (!collide(shapes, 0, 1, manifold))
         continue
       deepest = Math.max(deepest, manifold.depth)
-      if (first < 0 && manifold.depth > HIT_DEPTH)
+      if (first < 0 && manifold.depth > hitDepth)
         first = step / STEPS
     }
     if (isHit) {
@@ -97,7 +98,7 @@ it('sweeps like many small moves', () => {
     }
     else {
       // Only a graze can be missed.
-      expect(deepest).toBeLessThan(HIT_DEPTH + 0.05)
+      expect(deepest).toBeLessThan(hitDepth + 0.05)
     }
   }
   expect(hits).toBeGreaterThan(400)

@@ -1,4 +1,5 @@
 import type { Plugin } from '@ineka/engine'
+import { EngineError } from '@ineka/engine'
 import { CollisionWorld } from './CollisionWorld'
 import { drawColliders } from './debug'
 
@@ -19,6 +20,15 @@ export type { ContactSide } from './contacts'
 export { queryArea, queryPoint, raycast } from './queries'
 export type { Area, FindOptions, RaycastHit } from './queries'
 
+export interface CollisionPluginOptions {
+  /**
+   * How many units one meter is in your game: 100 for a game in pixels, 1 for a game in meters.
+   * It decides how deep things at rest stay in each other, and how strong the gravity of `@ineka/physics` is by default.
+   * @default 100
+   */
+  unitsPerMeter?: number
+}
+
 /**
  * A Plugin that finds which nodes with a `Collider` touch, at each fixed step, in a system named `collision`.
  * It moves nothing by itself: see `@ineka/physics`, `moveAndSlide`, or react to the contacts.
@@ -34,11 +44,13 @@ export type { Area, FindOptions, RaycastHit } from './queries'
  * }, { name: 'break-bricks', after: 'collision' })
  * ```
  */
-export function collisionPlugin(): Plugin {
+export function collisionPlugin({ unitsPerMeter = 100 }: CollisionPluginOptions = {}): Plugin {
   return {
     id: 'collision',
     install(engine) {
-      const world = new CollisionWorld(engine)
+      if (!(unitsPerMeter > 0 && unitsPerMeter < Number.POSITIVE_INFINITY))
+        throw new EngineError(engine, 'ENGINE:FAILURE', `Cannot install collisionPlugin: unitsPerMeter must be more than 0, got ${unitsPerMeter}`)
+      const world = new CollisionWorld(engine, unitsPerMeter)
       engine.context.collision = world
       engine.debugLayers.set('Colliders', drawColliders)
       engine.addSystem('fixed-step', () => world.step(), { name: 'collision' })
