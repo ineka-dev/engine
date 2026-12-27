@@ -147,6 +147,8 @@ With [`@ineka/three`](./three), your systems can take 2 ms and the graphics card
 3. **Fewer orders.** Each `Model` is at least one. Use an [`Instance`](./three#draw-thousands-of-copies) for what you repeat.
 4. **Fewer triangles.** A creature that is 40 pixels high does not need 10,000 of them. Give your copies [simpler levels far away](./three#make-far-copies-simpler) and `cull: true`. A mirror and a shadow map draw them again, so [give these passes a simpler level](./three-passes#give-a-pass-its-own-copies) too.
 
+In your own shaders, use a plain varying in place of a `flat` one when the three corners of a triangle carry the same number. The result is the same, and `flat` can be slow: WebGL reads the last corner by default, which [some graphics cards and systems have to work around](https://registry.khronos.org/webgl/extensions/WEBGL_provoking_vertex/).
+
 If fewer pixels change nothing, the card is not what is slow: look at the systems again.
 
 ## Check less
