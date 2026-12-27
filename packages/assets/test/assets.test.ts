@@ -1,7 +1,7 @@
 import type { AssetLoader } from '@ineka/engine'
 import { Engine } from '@ineka/engine'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { AssetLoadError, assetsPlugin, getAsset, loadAssets, textLoader, unloadAssets } from '../src'
+import { AssetLoadError, assetsPlugin, findAsset, getAsset, loadAssets, textLoader, unloadAssets } from '../src'
 
 interface Picture { url: string }
 
@@ -44,12 +44,14 @@ it('loads files with the loader of their extension, and gives them by name', asy
   const loading = loadAssets(engine, { hero: 'img/hero.PNG?v=1.2#x', level: 'level.json', story: 'story.txt?v=2#top' }, { onProgress: (done, total) => progress.push(`${done}/${total}`) })
   expect(get('hero')).toBeUndefined()
   expect(() => getAsset(engine, 'hero')).toThrow('"hero" is not loaded')
+  expect(findAsset(engine, 'hero')).toBe(undefined)
   finish('img/hero.PNG?v=1.2#x')
 
   const { hero, level } = await loading
   expect(hero).toEqual({ url: 'img/hero.PNG?v=1.2#x' })
   expect(level).toEqual({ width: 3 })
   expect(getAsset<string>(engine, 'story')).toBe('Once')
+  expect(findAsset<string>(engine, 'story')).toBe('Once')
   expect(get('hero')).toBe(hero)
   expect(progress).toEqual(['0/3', '1/3', '2/3', '3/3'])
   expect(await loadAssets(engine, {})).toEqual({})

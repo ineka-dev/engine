@@ -96,8 +96,8 @@ export async function loadAssets<const T extends Record<string, AssetDefinition>
 }
 
 /**
- * Gets a loaded file by its name. Throws when it is not there: to only check,
- * use `engine.context.assets.get(name)`, which gives undefined.
+ * Gets a loaded file by its name. Throws when it is not there: use {@link findAsset} for a file
+ * that can still be loading.
  *
  * @example
  * ```ts
@@ -110,6 +110,21 @@ export function getAsset<T = any>(engine: Engine, name: string): T {
   if (asset === undefined)
     throw new EngineError(engine, 'ENGINE:FAILURE', `The asset "${name}" is not loaded. Loaded: ${store.loadedNames.join(', ') || 'nothing'}`)
   return asset as T
+}
+
+/**
+ * Gets a file by its name, or undefined as long as it is not loaded.
+ * Use it in a system that runs while files are still loading.
+ *
+ * @example
+ * ```ts
+ * const map = findAsset<Level>(engine, 'map')
+ * if (map)
+ *   drawMap(map)
+ * ```
+ */
+export function findAsset<T = any>(engine: Engine, name: string): T | undefined {
+  return getStore(engine).get(name) as T | undefined
 }
 
 /**

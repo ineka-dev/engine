@@ -90,7 +90,7 @@ interface Level { width: number, height: number }
 const level = getAsset<Level>(engine, 'level')
 ```
 
-`getAsset` throws when the asset is not loaded, and lists the ones that are. To check without an error, use `engine.context.assets?.get('level')`, which gives `undefined`.
+`getAsset` throws when the asset is not loaded, and lists the ones that are. For a file that can still be loading, use `findAsset(engine, 'level')`. It gives `undefined` until the file is there.
 
 ## Show a loading bar
 
