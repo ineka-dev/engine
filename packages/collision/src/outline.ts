@@ -8,6 +8,8 @@ export type Outline = readonly Point[] | readonly (readonly Point[])[]
 
 /** How many edges share a box, to skip the ones that are far away. */
 export const CHUNK_SIZE = 8
+/** How far from a side a point is still on it, for each unit of its length. */
+const ON_LINE = 1e-6
 
 /** An outline cut in convex pieces, in the space of its node. */
 export interface CutOutline {
@@ -22,6 +24,8 @@ export interface CutOutline {
   readonly corners: Int32Array
   /** Where each piece starts in `corners`, and one more for the end. */
   readonly starts: Int32Array
+  /** A place where the lines cross, which they should not: what is solid around it can be wrong. */
+  readonly crossing: Point | null
 }
 
 type Loop = Point[]
@@ -49,7 +53,9 @@ function cutLoops(source: readonly (readonly Point[])[]): CutOutline | null {
   if (loops.length === 0)
     return null
   // In a loop in an even number of other ones, the inside is solid. In a hole, it is the outside.
-  const levels = loops.map((loop, i) => loops.filter((other, j) => i !== j && isInside(other, loop[0])).length)
+  const boxes = loops.map(getBox)
+  const places = loops.map((loop, i) => loops.map((other, j) => i !== j && isOverlapping(boxes[i], boxes[j]) ? comparePlaces(loop, other, boxes[j]) : null))
+  const levels = places.map(others => others.filter(place => place?.isIn).length)
   loops.forEach((loop, i) => {
     if ((getArea(loop) > 0) !== (levels[i] % 2 === 0))
       loop.reverse()
@@ -82,14 +88,15 @@ function cutLoops(source: readonly (readonly Point[])[]): CutOutline | null {
   for (let i = 0; i < loops.length; i++) {
     if (levels[i] % 2 !== 0)
       continue
-    const holes = loops.map((_, j) => j).filter(j => levels[j] === levels[i] + 1 && isInside(loops[i], loops[j][0]))
+    const holes = loops.map((_, j) => j).filter(j => levels[j] === levels[i] + 1 && places[j][i]?.isIn)
     const ring = openHoles(points, indexesOf(i), holes.map(indexesOf))
     pieces.push(...mergePieces(points, cut.next, clipEars(points, ring)))
   }
 
   const starts = new Int32Array(pieces.length + 1)
   pieces.forEach((piece, i) => starts[i + 1] = starts[i] + piece.length)
-  return { ...cut, corners: Int32Array.from(pieces.flat()), starts }
+  const crossing = findCrossing(loops) ?? places.flat().find(place => place?.crossing)?.crossing ?? null
+  return { ...cut, corners: Int32Array.from(pieces.flat()), starts, crossing }
 }
 
 /** Twice the area of a triangle: more than 0 when it turns the way of a solid loop. */
@@ -104,14 +111,89 @@ function getArea(loop: Loop): number {
   return area
 }
 
-function isInside(loop: Loop, { x, y }: Point): boolean {
+interface Box {
+  readonly left: number
+  readonly right: number
+  readonly top: number
+  readonly bottom: number
+}
+
+function getBox(points: readonly Point[]): Box {
+  const box = { left: Number.POSITIVE_INFINITY, right: Number.NEGATIVE_INFINITY, top: Number.POSITIVE_INFINITY, bottom: Number.NEGATIVE_INFINITY }
+  for (const { x, y } of points) {
+    box.left = Math.min(box.left, x)
+    box.right = Math.max(box.right, x)
+    box.top = Math.min(box.top, y)
+    box.bottom = Math.max(box.bottom, y)
+  }
+  return box
+}
+
+function isOverlapping(one: Box, two: Box): boolean {
+  return one.left <= two.right && one.right >= two.left && one.top <= two.bottom && one.bottom >= two.top
+}
+
+/** Whether a point is inside of a loop, or null when it is on its line. */
+function isInside(loop: Loop, x: number, y: number): boolean | null {
   let isIn = false
   for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
-    const [a, b] = [loop[j], loop[i]]
-    if ((a.y > y) !== (b.y > y) && x < a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x))
+    const a = loop[j]
+    const b = loop[i]
+    const sideX = b.x - a.x
+    const sideY = b.y - a.y
+    const size = sideX * sideX + sideY * sideY
+    const along = (x - a.x) * sideX + (y - a.y) * sideY
+    const away = (x - a.x) * sideY - (y - a.y) * sideX
+    if (away * away <= size * size * ON_LINE ** 2 && along >= 0 && along <= size)
+      return null
+    if ((a.y > y) !== (b.y > y) && x < a.x + (y - a.y) / sideY * sideX)
       isIn = !isIn
   }
   return isIn
+}
+
+/**
+ * Whether a loop is inside of another one. Loops can share a corner or a side, so this looks at each corner and
+ * the middle of each side: the ones on the line of the other loop tell nothing, and the rest has to agree.
+ */
+function comparePlaces(loop: Loop, other: Loop, box: Box): { isIn: boolean, crossing: Point | null } {
+  let isIn: boolean | null = null
+  for (let i = 0; i < loop.length; i++) {
+    const next = loop[(i + 1) % loop.length]
+    for (const part of [0, 0.5]) {
+      const x = loop[i].x + (next.x - loop[i].x) * part
+      const y = loop[i].y + (next.y - loop[i].y) * part
+      const isAway = x < box.left || x > box.right || y < box.top || y > box.bottom
+      const isPointIn = isAway ? false : isInside(other, x, y)
+      if (isIn !== null && isPointIn !== null && isPointIn !== isIn)
+        return { isIn, crossing: { x, y } }
+      isIn ??= isPointIn
+    }
+  }
+  return { isIn: isIn ?? false, crossing: null }
+}
+
+/** Finds two sides that cross, of one loop or of two. Sides that only touch are fine. */
+function findCrossing(loops: Loop[]): Point | null {
+  const sides = loops.flatMap(loop => loop.map((a, i) => {
+    const b = loop[(i + 1) % loop.length]
+    return { a, b, box: getBox([a, b]) }
+  })).sort((one, two) => one.box.left - two.box.left)
+  for (let i = 0; i < sides.length; i++) {
+    const { a, b, box } = sides[i]
+    for (let j = i + 1; j < sides.length && sides[j].box.left <= box.right; j++) {
+      const { a: c, b: d, box: otherBox } = sides[j]
+      if (!isOverlapping(box, otherBox))
+        continue
+      const limit = Math.max((b.x - a.x) ** 2 + (b.y - a.y) ** 2, (d.x - c.x) ** 2 + (d.y - c.y) ** 2) * ON_LINE
+      const [fromC, fromD, fromA, fromB] = [turn(a, b, c), turn(a, b, d), turn(c, d, a), turn(c, d, b)]
+      if (Math.min(Math.abs(fromC), Math.abs(fromD), Math.abs(fromA), Math.abs(fromB)) > limit && (fromC > 0) !== (fromD > 0) && (fromA > 0) !== (fromB > 0)) {
+        const part = fromA / (fromA - fromB)
+        return { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part }
+      }
+    }
+  }
+  return null
 }
 
 /** Leaves out the points that change nothing: twice the same, in the middle of a straight line, or a spike without a width. */

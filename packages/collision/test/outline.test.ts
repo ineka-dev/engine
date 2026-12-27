@@ -80,7 +80,8 @@ it('cuts any outline in convex pieces that cover it', () => {
   const random = createRandom(1)
   for (let i = 0; i < 400; i++) {
     const outline = createOutline(random)
-    const { x, y, corners, starts, next } = cutOutline(outline)!
+    const { x, y, corners, starts, next, crossing } = cutOutline(outline)!
+    expect(crossing).toBeNull()
     const loops = getLoops(outline)
     let area = 0
     const edges = new Set<number>()
@@ -113,6 +114,62 @@ it('leaves out points that change nothing, and survives bad ones', () => {
     expect(cutOutline(bad)).toBeNull()
   // It crosses itself: the result makes no sense, but it ends.
   expect(cutOutline([{ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 10, y: 0 }, { x: 0, y: 10 }])).toBeDefined()
+})
+
+it('finds the outlines whose lines cross', () => {
+  const random = createRandom(6)
+  const cross = (a: Point, b: Point, c: Point): number => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+  let count = 0
+  for (let i = 0; i < 600; i++) {
+    const loops = [createRock(random), createRock(random, random(-120, 120), random(-60, 60), random(5, 60))]
+    // Some cross themselves.
+    if (i % 5 === 0)
+      loops[0].splice(1, 0, loops[0].splice(Math.floor(random(2, loops[0].length)), 1)[0])
+    const sides = loops.flatMap(loop => loop.map((a, k) => [a, loop[(k + 1) % loop.length]]))
+    const isCrossing = sides.some(([a, b]) => sides.some(([c, d]) => cross(a, b, c) * cross(a, b, d) < -1e-6 && cross(c, d, a) * cross(c, d, b) < -1e-6))
+    const { crossing } = cutOutline(loops)!
+    expect(crossing !== null).toBe(isCrossing)
+    if (crossing) {
+      count++
+      expect(Math.abs(getDistance(loops, crossing.x, crossing.y))).toBeLessThan(1e-6)
+    }
+  }
+  expect(count).toBeGreaterThan(100)
+  expect(count).toBeLessThan(500)
+})
+
+it('takes loops that touch, from any corner, and tells when they overlap', () => {
+  const box = (left: number, top: number, right: number, bottom: number): Point[] => [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }]
+  const getArea = ({ x, y, corners, starts }: NonNullable<ReturnType<typeof cutOutline>>): number => Array.from(starts.slice(1)).reduce((sum, end, piece) => {
+    const ids = [...corners.slice(starts[piece], end)]
+    return sum + ids.reduce((part, a, k) => part + x[a] * y[ids[(k + 1) % ids.length]] - x[ids[(k + 1) % ids.length]] * y[a], 0) / 2
+  }, 0)
+  for (const [other, area] of [
+    [box(10, 0, 20, 10), 200],
+    [box(-10, 0, 0, 10), 200],
+    [box(0, 10, 10, 20), 200],
+    [box(10, 10, 20, 20), 200],
+    [box(10, 2, 20, 30), 380],
+    // A notch: a hole that shares a side.
+    [box(0, 2, 5, 8), 70],
+    // These overlap, on the same lines.
+    [box(5, 0, 15, 10), null],
+    [box(-5, 0, 5, 10), null],
+    [box(0, 5, 10, 15), null],
+  ] as const) {
+    for (let from = 0; from < 16; from++) {
+      const turned = [box(0, 0, 10, 10), other].map((loop, i) => {
+        const start = i === 0 ? from % 4 : from >> 2
+        return [...loop.slice(start), ...loop.slice(0, start)]
+      })
+      for (const loops of [turned, [...turned].reverse()]) {
+        const cut = cutOutline(loops)!
+        expect(cut.crossing === null).toBe(area !== null)
+        if (area !== null)
+          expect(getArea(cut)).toBeCloseTo(area, 9)
+      }
+    }
+  }
 })
 
 it('touches circles where they are, on the right side', () => {
@@ -371,6 +428,21 @@ it('is drawn where its node is', () => {
   engine.debugLayers.get('Colliders')!(draw)
   expect(draw.line).toHaveBeenCalledTimes(L_SHAPE.length)
   expect(draw.line).toHaveBeenCalledWith(10, 0, 210, 0, expect.any(String))
+})
+
+it('says once for each array where its lines cross', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const engine = new Engine().use(collisionPlugin())
+  const square = (x: number, y: number): Point[] => [{ x, y }, { x: x + 10, y }, { x: x + 10, y: y + 10 }, { x, y: y + 10 }]
+  const outline = [square(0, 0), square(5, 4)]
+  const nodes = [0, 50].map(x => createNode(engine, [Transform({ x }), Collider({ outline })]))
+  createNode(engine, [Transform(), Collider({ outline: [square(0, 0), square(2, 20)] })])
+  engine.step(0)
+  engine.get(Transform).data.x[nodes[0]] = 5
+  engine.step(100)
+  expect(warn).toHaveBeenCalledTimes(1)
+  expect(warn.mock.calls[0][0]).toMatch(/cross at \((10, 4|5, 10)\)/)
+  warn.mockRestore()
 })
 
 it('says once that an outline has no area', () => {

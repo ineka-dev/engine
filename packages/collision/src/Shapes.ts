@@ -185,12 +185,11 @@ export class Shapes {
     if (!cut) {
       this.outlines[nodeId] = null
       this.set(nodeId, placement.x, placement.y, 0, 0, 0, 0)
-      if (!this._warned.has(outline)) {
-        this._warned.add(outline)
-        console.warn(`The outline of node ${nodeId} has no area, so nothing can touch it. Give at least three points that are not on one line`)
-      }
+      this._warn(outline, `The outline of node ${nodeId} has no area, so nothing can touch it. Give at least three points that are not on one line`)
       return
     }
+    if (cut.crossing)
+      this._warn(outline, `The lines of the outline of node ${nodeId} cross at (${toShort(cut.crossing.x)}, ${toShort(cut.crossing.y)}) from the node, so what is solid there can be wrong. Give things that overlap a node each`)
     let placed = this.outlines[nodeId]
     if (placed?.cut !== cut)
       placed = this.outlines[nodeId] = new PlacedOutline(cut)
@@ -198,4 +197,16 @@ export class Shapes {
     this.set(nodeId, (placed.left + placed.right) / 2, (placed.top + placed.bottom) / 2, (placed.right - placed.left) / 2, (placed.bottom - placed.top) / 2, 0, 0)
     this.radius[nodeId] = -1
   }
+
+  private _warn(outline: Outline, message: string): void {
+    if (this._warned.has(outline))
+      return
+    this._warned.add(outline)
+    console.warn(message)
+  }
+}
+
+/** A number for people: 3 digits are enough in pixels and in meters. */
+function toShort(value: number): number {
+  return Math.round(value * 1000) / 1000
 }

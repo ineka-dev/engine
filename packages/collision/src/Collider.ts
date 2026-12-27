@@ -29,7 +29,8 @@ export const Collider = defineTrait({
   radius: 0,
   /**
    * The corners of a rock, a cave or a wall, from the node. `width`, `height` and `radius` are then ignored.
-   * It can bend inwards, and with several loops, one that is inside of another one is a hole.
+   * It can bend inwards, and with several loops, one that is inside of another one is a hole, whatever its
+   * direction. Solid things that overlap need a node each.
    *
    * It is for what stands still or moves by itself: two outlines do not touch each other. To change it,
    * give a new array.

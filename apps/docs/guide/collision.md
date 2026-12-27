@@ -58,10 +58,11 @@ The line closes by itself, its inside is solid, and it can bend inwards. For a h
 Collider({ outline: [outerWall, innerWall] })
 ```
 
-Characters, bodies, rays and searches all see the outline. Two things to know:
+Characters, bodies, rays and searches all see the outline. Three things to know:
 
 - **It is for scenery.** Two outlines do not touch each other. A `Body` with an outline can be `static` or `kinematic`. What falls and rolls needs a box or a circle.
 - **To change it, give a new array.** The engine does not notice a point that you move in the old one.
+- **Solid things that overlap need a node each.** A loop inside of another one is always a hole, whatever its direction. When the lines of one outline cross, the console tells you where.
 
 Use one node per rock rather than one for the whole level. The engine then only looks at the ones that are close.
 
