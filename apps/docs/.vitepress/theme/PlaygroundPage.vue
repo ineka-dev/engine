@@ -120,23 +120,8 @@ const title = computed(() => example.value?.title ?? (isWaiting.value ? 'A game 
       </div>
       <div class="order-1 flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-3 md:order-2 md:p-5">
         <div class="shrink-0 overflow-hidden rounded-card bg-surface shadow-card">
-          <div class="relative">
-            <iframe v-if="url" ref="frame" :src="url" title="The game" class="block aspect-video w-full bg-[#1c1f2b]" />
-            <div v-else class="aspect-video w-full bg-[#1c1f2b]" />
-            <div v-if="isWaiting" class="absolute inset-0 grid place-content-center justify-items-center gap-3 bg-[#1c1f2b] p-4 text-center text-[#f3f0e8]">
-              <p class="max-w-xs text-sm">
-                This game comes from a link. Read its code before you run it.
-              </p>
-              <Button @click="start">
-                <template #icon>
-                  <PhPlay data-slot="icon" weight="fill" />
-                </template>
-                Run the game
-              </Button>
-            </div>
-          </div>
-          <div class="flex min-h-11 items-center gap-1 border-t border-line px-2 ps-4">
-            <span class="min-w-0 flex-1 py-2 text-sm text-ink">{{ code === original ? example?.keys : error ? 'The last version that works is running' : 'Your version is running' }}</span>
+          <div class="flex min-h-11 items-center gap-1 border-b border-line px-2 ps-4">
+            <span class="min-w-0 flex-1 py-2 text-sm text-ink-2">{{ code === original ? example?.keys : error ? 'The last version that works is running' : 'Your version is running' }}</span>
             <Tooltip content="Restart">
               <Button variant="ghost" size="sm" square muted aria-label="Restart the game" @click="start">
                 <template #icon>
@@ -151,6 +136,21 @@ const title = computed(() => example.value?.title ?? (isWaiting.value ? 'A game 
                 </template>
               </Button>
             </Tooltip>
+          </div>
+          <div class="relative">
+            <iframe v-if="url" ref="frame" :src="url" title="The game" class="block aspect-video w-full bg-surface" />
+            <div v-else class="aspect-video w-full bg-surface" />
+            <div v-if="isWaiting" class="absolute inset-0 grid place-content-center justify-items-center gap-3 bg-surface p-4 text-center text-ink-2">
+              <p class="max-w-xs text-sm">
+                This game comes from a link. Read its code before you run it.
+              </p>
+              <Button @click="start">
+                <template #icon>
+                  <PhPlay data-slot="icon" weight="fill" />
+                </template>
+                Run the game
+              </Button>
+            </div>
           </div>
         </div>
         <p v-if="error" role="alert" class="shrink-0 rounded-card bg-red-tint px-4 py-3 font-mono text-xs text-ink">

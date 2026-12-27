@@ -4,11 +4,11 @@ description: Life points, a time of safety after each hit, healing, a life bar, 
 
 # Health and damage
 
-Life points, a time of safety after each hit, and a bar above the node. Copy the blocks that you need into your game.
+Life points, a time of safety after each hit, and a bar above the node. Copy the blocks that you need.
 
 ## Hurt something
 
-`Health` holds the points. It works on any node: the player, an enemy, a crate.
+`Health` works on any node: the player, an enemy, a crate.
 
 ```ts
 const Health = defineTrait({ value: 100, max: 100, safeTime: 0 }, { name: 'Health' })
@@ -24,7 +24,7 @@ function hurt(engine: Engine, node: NodeId, damage: number): boolean {
 }
 ```
 
-`safeTime` protects the node for one second after a hit. This system counts it down, and makes the node blink:
+`safeTime` protects the node for one second after a hit. This system counts it down and makes the node blink:
 
 ```ts
 const healthSystem = defineSystem([Health, Display], (engine, delta, id, health, display) => {
@@ -44,16 +44,12 @@ engine.addSystem('fixed-step', (engine) => {
 }, { name: 'rules', after: ['collision', 'physics'] })
 ```
 
-::: warning Without a time of safety, one touch kills
-`forEachContact` runs at each step, 60 times per second. Give a time of safety, or use `forEachContactStarted` for what hits once, such as a bullet.
-:::
+`forEachContact` runs 60 times per second, so one touch would kill without the time of safety. For what hits once, such as a bullet, use `forEachContactStarted`.
 
 For poison or fire, count per second and skip the safety: `value[id] -= 5 * delta`. To heal, stop at the maximum: `value[id] = Math.min(max[id], value[id] + 20)`.
 
 ::: details Two hits in the same step
-The first hit wins, and `safeTime` refuses the others. Contacts come in the order in which they began. If a weak enemy and a strong one touch the player in the same step, the player may lose 5 points where you expected 40.
-
-If this matters, collect the damage in the rules, and apply it once in a system that runs after them:
+The first hit wins, and `safeTime` refuses the others. To keep the strongest one, collect the damage in the rules and apply it once, in a system that runs after them:
 
 ```ts
 const Hit = defineTrait({ damage: 0 }, { name: 'Hit' })
@@ -67,13 +63,11 @@ const hitSystem = defineSystem([Hit, Health], (engine, delta, id, hit) => {
   hit.data.damage[id] = 0
 })
 ```
-
-This system is also a good place for armor and critical hits.
 :::
 
 ## Show it
 
-The bar is a child of its owner, so it follows without code. `anchorX: 0` makes it shrink towards its left side.
+The bar is a child of its owner, so it follows without code. `anchorX: 0` makes it shrink towards its left side:
 
 ```ts
 const HealthBar = defineTrait({ width: 40 }, { name: 'HealthBar' })
@@ -87,17 +81,15 @@ const barSystem = defineSystem([HealthBar, Shape], (engine, delta, id, bar, shap
 const bar = createNode(engine, [
   HealthBar(),
   Transform({ x: -20, y: -30 }),
-  Shape({ width: 40, height: 6, color: '#ffc857', anchorX: 0 }),
+  Shape({ width: 40, height: 6, color: '#2aab60', anchorX: 0 }),
 ])
 addChild(engine, player, bar)
 engine.addSystem('step', barSystem, { name: 'health-bars' })
 ```
 
-For a bar in a corner of the screen, use `Display({ fixed: true })` and don't make it a child of the player. The camera then does not move it.
-
 ## Die
 
-Decide what happens in one place, after the damage of the step:
+Decide what happens in one place, after the damage of the step. `restartScene` comes from [`@ineka/scene`](./scenes):
 
 ```ts
 const deathSystem = defineSystem([Health], (engine, delta, id, health) => {
@@ -112,19 +104,13 @@ const deathSystem = defineSystem([Health], (engine, delta, id, health) => {
 engine.addSystem('fixed-step', deathSystem, { name: 'death', after: 'rules' })
 ```
 
-`restartScene` comes from [`@ineka/scene`](./scenes).
-
 ## Make the player feel it
 
-`hurt` returns `true` when the hit counted. This is the moment to [shake the camera](./camera#shake-the-view), play a [sound](./audio), or slow the game down for a moment:
+When `hurt` returns `true`, [shake the camera](./camera#shake-the-view), play a [sound](./audio), or slow the game down for a moment:
 
 ```ts
 engine.time.scale = 0.05
 setTimeout(() => engine.time.scale = 1, 60)
 ```
 
-::: details Why this uses setTimeout
-`engine.time.scale` multiplies the time that the game sees. [`wait`](./tween) follows it, so `wait(engine, 0.06)` would last 1.2 seconds here. `setTimeout` counts real time.
-
-The physics stays stable: `fixed-step` still receives 1/60 s, and runs less often. If your game has a slow motion of its own, put back the scale that you found, in place of 1.
-:::
+`setTimeout` counts real time. [`wait`](./tween#animate-something-else) would slow down with the game.

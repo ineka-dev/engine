@@ -29,7 +29,7 @@ setVolume(engine, 0.5, 'music')
 
 `@ineka/assets` is optional: `sound('engine.mp3')` loads a file for a single node, and `playSound` also takes a `Howl`.
 
-## What it does
+## Functions
 
 - **Nodes**: `Audio`, `play`, `stop`, `pause`, `resume`, `isPlaying`. Volume, speed and loop can change while the sound plays.
 - **Sounds without a node**: `playSound`, which gives an object to change or stop it.
@@ -42,4 +42,6 @@ setVolume(engine, 0.5, 'music')
 
 - `howlerPlugin({ syncSpatial })`: a function called on each frame with `(nodeId, howl, soundId)`, to place the sounds yourself with howler.
 
-Browsers play nothing until the player clicks or presses a key. See the [guide](https://ineka-dev.github.io/engine/guide/audio).
+Browsers play nothing until the player clicks or presses a key.
+
+[Read the guide](https://ineka-dev.github.io/engine/guide/audio)

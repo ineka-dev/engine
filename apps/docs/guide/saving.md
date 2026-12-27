@@ -4,21 +4,17 @@ description: Keep a best score or a whole level in the browser, load older saves
 
 # Save the progress
 
-Keep a few values with two small functions, or save a whole level with all its nodes.
-
-## Which one?
-
 | Your game | Save |
 | --- | --- |
-| Arcade, puzzle, levels in order | A few values |
+| Arcade, puzzle, levels in order | [A few values](#save-a-few-values) |
 | Adventure with checkpoints | A few values: the checkpoint, the items, the open doors |
-| Building, farming, sandbox | The whole level |
+| Building, farming, sandbox | [The whole level](#save-the-whole-level) |
 
 Start with a few values if you can. A small save is easier to keep working when you update the game.
 
 ## Save a few values
 
-Put the scores, the settings and the unlocked levels in one object. `localStorage` keeps text in the browser, and `JSON.stringify` turns the object into text:
+`localStorage` keeps text in the browser:
 
 ```ts
 const KEY = 'my-game:save'
@@ -55,11 +51,11 @@ if (score > save.best) {
 ```
 
 - The `try` blocks keep the game alive when the browser refuses storage, or when it is full.
-- `version` lets you change the save later. Players who come back after an update still have the old one.
-- Don't write at each frame. The game waits while `localStorage` writes.
+- `version` lets you change the save later.
+- Do not write at each frame: the game waits while `localStorage` writes.
 
 ::: details Read the saves of older versions
-Give each version one function that leads to the next one. An old save goes through all of them:
+Give each version one function that leads to the next one:
 
 ```ts
 const MIGRATIONS: Record<number, (save: any) => any> = {
@@ -74,9 +70,9 @@ function migrate(save: any): Save {
 }
 ```
 
-Once a version is out, don't edit its function: some players still need it. Keep one real save of each version in a [test](./testing).
+Once a version is out, leave its function alone: some players still need it. Keep one real save of each version in a [test](./testing).
 
-A save can also be newer than the game, when a player has an old tab open. `readSave` treats it as a new game, and the next `writeSave` erases the progress. Copy the text to another key before you overwrite a version that you don't know.
+A save can also be newer than the game, when a player has an old tab open. Copy the text to another key before you overwrite a version that you do not know.
 :::
 
 ## Save the whole level
@@ -103,14 +99,14 @@ const Level = defineScene({
 })
 ```
 
-Your traits need a `name`, and references between nodes need [`nodeRef()`](./advanced-traits#references-to-nodes). [Scenes](./scenes#know-what-is-saved) lists what a save contains.
+Your traits need a `name`, and references between nodes need [`nodeRef()`](./advanced-traits#references-to-nodes). See [what a save contains](./scenes#know-what-is-saved).
 
 ::: warning Variables are not saved
 A `let score = 0` in your scene is not in the save. Put it in a trait: `createNode(engine, [Progress({ score: 0 })])`.
 :::
 
-::: details What a saved level weighs
-[`saveScene`](https://github.com/ineka-dev/engine/blob/main/packages/scene/src/save.ts) writes only the fields that differ from their default value. These are nodes with a position, a `Sprite` and one more trait, on a Ryzen 7 7800X3D with Node 26:
+::: details How big is a saved level?
+Nodes with a position, a `Sprite` and one more trait, on a Ryzen 7 7800X3D:
 
 | Nodes | Text | Save | Load |
 | --- | --- | --- | --- |
@@ -118,14 +114,14 @@ A `let score = 0` in your scene is not in the save. Put it in a trait: `createNo
 | 1,000 | 87 kB | 1.5 ms | 20 ms |
 | 10,000 | 866 kB | 33 ms | 141 ms |
 
-A frame lasts 16.7 ms, so an automatic save of 10,000 nodes makes the game stutter. Save only the part that changes with `saveScene(engine, node)`, and create the rest with code.
+For a big level, save the part that changes with `saveScene(engine, node)`, and create the rest with code.
 
-`localStorage` holds about 5 MB for a whole origin. All the games under `you.github.io` share it, so start each key with the name of the game. For more data, use IndexedDB, which does not block the game.
+`localStorage` holds about 5 MB for a whole origin. The games under `you.github.io` share it, so start each key with the name of the game. For more data, use IndexedDB.
 :::
 
 ## Let players keep their save
 
-`localStorage` lives in one browser, and players lose it when they clear their data. Safari also deletes it after seven days of use without a visit to your site. For a long game, offer the save as a file:
+Players lose `localStorage` when they clear their data. Safari also deletes it after seven days of use without a visit to your site. For a long game, offer the save as a file:
 
 ```ts
 const file = new Blob([JSON.stringify(save)], { type: 'application/json' })

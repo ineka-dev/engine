@@ -1,76 +1,85 @@
-<br>
 <p align="center">
   <img src="https://raw.githubusercontent.com/ineka-dev/engine/main/.github/assets/banner.png" alt="Ineka">
 </p>
 
 <p align="center">
-  <a href="https://ineka-dev.github.io/engine/"><strong>Explore the documentation »</strong></a>
-  <br>
-  <br>
-  <a href="https://www.npmjs.com/package/@ineka/engine"><img alt="npm" src="https://img.shields.io/npm/v/@ineka/engine?style=for-the-badge"></a>
-  <a href="https://github.com/ineka-dev/engine/actions/workflows/release.yml"><img alt="GitHub Workflow Status Release" src="https://img.shields.io/github/actions/workflow/status/ineka-dev/engine/release.yml?logo=github&style=for-the-badge"></a>
-  <a href="https://github.com/ineka-dev/engine/actions/workflows/docs.yml"><img alt="GitHub Workflow Status Documentation" src="https://img.shields.io/github/actions/workflow/status/ineka-dev/engine/docs.yml?label=docs&logo=github&style=for-the-badge"></a>
-  <a href="https://github.com/ineka-dev/engine/blob/main/LICENSE"><img alt="GitHub" src="https://img.shields.io/github/license/ineka-dev/engine?color=black&style=for-the-badge"></a>
-  <a href="https://github.com/ineka-dev/engine/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues-raw/ineka-dev/engine?style=for-the-badge">
-  </a>
-  <a href="https://github.com/ineka-dev/engine/pulls"><img alt="GitHub pull requests" src="https://img.shields.io/github/issues-pr-raw/ineka-dev/engine?style=for-the-badge"></a>
-  <a href="https://bundlephobia.com/package/@ineka/engine"><img alt="npm bundle size" src="https://img.shields.io/bundlephobia/min/@ineka/engine?style=for-the-badge"></a>
+  <a href="https://ineka-dev.github.io/engine/"><strong>Documentation</strong></a>
+  ·
+  <a href="https://ineka-dev.github.io/engine/playground"><strong>Playground</strong></a>
+  ·
+  <a href="https://www.npmjs.com/package/@ineka/engine"><strong>npm</strong></a>
 </p>
 
-Ineka is a **small and customizable** game engine made as **a passion project** to learn more about game and web development.
+Ineka is a small 2D game engine for TypeScript. You write your game in code, run it in the browser, and edit it while it runs.
 
-You describe the things in your game with small pieces of data, called **traits**, and write **systems** that work on all the things that share them. An editor opens on top of the running game, and your released game does not contain it.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ineka-dev/engine/main/.github/assets/editor-dark.webp">
+    <img src="https://raw.githubusercontent.com/ineka-dev/engine/main/.github/assets/editor-light.webp" alt="A Breakout made with Ineka, with a brick selected in the editor">
+  </picture>
+</p>
 
-I prefer to warn you that this project was **made for personal use** but nothing is stopping you from using it or contributing.
+## Example
 
-## Getting started
+```ts
+import { createNode, defineSystem, defineTrait, Transform } from '@ineka/engine'
+import { Shape } from '@ineka/pixi'
 
-Install the engine, and the packages that your game needs:
+const Spin = defineTrait({ speed: 2 }, { name: 'Spin' })
+
+createNode(engine, [
+  Transform({ x: 320, y: 180 }),
+  Shape({ width: 90, height: 90, color: '#2b90ff' }),
+  Spin(),
+])
+
+engine.addSystem('fixed-step', defineSystem([Transform, Spin], (engine, delta, id, transform, spin) => {
+  transform.data.rotation[id] += spin.data.speed[id] * delta
+}), { name: 'spin' })
+```
+
+A node has traits, which hold its data. A system runs for the nodes that have the traits it asks for.
+
+## Install
+
 ```bash
 npm install @ineka/engine @ineka/pixi pixi.js
 ```
 
-Add the editor, and the package that lets coding agents play your game. A release contains neither of them:
-```bash
-npm install @ineka/editor
-npm install -D @ineka/agent
-```
-
-Then use a bundler like [Vite](https://vite.dev/) to run and build your game. The [installation guide](https://ineka-dev.github.io/engine/guide/installation) has a complete setup.
+The [installation guide](https://ineka-dev.github.io/engine/guide/installation) has a complete setup with Vite. Then [build your first game](https://ineka-dev.github.io/engine/guide/tutorial).
 
 ## Packages
 
-Ineka, by design, ships with a very minimal set of features. The goal is to offer an ecosystem of packages to customize the engine with **features you want and need** instead of imposing them.
+Install the ones that your game needs. Sizes are compressed.
 
-This concept aims to **reduce bloat** and offer **a large panel of customization options**.
+| Package | | Size |
+| --- | --- | --- |
+| [`@ineka/engine`](./packages/engine) | Nodes, traits, systems and the game loop | 9.8 kB |
+| [`@ineka/pixi`](./packages/pixi) | Shapes, sprites, texts and animations, with PixiJS | 5.1 kB |
+| [`@ineka/three`](./packages/three) | Models and thousands of copies in 3D, with three.js | 11.4 kB |
+| [`@ineka/collision`](./packages/collision) | What touches what, rays, and characters that slide along walls | 15.0 kB |
+| [`@ineka/scene`](./packages/scene) | Levels, prefabs and saved games | 4.2 kB |
+| [`@ineka/physics`](./packages/physics) | Speed, gravity, pushes and bounces | 3.7 kB |
+| [`@ineka/tween`](./packages/tween) | Any number, animated over time | 3.1 kB |
+| [`@ineka/actions`](./packages/actions) | Jump instead of Space, on keys that players can change | 2.5 kB |
+| [`@ineka/pointer`](./packages/pointer) | Mouse, touch and pens | 2.4 kB |
+| [`@ineka/assets`](./packages/assets) | Images and sounds, loaded by name | 2.3 kB |
+| [`@ineka/gamepad`](./packages/gamepad) | Controllers, sticks and rumble | 1.8 kB |
+| [`@ineka/camera`](./packages/camera) | Follow, zoom and shake | 1.7 kB |
+| [`@ineka/keyboard`](./packages/keyboard) | Keys, on any layout | 1.6 kB |
+| [`@ineka/howler`](./packages/howler) | Sounds and music, with howler | 4.0 kB |
+| [`@ineka/editor`](./packages/editor) | The editor over the running game, commands and debug layers | dev only |
+| [`@ineka/test`](./packages/test) | Tests that play the game without a browser | dev only |
+| [`@ineka/agent`](./packages/agent) | Tools for coding agents: MCP server, command line and chat | dev only |
 
-| Package | What it does |
-| --- | --- |
-| [`@ineka/engine`](./packages/engine) | The graph, the traits, the systems and the game loop |
-| [`@ineka/pixi`](./packages/pixi) | Rendering with [PixiJS](https://pixijs.com) |
-| [`@ineka/three`](./packages/three) | Rendering in 3D with [three.js](https://threejs.org) |
-| [`@ineka/camera`](./packages/camera) | A camera that follows, zooms and shakes |
-| [`@ineka/howler`](./packages/howler) | Sound with [howler.js](https://howlerjs.com) |
-| [`@ineka/keyboard`](./packages/keyboard) | Keyboard input |
-| [`@ineka/gamepad`](./packages/gamepad) | Gamepad input |
-| [`@ineka/pointer`](./packages/pointer) | Mouse, touch and pen input |
-| [`@ineka/actions`](./packages/actions) | Named actions over any input device, that players can rebind |
-| [`@ineka/assets`](./packages/assets) | Loading files by name |
-| [`@ineka/collision`](./packages/collision) | Contacts, raycasts and moving against walls |
-| [`@ineka/physics`](./packages/physics) | Velocity, gravity and bounces |
-| [`@ineka/tween`](./packages/tween) | Animating values over time |
-| [`@ineka/scene`](./packages/scene) | Levels, saves and prefabs |
-| [`@ineka/editor`](./packages/editor) | An editor, debug layers and a console over the running game |
-| [`@ineka/test`](./packages/test) | Playing the game from a test, without a browser |
-| [`@ineka/agent`](./packages/agent) | AI agents that play the running game, and a chat in the editor |
+## Status
+
+I made this engine for my own games, to learn about game and web development. You are welcome to use it. Names and options can change between versions, so pin the one you use.
 
 ## Contributing
-Any help and contribution is welcome, feel free to submit issues and/or contribute to the project.
 
-**Please read through the [contributing guidelines](./.github/CONTRIBUTING.md) for more details.**
+Issues and pull requests are welcome. Read the [contributing guide](./.github/CONTRIBUTING.md) first.
 
 ## License
 
-Copyright (c) 2021 Colin Espinas.
-
-Ineka is distributed under the **MIT License**. See [the license](./LICENSE) for more details.
+[MIT](./LICENSE), copyright (c) 2021 Colin Espinas.

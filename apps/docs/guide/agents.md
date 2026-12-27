@@ -4,7 +4,7 @@ description: Let a coding agent play the running game, with MCP tools, commands 
 
 # AI agents
 
-`@ineka/agent` lets a coding agent such as Claude Code, Codex or Cursor play your running game. The agent reads your nodes, changes their values and holds keys for an exact number of steps, to check that its code works. The package also adds a chat to the [editor](./editor).
+`@ineka/agent` lets a coding agent such as Claude Code, Codex or Cursor play your running game. It reads your nodes, changes their values and holds keys for an exact number of steps, to check that its code works.
 
 ```bash
 npm install -D @ineka/agent
@@ -26,20 +26,9 @@ Then tell the agents of this project about it:
 npx ineka init
 ```
 
-Start your development server, open the game in a browser, and ask your agent for something that it has to see: "Hold right for one second. Does the player stop at the wall?"
+Start your development server, open the game in a browser, and ask for something that your agent has to see: "Hold right for one second. Does the player stop at the wall?"
 
-You change nothing in the code of the game, and a build contains nothing of the plugin.
-
-::: details What happens between the agent and your game
-1. The agent starts `npx ineka mcp`, a small program that speaks the [Model Context Protocol](https://modelcontextprotocol.io) on its standard input and output.
-2. For each call, this program looks for the development server of the folder it runs in. A server writes its address and a token in a file of your temporary folder when it starts. In a monorepo, the closest folder wins.
-3. It sends the call to the server, which passes it to the page over the websocket of Vite. With several tabs, the visible one that you used last gets it.
-4. The page runs the tool with `drive(engine)` from [`@ineka/test`](./testing#drive-a-game-in-a-page), and the answer comes back as short JSON.
-
-The page finds your engine without your help: the plugin adds a script before yours, and each new `Engine` announces itself to it.
-
-`game_advance` runs at most 36,000 steps, ten minutes of game, and stops after 25 seconds of your time with `isTooSlow`. A page that does not answer for 60 seconds gives an error, which often means an endless loop.
-:::
+A build contains nothing of the plugin.
 
 ## What init writes
 
@@ -50,11 +39,7 @@ The page finds your engine without your help: the plugin adds a script before yo
 | `CLAUDE.md` | A link to `AGENTS.md`, if you do not have this file |
 | `.claude/skills`, `.agents/skills` | Four skills: write gameplay, playtest, debug, make it faster |
 
-It keeps the rest of these files. Commit them, and run `init` again after an update of the package.
-
-Until you do, the development server reminds you in three places: the terminal, the console of the page and `game_status`. The last two also say when the game has no [editor](./editor), because an agent that does not know about it writes its own frame counter. To hear nothing, use `inekaAgent({ hints: false })`.
-
-### Other agents
+It keeps the rest of these files. Commit them, and run `init` again after an update of the package. The development server reminds you: `inekaAgent({ hints: false })` stops that.
 
 Some agents do not read `.mcp.json`. Give them the same command in their own settings:
 
@@ -82,7 +67,7 @@ args = [
 
 ## What an agent can do
 
-Each tool of the MCP server is also a command, so you can try them yourself in a terminal:
+Each MCP tool is also a command that you can try in a terminal:
 
 | Tool | Command | |
 | --- | --- | --- |
@@ -97,15 +82,11 @@ Each tool of the MCP server is also a command, so you can try them yourself in a
 | `game_logs` | `npx ineka logs` | The console of the page |
 | `ineka_docs` | `npx ineka docs raycast` | These guides, for the installed version |
 
-`npx ineka advance --help` lists the options of one command. Addresses such as `Player.Transform.x` and conditions such as `count(Brick) == 0` are the ones of [`@ineka/test`](./testing#read-and-write-values).
-
-The page has to be open in a browser. Without one, an agent can still read `ineka_docs` and write [tests](./testing).
+Addresses such as `Player.Transform.x` and conditions such as `count(Brick) == 0` are the ones of [`@ineka/test`](./testing#read-and-write-values). Except for `ineka_docs`, the page has to be open in a browser.
 
 ### Exact steps
 
-An agent needs several seconds to think between two calls, and a game that runs does not wait. With `game_advance`, time stops between two calls. The same steps with the same keys give the same result, in a few milliseconds.
-
-"How high does the player jump in the [platformer](./platformer)?" takes one call:
+With `game_advance`, time stops between two calls, so your agent can think. "How high does the player jump in the [platformer](./platformer)?" takes one call:
 
 ```bash
 npx ineka advance '{"steps": 60, "hold": ["keyboard:Space"], "watch": ["Player.Transform.y"]}'
@@ -128,7 +109,7 @@ npx ineka advance '{"steps": 60, "hold": ["keyboard:Space"], "watch": ["Player.T
 
 `from` minus `min` gives 93 pixels, reached after 20 steps. (The real answer has more samples.)
 
-`seed` makes `Math.random` give the same numbers for this call. When a check matters for later, ask the agent to write it as a [test](./testing): the addresses and the conditions are the same.
+When a check matters for later, ask the agent to write it as a [test](./testing): the addresses and the conditions are the same.
 
 ::: tip The game stands still?
 An agent that advances the game takes it off the clock. Click the badge "An agent holds the game. Play" to play again.
@@ -168,11 +149,9 @@ An agent that advances the game takes it off the clock. Click the badge "An agen
 }
 ```
 
-The graphics card takes more time than the systems, so the agent looks at the passes. In the mirror, the creatures have most of the triangles, and the rocks need 34 draw calls that one [`Instance`](./three#draw-thousands-of-copies) can replace. The game also stopped for 422 ms when the boss appeared, because its material was not ready.
+In the mirror, the creatures have most of the triangles, and the rocks need 34 draw calls that one [`Instance`](./three#draw-thousands-of-copies) can replace. The game stopped for 422 ms when the boss appeared, because its material was not ready. [Performance](./performance#find-out-why-the-game-stutters) explains each reason of a long frame.
 
-Times are in milliseconds, and the counts are for one frame. The agent counts after it has measured the times, because counting makes a frame slower. [Performance](./performance#find-out-why-the-game-stutters) explains each reason of a long frame.
-
-When a system is the slow part, the same answer lists the functions that take its time, in your code and in your packages:
+When a system is the slow part, the answer lists the functions that take its time, in milliseconds per frame:
 
 ```json
 {
@@ -188,12 +167,10 @@ When a system is the slow part, the same answer lists the functions that take it
 }
 ```
 
-Times are in milliseconds per frame. `own` is the time of the function without what it calls, and `at` leads to your file, before Vite changed it. A second list, `byTotalTime`, has the functions that take long because of all that they call.
-
-This works in Chrome and Edge, and you have nothing to set up. The browser notes which function runs about every 10 ms, so a measure of 5 seconds, the default, finds the big ones. For smaller ones, measure for longer: `npx ineka performance '{"seconds": 20}'`.
+This works in Chrome and Edge. To find smaller functions, measure for longer: `npx ineka performance '{"seconds": 20}'`.
 
 ::: details Get exact numbers with a debugging port
-In a tight loop, the browser often fails to name the function. The report then says how many samples it has lost. The debugging port of Chrome loses none, and gives more than ten times as many samples.
+In a tight loop, the browser often fails to name the function. The debugging port of Chrome gives more than ten times as many samples, and loses none.
 
 Close the game in your usual browser, then start another Chrome with a port and an empty folder for its settings:
 
@@ -205,14 +182,21 @@ google-chrome --remote-debugging-port=9222 --user-data-dir=/tmp/ineka-chrome htt
 npx ineka performance '{"port": 9222}'
 ```
 
-While this Chrome is open, any program on your machine can control it, so do not log in to anything there. Ineka only connects to `127.0.0.1`, and only to the pages of your development server.
+While this Chrome is open, any program on your machine can control it, so do not log in to anything there. Ineka connects to `127.0.0.1`, and to the pages of your development server.
 
-Without a port, the plugin uses the [JS Self-Profiling API](https://developer.mozilla.org/en-US/docs/Web/API/JS_Self-Profiling_API). A page needs the header `Document-Policy: js-profiling` for it, which the plugin adds to what Vite serves and keeps next to a policy of your own. If another server gives the page, send this header from there. We measured no difference in the speed of a game with and without it.
+Without a port, the plugin uses the [JS Self-Profiling API](https://developer.mozilla.org/en-US/docs/Web/API/JS_Self-Profiling_API), which needs the header `Document-Policy: js-profiling`. Vite sends it for you. If another server gives the page, send this header from there.
 :::
+
+## Help your agent
+
+- Give a `Name` to your nodes, and a name to your systems and your actions.
+- Add [commands](./editor#your-own-commands) for what takes long to reach: `goToLevel`, `giveAllItems`, `win`.
+- [Split the setup](./testing#split-the-setup) of the game from its renderer, so that your agent can write tests.
+- Ask for numbers: "Make the jump 120 pixels high and check it."
 
 ## Give these guides to an AI
 
-This site follows [llms.txt](https://llmstxt.org), so any assistant can read it, with or without the package:
+This site follows [llms.txt](https://llmstxt.org):
 
 | Address | |
 | --- | --- |
@@ -221,61 +205,53 @@ This site follows [llms.txt](https://llmstxt.org), so any assistant can read it,
 | `guide/physics.md` | A page as Markdown: write `.md` in place of `.html` |
 | `api/physics.md` | Everything that one package exports |
 
-"Copy as Markdown", at the top of each page, puts the page in your clipboard. In a project, prefer `ineka_docs`: it reads the guides of the version that you have installed.
-
-## Help your agent
-
-- Give a `Name` to your nodes, and a name to your systems and your actions. "The red enemy stops too early" is easy to look into when a node is called `Red enemy`.
-- Add [commands](./editor#your-own-commands) for what takes long to reach: `goToLevel`, `giveAllItems`, `win`.
-- [Split the setup](./testing#split-the-setup) of the game from its renderer, so that your agent can write tests.
-- Ask for numbers. "Make the jump 120 pixels high and check it" gives the agent something to measure.
+In a project, prefer `ineka_docs`: it reads the guides of the version that you have installed.
 
 ## The chat
 
-With [`@ineka/editor`](./editor), the plugin adds a chat window to the editor. It talks to a coding agent that is installed on your machine, with your own account.
+With [`@ineka/editor`](./editor), the plugin adds a chat window to the editor. It talks to a coding agent on your machine, with your own account.
 
-Type `@` to mention something of the game: a node, one of its values, a system, the logs or a picture of the screen. The agent receives its value at that moment.
+Type `@` to mention a node, one of its values, a system, the logs or a picture of the screen. The agent receives its value at that moment:
 
 > Why does `@Ball.Velocity.y` stay at 0 after the launch?
 
-The agent asks in the chat before it changes a file or runs a command, unless its own settings already allow it. Claude Code uses the game tools without asking, since they only change the game in memory.
+The agent asks in the chat before it changes a file or runs a command, unless its own settings already allow it. Claude Code uses the game tools without asking, since they change the game in memory.
 
-The chat uses the first agent of this list that it finds on your machine:
-
-| Agent | Needs the command |
-| --- | --- |
-| `claude` | `claude` |
-| `codex` | `codex-acp` |
-| `gemini` | `gemini` |
-| `opencode` | `opencode` |
-| `copilot` | `copilot` |
-
-You can choose another one, or have no chat:
+The chat uses the first agent of this list that it finds: `claude`, `codex` (with the command `codex-acp`), `gemini`, `opencode`, `copilot`. You can choose another one, or have no chat:
 
 ```ts
 inekaAgent({ agent: 'codex' }) // The first one to use
 inekaAgent({ agent: { command: 'my-agent', args: ['--acp'] } })
-inekaAgent({ chat: false }) // Only the tools
+inekaAgent({ chat: false }) // The tools, without the chat
 ```
 
-A `command` works with any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com). So far, we have only tried Claude Code from end to end.
+A `command` works with any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com). So far, we have tried Claude Code from end to end, and not the others.
 
 ## Security
 
-The chat starts an agent that can run commands, so the plugin is strict about who may use it:
+The chat starts an agent that can run commands, so the plugin answers to:
 
 - **This machine.** A phone on the same network, or a tunnel, gets the game without any of this. Open the page at `localhost`.
 - **The pages of this server.** Another website cannot reach it.
 - **Your programs.** They need a token, in a file that your user alone can read.
 
-::: details How the plugin checks who is asking
+Any code that runs in the page of your game can use the chat as you do, including your dependencies. On a machine that you share with people you do not trust, use `inekaAgent({ chat: false })`.
+
+::: details How does the plugin check who is asking?
 | | A page | A program, such as `npx ineka` |
 | --- | --- | --- |
 | Connection | From this machine | From this machine |
 | Headers | `Host` is a local name, `Origin` is this server, nothing from a proxy | No `Origin` and no `Sec-Fetch-Site`, which browsers add |
 | Token | In the script that the server gives to the page | In a file with the mode `600`, in a folder with the mode `700` |
 
-The server makes both tokens when it starts, and neither side can use the token of the other. The check on `Host` stops DNS rebinding, where a website points its own name to your machine. The one on the headers of a proxy stops a tunnel that you open to show the game to somebody.
+The check on `Host` stops DNS rebinding, where a website points its own name to your machine. The one on the headers of a proxy stops a tunnel that you open to show the game to somebody.
 :::
 
-Any code that runs in the page of your game can use the chat as you do, including your dependencies. On a machine that you share with people you do not trust, use `inekaAgent({ chat: false })`.
+::: details What happens between the agent and your game?
+1. The agent starts `npx ineka mcp`, a small program that speaks the [Model Context Protocol](https://modelcontextprotocol.io).
+2. For each call, it looks for the development server of its folder. In a monorepo, the closest folder wins.
+3. The server passes the call to the page over the websocket of Vite. With several tabs, the visible one that you used last gets it.
+4. The page runs the tool with `drive(engine)` from [`@ineka/test`](./testing#drive-a-game-in-a-page).
+
+`game_advance` runs at most 36,000 steps and stops after 25 seconds of your time. A page that does not answer for 60 seconds gives an error, which often means an endless loop.
+:::

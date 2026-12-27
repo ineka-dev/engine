@@ -4,7 +4,7 @@ description: Follow a node, stay in the level, zoom, shake, switch between camer
 
 # Camera
 
-A level is often bigger than the screen. `@ineka/camera` chooses which part of it the player sees.
+`@ineka/camera` chooses which part of the level the player sees.
 
 <Example name="camera" region="camera" keys="Arrows move, Space zooms out" try="set SMOOTHING to 0.6" touch="ArrowLeft ArrowUp ArrowDown ArrowRight Space" />
 
@@ -12,13 +12,11 @@ A level is often bigger than the screen. `@ineka/camera` chooses which part of i
 npm install @ineka/camera
 ```
 
-It needs a renderer, such as [`@ineka/pixi`](./rendering) or [`@ineka/three`](./three):
-
 ```ts
 import { Camera, cameraPlugin } from '@ineka/camera'
 import { createNode, getNodeRef } from '@ineka/engine'
 
-engine.use(pixiPlugin({ app }))
+engine.use(pixiPlugin({ app })) // Or threePlugin
 engine.use(cameraPlugin())
 
 const camera = createNode(engine, [
@@ -26,7 +24,7 @@ const camera = createNode(engine, [
 ])
 ```
 
-A camera is a node like the others. The view is centered on its position, and turns with it. Without a camera, the world position (0, 0) is at the top left of the view.
+A camera is a node. The view is centered on its position and turns with it.
 
 ## Follow a node
 
@@ -38,30 +36,23 @@ Camera({
 })
 ```
 
-- `smoothing` is how many seconds the camera takes to go half the way to its target. With `0`, it is on its target at each frame. Try `0.1` for an action game and `0.3` for a calm one.
+- `smoothing` is how many seconds the camera takes to go half the way to its target. Try `0.1` for an action game and `0.3` for a calm one. `0` follows without delay.
 - `offsetX` and `offsetY` make it look next to the target, here 80 units above.
 
-The camera starts on its target. If you destroy the target, the camera stays where it is.
+If you destroy the target, the camera stays where it is.
 
-::: details Why the smoothing is the same at 60 and 144 Hz
-The usual line, `camera.x += (target.x - camera.x) * 0.1`, moves a tenth of the way at each frame, so a faster screen gets a faster camera. This one uses the time of the frame:
+::: details The same smoothing at 60 and 144 Hz
+The usual line, `camera.x += (target.x - camera.x) * 0.1`, runs faster on a faster screen. This camera uses the time of the frame:
 
 ```ts
 const part = 1 - 2 ** (-delta / smoothing)
 x += (goal - x) * part
 ```
 
-`smoothing` is the half-life of the distance. One frame of 20 ms does the same as two of 10 ms.
-
-Behind a target that moves at a constant speed, the camera stays late by `speed * smoothing / ln(2)`: 87 units for a speed of 400 and a smoothing of 0.15. To show what is ahead of the player, set `offsetX` to more than that, in the direction of the move.
-
-The camera moves in the `render` phase, where `Transform` holds the position between two fixed steps. It follows the smooth picture, and does not vibrate against it.
-
-Source: [`camera.ts`](https://github.com/ineka-dev/engine/blob/main/packages/camera/src/camera.ts).
+Behind a target at a constant speed, it stays late by `speed * smoothing / ln(2)`: 87 units for a speed of 400 and a smoothing of 0.15. To show what is ahead, set `offsetX` to more than that.
 :::
 
-::: tip The camera travels after a teleport
-Call `snapCamera` to put it on its target at once:
+After a teleport, put the camera on its target at once:
 
 ```ts
 import { snapCamera } from '@ineka/camera'
@@ -71,11 +62,10 @@ setWorldPosition(engine, player, checkpoint.x, checkpoint.y)
 engine.snap(player)
 snapCamera(engine)
 ```
-:::
 
 ## Ignore small moves
 
-A camera that copies each step of the player can tire the eyes. A dead zone is an area in the middle of the view where the player moves without the camera:
+A dead zone is an area in the middle of the view where the player moves without the camera. Its size is in world units:
 
 ```ts
 Camera({
@@ -85,9 +75,9 @@ Camera({
 })
 ```
 
-The size is in world units, so a zoom of `2` makes the area twice as big on screen.
-
 ## Stay in the level
+
+The view does not leave the `bounds`, at any zoom:
 
 ```ts
 Camera({
@@ -96,11 +86,9 @@ Camera({
 })
 ```
 
-The view does not show what is out of the `bounds`, at any zoom. If the level is smaller than the view, it is centered.
-
 ## Zoom and move it yourself
 
-`zoom` set to `2` shows everything twice as big, and `0.5` shows twice as much of the world in each direction. It is a number in a trait, so a [tween](./tween) can animate it:
+With a `zoom` of `2`, everything is twice as big. A [tween](./tween) can animate it:
 
 ```ts
 import { easeInOutSine, tween } from '@ineka/tween'
@@ -116,8 +104,8 @@ engine.addSystem('step', (engine, delta) => {
 }, { name: 'travelling' })
 ```
 
-::: details How to make a background with depth
-Far things move less on screen than near ones. For this effect, the parallax, move the background once the camera has moved and before the drawing. Here the hills follow half of the way:
+::: details Make a background with depth
+Far things move less on screen than near ones. Move the background after the camera and before the drawing. These hills follow half of the way:
 
 ```ts
 engine.addSystem('render', (engine) => {
@@ -126,14 +114,10 @@ engine.addSystem('render', (engine) => {
 }, { name: 'parallax', after: 'camera', before: 'pixi' })
 ```
 
-`0` is a thing of the world, and `1` is a thing that never moves on screen. In the `step` phase, the hills would use the camera of the previous frame, and shake a little.
-
-For a sky that never moves, make it a child of the camera, with a negative `z`: `addChild(engine, camera, sky)`. `Display({ fixed: true })` does not work here, because fixed nodes are drawn over the world.
+For a sky that stays in place, make it a child of the camera with a negative `z`: `addChild(engine, camera, sky)`.
 :::
 
 ## Shake the view
-
-A short shake shows that something was heavy, such as an explosion or a hit on the player:
 
 ```ts
 import { shakeCamera } from '@ineka/camera'
@@ -143,19 +127,19 @@ shakeCamera(engine, { strength: 20, duration: 0.5, rotation: 0.02 })
 
 | Option | Default | |
 | --- | --- | --- |
-| `strength` | `10` | How far the view moves at the start, in pixels of the view |
+| `strength` | `10` | How far the view moves at the start, in pixels |
 | `duration` | `0.3` | In seconds. The shake fades out |
 | `rotation` | `0` | How far the view turns at the start, in radians |
 
-Shakes do not add up: a weak one does not replace a stronger one that still plays. Only the view moves, so it can show a little of what is out of the bounds. Draw your background a bit bigger than the level.
+A weak shake does not replace a stronger one that still plays. The view can show a little of what is out of the bounds, so draw your background a bit bigger than the level.
 
 ::: warning Nothing shakes
-`shakeCamera` needs a `Camera` node. For a game on one screen, put a camera in the middle of it: `createNode(engine, [Transform({ x: 400, y: 300 }), Camera()])`.
+`shakeCamera` needs a `Camera` node. For a game on one screen, put one in the middle: `createNode(engine, [Transform({ x: 400, y: 300 }), Camera()])`.
 :::
 
 ## Switch between cameras
 
-The engine uses the last camera that you added, among the ones that are `active`. A second camera takes over as soon as you create it, and the first one comes back when you destroy the second:
+A new camera takes over. The first one comes back when you destroy it:
 
 ```ts
 const cutscene = createNode(engine, [
@@ -170,7 +154,7 @@ To keep them all and choose one, call `activateCamera(engine, bossCamera)`.
 
 ## Know what is in the view
 
-`getVisibleArea` gives the part of the world that is on screen. Use it to create enemies out of sight:
+Use `getVisibleArea` to create enemies out of sight:
 
 ```ts
 import { getVisibleArea } from '@ineka/camera'
@@ -179,10 +163,10 @@ const area = getVisibleArea(engine)! // Null without a renderer
 createEnemy(engine, area.x + area.width + 50, 300)
 ```
 
-To convert a single position, use the view:
+To convert one position, use the view:
 
 ```ts
 const { x, y } = engine.context.view!.viewToWorld(400, 300)
 ```
 
-A score or a menu must stay still while the world moves: see [Keep a score on screen](./rendering#keep-a-score-on-screen).
+For a score or a menu, see [Keep a score on screen](./rendering#keep-a-score-on-screen).

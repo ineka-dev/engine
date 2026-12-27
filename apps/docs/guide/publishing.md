@@ -4,7 +4,7 @@ description: Build the game, prepare the page, and put it on itch.io, GitHub Pag
 
 # Publish your game
 
-A finished game is a folder of static files. You can put it on itch.io, on GitHub Pages or on any web host.
+A finished game is a folder of static files, for itch.io, GitHub Pages or any web host.
 
 ## Build it
 
@@ -17,17 +17,11 @@ The first command writes the game to `dist`. The second one serves that folder, 
 
 Keep `--base ./`. Without it, the page looks for its files at the root of the site, and stays empty on itch.io.
 
-The build leaves out [the editor](./editor) and the [tools for agents](./agents). You don't have to remove them from your code.
-
-::: details How the editor disappears
-The [`package.json` of the editor](https://github.com/ineka-dev/engine/blob/main/packages/editor/package.json) has two entries. Vite takes the real one under the `development` condition, in `vite dev`. In `vite build`, it takes a [stub](https://github.com/ineka-dev/engine/blob/main/packages/editor/src/stub.ts) where `editorPlugin` and `addCommand` do nothing. The Vite plugin of `@ineka/agent` has `apply: 'serve'`, so a build does not load it.
-
-To give the editor to your players, for example to make levels, import `@ineka/editor/always`.
-:::
+The build leaves out [the editor](./editor) and the [tools for agents](./agents).
 
 ## Prepare the page
 
-**Fill the window.** The view keeps its proportions, and the CSS puts it in the center:
+**Fill the window.** The view keeps its proportions:
 
 ```ts
 engine.use(pixiPlugin({ app, fitTo: window }))
@@ -43,9 +37,9 @@ body {
 }
 ```
 
-**Stop the page from moving.** Use `keyboardPlugin({ preventDefault: true })`, or the arrows and Space scroll the page around your game. For touch, add `touch-action: none` to the canvas in your CSS.
+**Stop the page from moving.** Use `keyboardPlugin({ preventDefault: true })`, or the arrows and Space scroll the page. For touch, add `touch-action: none` to the canvas in your CSS.
 
-**Start with a click.** Browsers play no sound before the player clicks or presses a key. A [title screen](./menus) with a Play button solves this. On itch.io, the click also gives the keyboard to your game.
+**Start with a click.** Browsers play no sound before the player clicks or presses a key. A [title screen](./menus) with a Play button solves this.
 
 ## On itch.io
 
@@ -56,7 +50,7 @@ body {
 5. Save it as a draft, and play it there.
 
 ::: warning If an image is missing on itch.io
-Your computer may accept `Hero.PNG` for `hero.png`, and web hosts do not. Open the console of the browser: a line with `404` gives the name of the missing file.
+Your computer may accept `Hero.PNG` for `hero.png`, and web hosts do not. Look for a `404` in the console of the browser.
 :::
 
 ## On GitHub Pages
@@ -89,10 +83,10 @@ jobs:
       - uses: actions/deploy-pages@v4
 ```
 
-Each push to `main` now puts the game online.
+Each push to `main` puts the game online.
 
 ::: details Avoid old files after an update
-Vite puts a hash in the name of each script and of each file that you `import`, such as `index-B7ElKx-R.js`. A new version has a new name, so browsers can keep these files forever. If you choose the headers of your host:
+Vite puts a hash in the name of each script and of each file that you `import`. If you choose the headers of your host:
 
 | Files | `Cache-Control` |
 | --- | --- |
@@ -100,12 +94,12 @@ Vite puts a hash in the name of each script and of each file that you `import`, 
 | `assets/*` | `public, max-age=31536000, immutable` |
 | Files from `public` | `max-age=3600` |
 
-Vite copies `public` as it is. `level-1.json` keeps its name, and a player may load the old level with the new code. Import the file with `?url` to give it a hash.
+Vite copies `public` as it is, so a player may load the old `level-1.json` with the new code. Import the file with `?url` to give it a hash.
 :::
 
 ## Before you share the link
 
-- Play from the start to the end with `vite preview`.
-- Try a slow phone. See [Performance](./performance) if the game struggles.
-- Switch tabs, resize the window and unplug the gamepad. The game should pause or go on.
+- Play from start to end with `vite preview`.
+- Try a slow phone. If the game struggles, see [Performance](./performance).
+- Switch tabs, resize the window and unplug the gamepad.
 - Play in a private window, where the [saves](./saving) start empty.

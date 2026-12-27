@@ -30,26 +30,20 @@ const playerSystem = defineSystem([Player], (engine, delta, id, player) => {
 engine.addSystem('fixed-step', playerSystem, { name: 'player', before: 'collision' })
 ```
 
-`getActionVector` reads the keys and the stick, and a diagonal has the same speed as a straight line. If you add up the keys yourself, the player goes 41% faster in diagonal. To define `Gameplay.move`, see [Actions](./input#actions).
+`getActionVector` reads the keys and the stick, with the same speed in diagonal. Define `Gameplay.move` with [actions](./input#actions). The player needs a [`Collider`](./collision) to stop at the walls.
 
-`moveAndSlide` stops at the walls and slides along them. The player needs a [`Collider`](./collision).
-
-This player starts and stops at once. To give it weight, keep a speed in the trait, and bring it closer to the one you want at each step:
+This player starts and stops at once. To give it weight, keep a speed in the trait and bring it closer to the one you want:
 
 ```ts
 speedX[id] += (x * speed[id] - speedX[id]) * (1 - 0.0001 ** delta)
 ```
 
-A number closer to 0 than `0.0001` reacts faster. With `0.05`, the player walks on ice.
+`0.0001` is the part of the way that is left after one second. With `0.05`, the player walks on ice.
 
-::: details Why the speed uses a power of delta
-A constant, as in `speed += (wanted - speed) * 0.1`, takes a tenth of the way at each call. The result then depends on the number of calls. `speed *= 0.99` has the same problem: after one second, 55% is left with 60 calls, and 24% with 144.
+::: details Why a power of delta?
+With a constant, as in `speed += (wanted - speed) * 0.1`, the result depends on the number of calls. The power gives the same result for two short steps and one long one.
 
-With the power, `0.0001` is the part of the way that is left after one second, and `0.0001 ** delta` the part that is left after `delta` seconds. Two short steps give the same result as a long one, because `r ** a * r ** b` is `r ** (a + b)`.
-
-A half-life is easier to choose: `1 - 0.5 ** (delta / 0.08)` goes half of the way in 0.08 seconds. The `smoothing` of the [camera](./camera) works this way.
-
-A `fixed-step` system always receives the same `delta`, so a constant would look right there. It breaks when you change `engine.time.targetFramerate`, or move the system to `step`.
+A half-life is easier to choose: `1 - 0.5 ** (delta / 0.08)` goes half of the way in 0.08 seconds.
 :::
 
 ## Turn and accelerate
@@ -79,11 +73,9 @@ const shipSystem = defineSystem([Ship, Transform], (engine, delta, id, ship, tra
 })
 ```
 
-The ship keeps its speed when it turns. To stop, the player turns around and accelerates the other way. The loss of speed also sets a limit, here about 600 pixels per second: `THRUST / -Math.log(0.5)`.
+The ship keeps its speed when it turns, up to about 600 pixels per second. For a car, keep one `speed` and move along `rotation`.
 
-For a car, get rid of the slide: keep one `speed` and move along `rotation`.
-
-If the ship leaves the view on one side and comes back on the other, call `engine.snap(ship)` after you write the new position. Without it, the engine draws the way between the two places for one step.
+If the ship leaves the view on one side and comes back on the other, call [`engine.snap(ship)`](./queries#teleport-without-a-slide) after you write the new position.
 
 ## Go to the pointer
 
@@ -107,9 +99,9 @@ const walkerSystem = defineSystem([Walker, Transform], (engine, delta, id, walke
 })
 ```
 
-`pointer.world` is a position in the world, so this works with a camera. The same code reads a mouse and a finger.
+The same code reads a mouse and a finger, with or without a camera.
 
-The walker goes straight, through walls. Replace the last two lines with `moveAndSlide` to stop at them. To walk around a wall you need path finding, which Ineka does not have: a package such as [`pathfinding`](https://www.npmjs.com/package/pathfinding) works on a grid.
+The walker goes through walls. Replace the last two lines with `moveAndSlide` to stop at them. To walk around a wall you need path finding, which Ineka does not have. A package such as [`pathfinding`](https://www.npmjs.com/package/pathfinding) works on a grid.
 
 ## One tile at a time
 
@@ -133,9 +125,7 @@ const gridSystem = defineSystem([GridPlayer], (engine, delta, id, player) => {
 })
 ```
 
-`MAP` is a list of strings, one for each row. The game thinks in columns and rows, and the tween is only for the eye. You look up the map before you move, so you need no collision package.
-
-Keep the wait short. At 0.13 seconds for each tile, the player feels fast. Above 0.2, it feels slow.
+`MAP` is a list of strings, one for each row. The game thinks in columns and rows, and the tween is for the eye. At 0.13 seconds for each tile, the player feels fast. Above 0.2, it feels slow.
 
 ## Then follow the player
 

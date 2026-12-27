@@ -12,7 +12,7 @@ import { InstancePool } from './pool'
  *
  * @example
  * ```ts
- * createNode(engine, [Transform({ x: 3, y: 8 }), Instance({ mesh: 'creature', color: '#ff6f61' })])
+ * createNode(engine, [Transform({ x: 3, y: 8 }), Instance({ mesh: 'creature', color: '#e9525c' })])
  * ```
  */
 export const Instance = defineTrait({

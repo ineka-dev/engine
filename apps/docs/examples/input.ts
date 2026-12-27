@@ -18,7 +18,7 @@ const GROUND = 280
 function createBox(engine: Engine, y: number, width: number, height: number): NodeId {
   return createNode(engine, [
     Transform({ x: 320, y }),
-    Shape({ width, height, color: '#454c68' }),
+    Shape({ width, height, color: '#7d808640' }),
   ])
 }
 
@@ -29,13 +29,14 @@ export function setup(engine: Engine): void {
 
   createBox(engine, 330, 640, 60)
   const player = createBox(engine, GROUND, 40, 40)
-  engine.get(Shape).data.color[player] = '#f3f0e8'
+  engine.get(Shape).data.color[player] = '#f2ae1c'
   engine.get(Shape).data.cornerRadius[player] = 8
-  const button = createBox(engine, 50, 300, 44)
-  engine.get(Shape).data.cornerRadius[button] = 8
+  const button = createBox(engine, 50, 220, 40)
+  engine.get(Shape).data.color[button] = '#2b90ff'
+  engine.get(Shape).data.cornerRadius[button] = 10
   const label = createNode(engine, [
     Transform({ x: 320, y: 50 }),
-    Text({ text: 'Jump: Space', size: 18, color: '#ffffff' }),
+    Text({ text: 'Jump: Space', size: 16, font: 'Inter, sans-serif', color: '#ffffff' }),
   ])
 
   // #region rebind

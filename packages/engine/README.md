@@ -24,7 +24,7 @@ engine.use(pixiPlugin({ app }))
 
 createNode(engine, [
   Transform({ x: 320, y: 180 }),
-  Shape({ width: 90, height: 90, color: '#ff9166' }),
+  Shape({ width: 90, height: 90, color: '#2b90ff' }),
   Spin(),
 ])
 
@@ -35,6 +35,6 @@ engine.addSystem('step', defineSystem([Transform, Spin], (engine, delta, id, tra
 engine.run()
 ```
 
-The engine does not draw and reads no key: you add a package for each feature. [Which package to install for what](https://ineka-dev.github.io/engine/guide/installation#add-packages-as-you-need-them)
+You add a package for each feature, such as drawing, keys or sound. [Pick your packages](https://ineka-dev.github.io/engine/guide/installation#pick-your-packages)
 
 [Read the guide](https://ineka-dev.github.io/engine/guide/), or [build a complete game](https://ineka-dev.github.io/engine/guide/tutorial)

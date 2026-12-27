@@ -8,8 +8,6 @@ A button, a title screen and a pause menu, made with nodes.
 
 ## Make a button
 
-A button is a `Shape`, a `Text` and a function to call:
-
 ```ts
 const Button = defineTrait({ onClick: (() => {}) as () => void }, { name: 'Button', transient: true })
 
@@ -17,8 +15,8 @@ function createButton(engine: Engine, y: number, text: string, onClick: () => vo
   return createNode(engine, [
     Button({ onClick }),
     Transform({ x: 320, y }),
-    Shape({ width: 180, height: 44, cornerRadius: 8, color: '#ff9166' }),
-    Text({ text, size: 18 }),
+    Shape({ width: 180, height: 44, cornerRadius: 8, color: '#2b90ff' }),
+    Text({ text, size: 18, color: '#ffffff' }),
     Display({ z: 10 }),
   ])
 }
@@ -26,7 +24,7 @@ function createButton(engine: Engine, y: number, text: string, onClick: () => vo
 
 `transient: true` keeps the trait out of [saved games](./saving), since a function cannot be saved.
 
-[`@ineka/pointer`](./input) tells you when the pointer is over a node, and when the player clicks on it:
+[`@ineka/pointer`](./input) tells you when the player clicks on it:
 
 ```ts
 const buttonSystem = defineSystem([Button, Display], (engine, delta, id, button, display) => {
@@ -39,14 +37,10 @@ engine.use(pointerPlugin())
 engine.addSystem('input', buttonSystem, { name: 'buttons', after: 'pointer' })
 ```
 
-::: warning Use the input phase
-`fixed-step` and `step` don't run while the game is paused, so a button would not answer there. `input` always runs.
-:::
+Use the `input` phase. `fixed-step` and `step` do not run while the game is paused, so a button would not answer there.
 
-::: details What counts as a click
-`isNodeClicked` is true when the left button, or a finger, went down on the node and came up on it. A player can slide away to cancel.
-
-The area is the upright rectangle around what the node draws, without its children. The corners of a round button count too. Nothing hides a node from the pointer: if two buttons overlap, [both hear the click](https://github.com/ineka-dev/engine/blob/main/packages/pointer/src/index.ts). To choose one, find the highest first:
+::: details What counts as a click?
+The left button, or a finger, went down on the node and came up on it. The area is the rectangle around what the node draws, without its children. If two buttons overlap, both hear the click. To choose one, find the highest first:
 
 ```ts
 let top = NO_NODE
@@ -77,7 +71,7 @@ Add `buttonSystem` outside of the scenes, so that it stays for all of them.
 
 ## Pause
 
-`engine.pause()` stops the game and keeps drawing it. The menu is a few nodes on top. Put this in the `enter` of your game scene:
+`engine.pause()` stops the game and keeps drawing it. Put this in the `enter` of your game scene:
 
 ```ts
 let menu: NodeId[] = []
@@ -102,9 +96,9 @@ engine.addSystem('input', () => {
 }, { name: 'pause', after: 'keyboard' })
 ```
 
-A pause goes on across scenes. This is why `Title` calls `engine.resume()`: a player who quits from this menu arrives there with a paused engine.
+A pause goes on across scenes, which is why `Title` calls `engine.resume()`.
 
-You can also pause when the player leaves the tab. The scene removes the listener when it ends:
+To pause when the player leaves the tab, add a listener. The scene removes it when it ends:
 
 ```ts
 function pauseWhenHidden(): void {
@@ -116,7 +110,7 @@ return () => document.removeEventListener('visibilitychange', pauseWhenHidden)
 ```
 
 ::: details Animate a menu while the game is paused
-On a paused frame, the engine runs `input`, `transform` and `render`, with a `delta` of 0. Tweens and `SpriteAnimation` stop too. To move the menu, read the real clock in an `input` system:
+Tweens stop with the game, and `delta` is 0. Read the real clock in an `input` system:
 
 ```ts
 let last = performance.now()
@@ -133,8 +127,6 @@ engine.addSystem('input', (engine) => {
   }
 }, { name: 'menu-animation' })
 ```
-
-You can also leave the engine running and [turn off the systems](./queries#turn-a-system-off) of the game. Every tween then goes on, those of the game included.
 :::
 
 ## Canvas or HTML?

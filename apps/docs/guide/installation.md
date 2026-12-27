@@ -4,11 +4,7 @@ description: Create a project with Vite, the two files of a game, and which pack
 
 # Installation
 
-You need [Node.js](https://nodejs.org) 22 or newer and a code editor. At the end of this page, an orange square turns in your browser.
-
-## Create the project
-
-[Vite](https://vite.dev) serves your game and reloads it when you save a file.
+You need [Node.js](https://nodejs.org) 22 or newer. Create a project with [Vite](https://vite.dev), then add the engine:
 
 ::: code-group
 ```bash [npm]
@@ -25,7 +21,7 @@ pnpm add @ineka/engine @ineka/pixi pixi.js
 
 ## Write two files
 
-Replace `src/main.ts`. This file opens a screen for the game:
+`src/main.ts` opens a screen for the game:
 
 ```ts
 // src/main.ts
@@ -35,7 +31,7 @@ import { Application } from 'pixi.js'
 import { setup } from './game'
 
 const app = new Application()
-await app.init({ width: 640, height: 360, backgroundColor: '#1c1f2b', antialias: true })
+await app.init({ width: 640, height: 360, backgroundColor: '#17181a', antialias: true })
 document.body.appendChild(app.canvas)
 
 const engine = new Engine()
@@ -44,15 +40,13 @@ await setup(engine)
 engine.run()
 ```
 
-To fill the window, write `pixiPlugin({ app, fitTo: window })`. The canvas grows, and your game still counts 640 by 360 pixels.
+`src/game.ts` holds your game:
 
-Your game goes in `src/game.ts`:
+<Example name="hello" keys="You should see this" try="change 1 + i to 8" />
 
-<Example name="hello" keys="This is what you should see" try="set speed to 8" />
+The examples on this site all have this shape. Copy one into `src/game.ts`, install the packages it imports, and run it.
 
-The examples on this site all have this shape. Copy one into `src/game.ts`, install the packages that it imports, and it runs.
-
-Then open `tsconfig.json` and set `noUnusedParameters` to `false`. A system receives `engine` and `delta` even when it does not need them, and the template of Vite refuses to build that.
+In `tsconfig.json`, set `noUnusedParameters` to `false`. A system receives `engine` and `delta` even when it uses neither, and Vite's template refuses to build that.
 
 ## Run it
 
@@ -60,10 +54,10 @@ Then open `tsconfig.json` and set `noUnusedParameters` to `false`. A system rece
 npm run dev
 ```
 
-Open the address that Vite prints. Then change `speed: 2` to `speed: 8`, save, and look at the square.
+Open the address that Vite prints. Change a speed in `src/game.ts`, save, and look at the squares.
 
-::: tip You see nothing?
-Open the console of the browser (F12). Ineka prints an error once for each system that fails and keeps the game running, so an empty screen often has an explanation there.
+::: tip An empty screen?
+Open the browser console (F12). Ineka prints an error for each system that fails, and keeps the game running.
 :::
 
 ## Add the editor
@@ -80,32 +74,22 @@ import { editorPlugin } from '@ineka/editor'
 engine.use(editorPlugin())
 ```
 
-Press <kbd>F2</kbd> in the game to open it. When you build for release, your bundler picks an empty version of this package. [The editor guide](./editor) shows what it can do.
+Press <kbd>F2</kbd> in the game to open [the editor](./editor). A release build leaves it out.
 
 ::: details How does the editor stay out of the release?
-The [`package.json`](https://github.com/ineka-dev/engine/blob/main/packages/editor/package.json) of `@ineka/editor` has two entry points:
+`@ineka/editor` has two entry points. Vite asks for the `development` one while you work and gets the editor. `vite build` gets an empty plugin.
 
-```json
-{
-  "development": "./dist/index.js",
-  "default": "./dist/stub.js"
-}
-```
-
-Vite asks for the `development` condition while you work, and gets the editor. `vite build` does not, and gets `stub.js`, where `editorPlugin` installs nothing.
-
-Import `@ineka/editor/always` to ship the editor, for example in a build for your testers. With another bundler, add the `development` condition to its configuration. Without it, <kbd>F2</kbd> does nothing.
+To ship the editor to your testers, import `@ineka/editor/always`. With another bundler, add the `development` condition to its configuration, or <kbd>F2</kbd> does nothing.
 :::
 
-## Let a coding agent play the game
+## Let a coding agent play
 
-Do you write your game with Claude Code, Codex, Cursor or another agent? `@ineka/agent` lets it look at the running game, hold its keys and measure its speed.
+`@ineka/agent` lets Claude Code, Codex, Cursor and other agents look at your running game and press its keys.
 
 ```bash
 npm install -D @ineka/agent
+npx ineka init
 ```
-
-Create `vite.config.ts`:
 
 ```ts
 // vite.config.ts
@@ -115,28 +99,20 @@ import { defineConfig } from 'vite'
 export default defineConfig({ plugins: [inekaAgent()] })
 ```
 
-Then write the files that agents read, `AGENTS.md` and a few skills:
+[AI agents](./agents) lists what they can do.
 
-```bash
-npx ineka init
-```
-
-A build contains nothing of it. [The guide about agents](./agents) has the list of tools.
-
-## Add packages as you need them
+## Pick your packages
 
 | You need | Install |
 | --- | --- |
 | Keys, gamepads, mouse and touch | [`@ineka/keyboard`, `@ineka/gamepad`, `@ineka/pointer`](./input) |
-| Named actions that players can change | [`@ineka/actions`](./input#actions) |
+| Actions that players can rebind | [`@ineka/actions`](./input#actions) |
 | To know what touches what | [`@ineka/collision`](./collision) |
 | Gravity, bounces and pushes | [`@ineka/physics`](./physics), with `@ineka/collision` |
 | A world bigger than the screen | [`@ineka/camera`](./camera) |
 | Levels, saves and prefabs | [`@ineka/scene`](./scenes) |
-| Movement over time | [`@ineka/tween`](./tween) |
+| Values that change over time | [`@ineka/tween`](./tween) |
 | Images and sounds, loaded by name | [`@ineka/assets`](./assets) |
 | Sound | [`@ineka/howler` and `howler`](./audio) |
 | 3D, in place of `@ineka/pixi` | [`@ineka/three` and `three`](./three) |
-| Tests | [`@ineka/test`](./testing), as a dev dependency |
-
-Next: [build a complete game](./tutorial).
+| Tests | [`@ineka/test`](./testing) |

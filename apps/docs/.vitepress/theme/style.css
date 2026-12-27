@@ -17,6 +17,13 @@
   src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
 }
 
+/* The games name it in their texts. */
+@font-face {
+  font-family: "Inter";
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 @layer base {
   html { scroll-padding-top: 4rem; }
   body { overflow-x: clip; }
@@ -60,6 +67,21 @@
   .prose td code { white-space: nowrap; }
 }
 
+/* The code colors of fndn/ui: keywords, strings and numbers, calls. The rest stays quiet. */
+:root {
+  --code-foreground: var(--fndn-ink-2);
+  --code-background: transparent;
+  --code-token-keyword: var(--fndn-accent-ink);
+  --code-token-string: var(--fndn-orange);
+  --code-token-string-expression: var(--fndn-orange);
+  --code-token-constant: var(--fndn-orange);
+  --code-token-function: var(--fndn-ink);
+  --code-token-comment: var(--fndn-ink-2);
+  --code-token-parameter: var(--fndn-ink-2);
+  --code-token-punctuation: var(--fndn-ink-2);
+  --code-token-link: var(--fndn-ink-2);
+}
+
 /* Code. It is colored when the site is built: these are only the boxes. */
 @layer components {
   .prose div[class*="language-"] { position: relative; color: var(--fndn-ink); margin: 1.25rem 0; border-radius: var(--fndn-radius-card); background: var(--fndn-surface); box-shadow: var(--fndn-shadow-card); }
@@ -76,6 +98,4 @@
   .prose button.copy.copied::before { background: var(--fndn-green); }
   @media (hover: none) { .prose button.copy { opacity: 1; } }
 
-  html:not(.dark) .shiki span { color: var(--shiki-light); }
-  html.dark .shiki span { color: var(--shiki-dark); }
 }

@@ -1,6 +1,6 @@
 # @ineka/camera
 
-A 2D camera for [Ineka](https://github.com/ineka-dev/engine): it follows a node, stays in the level, zooms and shakes. It works with any renderer that sets `engine.context.view`, such as `@ineka/pixi`.
+A camera for [Ineka](https://github.com/ineka-dev/engine) games. It follows a node, stays in the level, zooms and shakes. It needs a renderer, such as `@ineka/pixi` or `@ineka/three`.
 
 ```bash
 npm install @ineka/camera
@@ -33,7 +33,7 @@ shakeCamera(engine, { strength: 20 })
 - `deadZoneWidth`, `deadZoneHeight` (`0`): the area where the target moves without the camera.
 - `bounds` (`null`): the part of the world that the view does not leave.
 
-The position and the rotation of the camera are the ones of its node.
+A camera has the position and the rotation of its node.
 
 ## Functions
 
@@ -42,4 +42,6 @@ The position and the rotation of the camera are the ones of its node.
 - `activateCamera(engine, camera)`, `getActiveCamera(engine)`
 - `getVisibleArea(engine)`: the part of the world that is in the view.
 
-`cameraPlugin()` has no options. It adds a `Camera` debug layer to `@ineka/editor`, with the bounds and the dead zone.
+In `@ineka/editor`, the `Camera` debug layer shows the bounds and the dead zone.
+
+[Read the guide](https://ineka-dev.github.io/engine/guide/camera)

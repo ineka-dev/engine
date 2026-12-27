@@ -4,7 +4,7 @@ description: Load images, sounds and levels by name, show the progress, free a l
 
 # Assets
 
-A game has to download its images, sounds and levels before it can use them. `@ineka/assets` loads these files and gives them to you by **name**. It frees them when a level is over.
+`@ineka/assets` loads your files and gives them to you by name. It frees them when a level is over.
 
 ```bash
 npm install @ineka/assets
@@ -19,7 +19,10 @@ import { pixiPlugin, textureLoader } from '@ineka/pixi'
 
 engine.use(pixiPlugin({ app }))
 engine.use(howlerPlugin())
-engine.use(assetsPlugin({ loaders: [textureLoader, soundLoader] }))
+engine.use(assetsPlugin({
+  loaders: [textureLoader, soundLoader],
+  basePath: import.meta.env.BASE_URL,
+}))
 
 await loadAssets(engine, {
   hero: 'hero.png',
@@ -30,24 +33,13 @@ await loadAssets(engine, {
 engine.run()
 ```
 
-The files load at the same time, and `await` waits for the last one. If you ask for the same file twice, it is downloaded **once**.
+With Vite, put your files in the `public` folder. `basePath` lets your game find them in a subfolder too, as on GitHub Pages.
 
-## Say where the files are
-
-With Vite, put your files in the `public` folder and give its address to the plugin:
-
-```ts
-engine.use(assetsPlugin({
-  loaders: [textureLoader, soundLoader],
-  basePath: import.meta.env.BASE_URL,
-}))
-```
-
-Your game then finds them in a subfolder too, as on GitHub Pages. `basePath` is not added to a complete URL, or to a path that starts with `/`.
+The files load at the same time. If you ask for one twice, it is downloaded once.
 
 ## Choose a loader
 
-A loader turns a file into something that your game can use, such as a texture or a sound. The extension of the file decides which one reads it.
+The extension of the file decides which loader reads it:
 
 | File | Loader |
 | --- | --- |
@@ -69,11 +61,11 @@ await loadAssets(engine, {
 })
 ```
 
-Give a list to try one file after the other, with the best format first: `{ theme: ['theme.webm', 'theme.mp3'] }`.
+Give a list to try one file after the other: `{ theme: ['theme.webm', 'theme.mp3'] }`.
 
 ## Use what you have loaded
 
-The other packages find assets by name. A trait then holds a name in place of a texture or a sound, and you can save it in a scene file:
+The other packages find assets by name:
 
 ```ts
 playSound(engine, 'jump')
@@ -90,11 +82,9 @@ interface Level { width: number, height: number }
 const level = getAsset<Level>(engine, 'level')
 ```
 
-`getAsset` throws when the asset is not loaded, and lists the ones that are. For a file that can still be loading, use `findAsset(engine, 'level')`. It gives `undefined` until the file is there.
+`getAsset` throws when the asset is not loaded. For a file that can still be loading, `findAsset(engine, 'level')` gives `undefined`.
 
 ## Show a loading bar
-
-`onProgress` is called at the start, then after each file:
 
 ```ts
 await loadAssets(engine, files, {
@@ -104,11 +94,11 @@ await loadAssets(engine, files, {
 })
 ```
 
-It counts files, not bytes. Files that fail count too, so the bar gets to the end. To draw the bar with nodes, call `engine.run()` before you load, or nothing is drawn.
+It counts files, not bytes. To draw the bar with nodes, call `engine.run()` before you load.
 
 ## Change level
 
-Put the files of a level in a **group**, and unload the group when the level is over. The game goes on while the next level loads:
+Put the files of a level in a **group**, and unload the group when the level is over:
 
 ```ts
 const LEVELS = [
@@ -122,32 +112,17 @@ async function goTo(engine: Engine, next: number): Promise<void> {
 }
 ```
 
-`hero` is in both groups, so it stays in memory. `forest` and `wolf` belong to the first one, so `unloadAssets` frees them. Destroy the nodes of a level before you unload its files, because they use them.
+`hero` is in both groups, so it stays in memory. Load the next level first, as here, or `hero` is freed and loaded again. Destroy the nodes of a level before you unload its files.
 
-Files that you load without a group go in one of their own, which `unloadAssets(engine)` unloads. Put there what the whole game needs.
-
-::: details When a file is freed, and what happens if it is still loading
-A name keeps the set of the groups that need it, and a file the set of its names. When the last group leaves a name, the name is forgotten. When the last name leaves a file, the `unload` of its loader is called. These are sets, and not counters: loading a group twice changes nothing, and one `unloadAssets` is enough.
-
-`goTo` loads the next level first, so `hero` always has a group. The other order would free it and load it again.
-
-| The player leaves while a file loads | The engine |
-| --- | --- |
-| Nobody else needs it | Lets the download end, then frees the file |
-| The next level needs it too | Keeps the download that is under way |
-
-In both cases, the `loadAssets` of the level that was left fails with `it was unloaded before the end`, so the code after its `await` does not run.
-
-Two names share a file only with the same URLs, in the same order, and the same loader. Source: [`AssetStore.ts`](https://github.com/ineka-dev/engine/blob/main/packages/assets/src/AssetStore.ts).
-:::
+Load what the whole game needs without a group.
 
 ::: warning The asset name is already used
-A name is for one file. If two levels both have a `background`, the second `loadAssets` fails. Call them `forestBackground` and `caveBackground`, or unload the first level before you load the second.
+A name is for one file. If two levels both have a `background`, call them `forestBackground` and `caveBackground`.
 :::
 
 ## Handle files that fail
 
-One missing file does not stop the others. `loadAssets` waits for all of them, then fails with one `AssetLoadError` that lists the problems:
+One missing file does not stop the others. `loadAssets` waits for all of them, then throws one `AssetLoadError` with the list:
 
 ```
 Could not load 2 assets:
@@ -155,7 +130,7 @@ Could not load 2 assets:
 - theme (/assets/theme.xyz): no loader for the extension .xyz, add one to assetsPlugin({ loaders })…
 ```
 
-You can use the files that did load. Call `loadAssets` again with the same list, and it downloads the missing ones:
+Call `loadAssets` again with the same files, and it downloads the missing ones:
 
 ```ts
 import { AssetLoadError, loadAssets } from '@ineka/assets'
@@ -174,9 +149,9 @@ async function loadLevel(): Promise<void> {
 }
 ```
 
-## Write your own loader
+If you unload a group while it loads, its `loadAssets` throws too, so the code after its `await` does not run.
 
-A loader is an object with the extensions it reads and a function:
+## Write your own loader
 
 ```ts
 import type { AssetLoader } from '@ineka/engine'
@@ -195,6 +170,6 @@ const fontLoader: AssetLoader<FontFace> = {
 engine.use(assetsPlugin({ loaders: [fontLoader] }))
 ```
 
-A `Text` with `font: 'Game'` can now use it. Your loaders come before the ones for JSON and text, so they can replace them.
+A `Text` with `font: 'Game'` can now use it.
 
-A loader also gives a type to your files. With `{ src: 'levels/1.json', loader: levelLoader }`, where `levelLoader` is an `AssetLoader<Level>`, `loadAssets` returns a `Level` and not an `any`. Check the content in its `load`: an error there is part of the `AssetLoadError`.
+A loader also types your files: with `{ src: 'levels/1.json', loader: levelLoader }`, where `levelLoader` is an `AssetLoader<Level>`, `loadAssets` returns a `Level`. Check the content in its `load`, and an error there joins the `AssetLoadError`.

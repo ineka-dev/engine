@@ -4,21 +4,21 @@ description: "Build a Breakout in four steps: input, physics, collisions, then a
 
 # Your first game
 
-You will build a Breakout in four steps, and you can run it at the end of each one.
+Build a Breakout in four steps. The game runs at the end of each one.
 
 <Example name="breakout" keys="Arrows move the paddle, Space launches the ball" touch="ArrowLeft ArrowRight Space" code="false" />
 
-[Create a project](./installation) first, then add the packages of this game:
+[Create a project](./installation), then add these packages:
 
 ```bash
 npm install @ineka/keyboard @ineka/collision @ineka/physics @ineka/scene
 ```
 
-You write everything in `src/game.ts`. The view is 640 pixels wide and 360 high, with (0, 0) at the top left. `y` grows downwards.
+You write everything in `src/game.ts`. The view is 640 by 360 pixels, with (0, 0) at the top left. `y` grows downwards.
 
-## 1. A paddle that moves
+## 1. Move a paddle
 
-Replace `src/game.ts` with these imports and constants:
+Start the file with these imports and constants:
 
 ```ts
 import type { Engine } from '@ineka/engine'
@@ -31,7 +31,7 @@ const WIDTH = 640
 const HEIGHT = 360
 ```
 
-Add the paddle below:
+Add the paddle:
 
 <Example name="breakout" region="paddle" game="false" />
 
@@ -47,14 +47,13 @@ export function setup(engine: Engine): void {
 
 Run it and press the arrow keys.
 
-- `createNode` puts a thing in the game: a **node**. You describe it with a list of **traits**. `Transform` is its position, `Shape` draws it, and `Collider` is what the ball will bounce on.
-- `Paddle` is a trait of your own. It holds a speed.
-- `paddleSystem` is a **system**. The engine calls it 60 times per second, for each node that has a `Transform` and a `Paddle`.
-- `delta` is the time since the last run, in seconds. The paddle moves 450 pixels per second.
+- `createNode` adds a **node** to the game. Its **traits** describe it: `Transform` places it, `Shape` draws it, and the ball will bounce on its `Collider`.
+- `Paddle` is your own trait. It holds a speed.
+- `paddleSystem` is a **system**. The engine calls it 60 times per second for each node with a `Transform` and a `Paddle`. `delta` is the time since the last call, in seconds.
 
-## 2. A ball that bounces
+## 2. Bounce a ball
 
-Add these names to your imports:
+Add these imports:
 
 ```ts
 import type { NodeId } from '@ineka/engine'
@@ -67,9 +66,9 @@ The ball waits on the paddle until the player presses Space:
 
 <Example name="breakout" region="ball" game="false" />
 
-A `Body` makes a node react when it hits a `Collider`. With `bounce: 1` and `friction: 0`, the ball keeps all of its speed. `Velocity` is that speed, in pixels per second, and `Body` adds it to the node for you.
+`Body` makes the ball react to colliders. With `bounce: 1` and `friction: 0`, it keeps all of its speed. `Velocity` is that speed, in pixels per second.
 
-The ball needs walls. They have no `Shape`, because they stand out of the view:
+The walls stand outside the view, so they need no `Shape`:
 
 <Example name="breakout" region="walls" game="false" />
 
@@ -87,13 +86,13 @@ export function setup(engine: Engine): void {
 }
 ```
 
-`before: 'collision'` moves the paddle first, so that the ball hits it where the player sees it. There is no wall at the bottom. When the ball is gone, reload the page.
+`before: 'collision'` moves the paddle first, so the ball hits it where the player sees it. The bottom has no wall yet: when you lose the ball, reload the page.
 
-## 3. Bricks that break
+## 3. Break bricks
 
 <Example name="breakout" region="bricks" game="false" />
 
-`Brick` has no data. It says what the node is, and a rule can use that. Import `destroyNode` from `@ineka/engine` and `forEachContactStarted` from `@ineka/collision`, then add this at the end of `setup`:
+`Brick` has no data. It labels a node, so that a rule can find it. Import `destroyNode` from `@ineka/engine` and `forEachContactStarted` from `@ineka/collision`, then add this at the end of `setup`:
 
 ```ts
 createBricks(engine)
@@ -104,38 +103,34 @@ engine.addSystem('fixed-step', () => {
 }, { name: 'rules', after: 'physics' })
 ```
 
-When a ball starts to touch a brick, the brick is destroyed. The rule runs after `physics`, because the ball has to bounce on the brick before the brick goes.
+The rule runs after `physics`, so the ball bounces on the brick before the brick goes.
 
-::: details What happens between the hit and the broken brick?
-In each fixed step of 1/60 of a second, the systems run in this order:
+::: details What happens during a hit?
+The systems run in this order, 60 times per second:
 
 ```txt
 paddle, ball   read the keys
-collision      finds the pairs of nodes that touch
+collision      finds the nodes that touch
 physics        bounces what touches, then moves what has a speed
 rules          your code
 ```
 
-A hit takes two steps. In the first one, `physics` moves the ball and stops it at the surface of the brick, even if its speed would carry it to the other side. In the second one, `collision` finds that the two nodes touch, `physics` turns the speed around, and `rules` destroys the brick.
-
-If your rule ran between `collision` and `physics`, the brick would be gone before the bounce, and the ball would go straight on.
-
-`forEachContactStarted` gives each pair once, at the step where the contact begins. To print the order of your systems, use `engine.systems.map(system => system.name)`.
+A hit takes two steps. In the first, `physics` stops the ball at the surface of the brick. In the second, `collision` finds the contact, `physics` turns the speed around, and `rules` destroys the brick.
 :::
 
-## 4. Score, lives and a new game
+## 4. Add a score and lives
 
-To start again, you must remove all the nodes and create new ones. A **scene** does this for you: what its `enter` function creates goes away when the scene ends.
+To start again, you need to remove all the nodes and create new ones. A **scene** does this for you: when it ends, it removes what its `enter` function created.
 
 Import `Text` from `@ineka/pixi`, and `defineScene`, `restartScene` and `switchScene` from `@ineka/scene`. Then move the content of `setup` into a scene:
 
 <Example name="breakout" region="level" game="false" />
 
-The rules have grown:
+The rules do more now:
 
 - The place where the ball hits the paddle decides its angle, so the player can aim.
-- A ball that falls costs a life and goes back to the paddle. A boolean is stored as `0` or `1`: you write `isHeld[ball] = 1`.
-- `restartScene` calls `enter` again after the last life or the last brick. The score starts from 0, since `enter` creates it.
+- A lost ball costs a life and goes back to the paddle.
+- `restartScene` calls `enter` again after the last life or the last brick.
 
 `setup` keeps the plugins and starts the scene:
 
@@ -147,20 +142,11 @@ export function setup(engine: Engine): void {
 }
 ```
 
-::: details Why not let the physics choose the angle?
-With a bounce of 1 and no friction, the ball leaves the paddle at the angle it came with, and the player cannot aim.
-
-`shoot` replaces the result of the physics, since the rules run after it. The speed is exactly `BALL_SPEED` after each hit on the paddle, so rounding errors do not add up. The centers are 52 pixels apart at most when the two touch, so the angle stays under `52 / 45 = 1.16` radians, or 66 degrees. The ball always goes up, and cannot bounce from wall to wall forever.
-:::
-
 ## Go further
-
-Press the wrench under the game at the top of this page, then click a brick to change its color or move it. You can do the same in your own game with [the editor](./editor).
-
-Then try one of these changes:
 
 - Add 2% to the speed of the ball at each brick.
 - Give `Brick` a field `hits`, and destroy the brick when it reaches 0.
-- Make each hit visible with a [tween](./tween) and a [camera shake](./camera).
+- Add a [tween](./tween) and a [camera shake](./camera) to each hit.
+- Open [the editor](./editor) and move the bricks while you play.
 
-[`apps/example`](https://github.com/ineka-dev/engine/tree/main/apps/example) in the repository is a Breakout split into files, with sounds, a gamepad and the mouse. Read it to see how a bigger project fits together.
+[`apps/example`](https://github.com/ineka-dev/engine/tree/main/apps/example) is a bigger Breakout, split into files, with sounds, a gamepad and the mouse.

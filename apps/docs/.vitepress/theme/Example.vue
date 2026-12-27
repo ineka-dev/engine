@@ -58,64 +58,70 @@ function focusGame(): void {
 </script>
 
 <template>
-  <figure class="example my-6 overflow-hidden rounded-card bg-surface shadow-card">
-    <!-- In a page of its own: its keys, its sounds and its errors stay there. -->
-    <iframe ref="frame" :src="url" :title="`Example: ${name.replaceAll('-', ' ')}`" loading="lazy" class="block aspect-video w-full bg-[#1c1f2b]" @pointerenter="focusGame" />
-    <figcaption class="flex min-h-11 items-center gap-1 border-t border-line px-2 ps-4">
-      <span class="min-w-0 flex-1 py-2 text-sm text-ink">{{ keys }}</span>
-      <Tooltip content="Restart">
-        <Button variant="ghost" size="sm" square muted aria-label="Restart the example" @click="restart">
-          <template #icon>
-            <PhArrowClockwise data-slot="icon" weight="bold" />
-          </template>
-        </Button>
-      </Tooltip>
-      <Tooltip content="Open the editor of the engine in this game">
-        <Button variant="ghost" size="sm" square muted aria-label="Open the editor of the engine in this game" @click="openEditor">
-          <template #icon>
-            <PhWrench data-slot="icon" weight="bold" />
-          </template>
-        </Button>
-      </Tooltip>
-      <Tooltip content="Open in the playground">
-        <a :href="playground" data-plain aria-label="Open the example in the playground" class="inline-flex size-7 items-center justify-center rounded-control text-ink-3 hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
-          <PhArrowSquareOut class="size-[15px]" weight="bold" aria-hidden="true" />
-        </a>
-      </Tooltip>
-    </figcaption>
+  <div class="example my-6">
+    <figure class="overflow-hidden rounded-card bg-surface shadow-card">
+      <figcaption class="flex min-h-11 items-center gap-1 border-b border-line px-2 ps-4">
+        <span class="min-w-0 flex-1 py-2 text-sm text-ink-2">{{ keys }}</span>
+        <Tooltip content="Restart">
+          <Button variant="ghost" size="sm" square muted aria-label="Restart the example" @click="restart">
+            <template #icon>
+              <PhArrowClockwise data-slot="icon" weight="bold" />
+            </template>
+          </Button>
+        </Tooltip>
+        <Tooltip content="Open the Ineka editor in this game">
+          <Button variant="ghost" size="sm" square muted aria-label="Open the Ineka editor in this game" @click="openEditor">
+            <template #icon>
+              <PhWrench data-slot="icon" weight="bold" />
+            </template>
+          </Button>
+        </Tooltip>
+        <Tooltip content="Open in the playground">
+          <a :href="playground" data-plain aria-label="Open the example in the playground" class="inline-flex size-7 items-center justify-center rounded-control text-ink-3 hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
+            <PhArrowSquareOut class="size-[15px]" weight="bold" aria-hidden="true" />
+          </a>
+        </Tooltip>
+      </figcaption>
+      <!-- In a page of its own: its keys, its sounds and its errors stay there. -->
+      <iframe ref="frame" :src="url" :title="`Example: ${name.replaceAll('-', ' ')}`" loading="lazy" class="block aspect-video w-full bg-surface" @pointerenter="focusGame" />
+      <p v-if="error" role="alert" class="border-t border-line px-4 py-2 font-mono text-xs text-red">
+        {{ error }}
+      </p>
+    </figure>
 
-    <div class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-2 py-1.5 ps-4 text-sm">
-      <span class="min-w-0 flex-1 text-ink-2">
-        <template v-if="isEditing">Drag a number, or write. The game follows.</template>
-        <template v-else-if="props.try"><strong>Try:</strong> {{ props.try }}</template>
-        <template v-else>Change the code, and the game follows.</template>
-      </span>
-      <template v-if="isEditing">
-        <Button variant="ghost" size="sm" :disabled="source === original" @click="reset">
-          Undo all
-        </Button>
-        <Button variant="outline" size="sm" @click="isEditing = false">
-          Done
-        </Button>
-      </template>
-      <Button v-else variant="outline" size="sm" @click="edit">
-        <template #icon>
-          <PhPencilSimple data-slot="icon" weight="bold" />
+    <div v-if="$slots.default || isEditing" class="mt-3 overflow-hidden rounded-card bg-surface shadow-card">
+      <div class="flex min-h-11 items-center gap-2 border-b border-line px-2 ps-4 text-sm">
+        <span class="min-w-0 flex-1 py-2 text-ink-2">
+          <template v-if="isEditing">Drag a number, or type. The game follows.</template>
+          <template v-else-if="props.try">Try it: {{ props.try }}.</template>
+          <template v-else>{{ name }}.ts</template>
+        </span>
+        <template v-if="isEditing">
+          <Button variant="ghost" size="sm" :disabled="source === original" @click="reset">
+            Undo all
+          </Button>
+          <Button variant="outline" size="sm" @click="isEditing = false">
+            Done
+          </Button>
         </template>
-        Edit the code
-      </Button>
+        <Button v-else variant="outline" size="sm" @click="edit">
+          <template #icon>
+            <PhPencilSimple data-slot="icon" weight="bold" />
+          </template>
+          Edit
+        </Button>
+      </div>
+      <div v-if="isEditing" class="h-[26rem]">
+        <CodeEditor v-model="source" :line="line" />
+      </div>
+      <div v-else-if="source === original" class="example-code max-h-[30rem] overflow-auto">
+        <slot />
+      </div>
+      <p v-else class="px-4 py-3 text-sm text-ink-2">
+        Your version is running. Edit it again, or undo your changes there.
+      </p>
     </div>
-
-    <div v-if="isEditing" class="h-[26rem] border-t border-line">
-      <CodeEditor v-model="source" :line="line" />
-    </div>
-    <div v-else-if="$slots.default && source === original" class="example-code max-h-[30rem] overflow-auto border-t border-line">
-      <slot />
-    </div>
-    <p v-if="error" role="alert" class="border-t border-line px-4 py-2 font-mono text-xs text-red">
-      {{ error }}
-    </p>
-  </figure>
+  </div>
 </template>
 
 <style>

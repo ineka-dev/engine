@@ -22,7 +22,7 @@ engine.addSystem('fixed-step', (engine, delta) => {
 }, { name: 'player' })
 ```
 
-All functions read the first connected gamepad. Give them an index from `getPads(engine)` to read another one: `isPadDown(engine, 'A', 1)`.
+The functions read the first connected gamepad. To read another one, give its index from `getPads(engine)`: `isPadDown(engine, 'A', 1)`.
 
 A direction of a stick can be read as a button: `isPadPressed(engine, 'LEFT_Y-')` is the left stick pushed up. `getTrigger(engine, 'RT')` goes from 0 to 1.
 
@@ -30,4 +30,6 @@ A direction of a stick can be read as a button: `isPadPressed(engine, 'LEFT_Y-')
 
 | Option | Default | |
 | --- | --- | --- |
-| `deadzone` | `0.15` | How far a stick has to be pushed before it counts, from 0 to 1. |
+| `deadzone` | `0.15` | How far the player has to push a stick before it counts, from 0 to 1 |
+
+[Read the guide](https://ineka-dev.github.io/engine/guide/input#read-a-gamepad)

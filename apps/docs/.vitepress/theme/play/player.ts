@@ -29,26 +29,27 @@ interface Screen {
 async function createScreen(stage: HTMLElement): Promise<Screen> {
   const [PIXI, { pixiPlugin }] = await Promise.all([import('pixi.js'), import('@ineka/pixi')])
   const app = new PIXI.Application()
-  await app.init({ width: 640, height: 360, backgroundColor: '#1c1f2b', antialias: true })
+  // The page shows through, in the theme of the reader.
+  await app.init({ width: 640, height: 360, backgroundAlpha: 0, antialias: true })
+  await document.fonts.load('16px Inter')
   return { canvas: app.canvas, createPlugin: () => pixiPlugin({ app, fitTo: stage }) }
 }
 
 /** It is the `main.ts` of the guide "3D". */
 async function createScreen3D(stage: HTMLElement): Promise<Screen> {
   const [THREE, { threePlugin }] = await Promise.all([import('three'), import('@ineka/three')])
-  const renderer = new THREE.WebGLRenderer({ antialias: true })
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.shadowMap.enabled = true
   return {
     canvas: renderer.domElement,
     createPlugin() {
       const scene = new THREE.Scene()
-      scene.background = new THREE.Color('#1c1f2b')
       const sun = new THREE.DirectionalLight('#ffffff', 2.5)
       sun.position.set(-6, 12, 4)
       sun.castShadow = true
       Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 })
       sun.shadow.mapSize.set(2048, 2048)
-      scene.add(sun, new THREE.HemisphereLight('#ffffff', '#454c68', 1.5))
+      scene.add(sun, new THREE.HemisphereLight('#ffffff', '#b9bcc3', 1.6))
       const camera = new THREE.PerspectiveCamera(40, 1, 1, 100)
       camera.position.set(0, 17, 11)
       camera.lookAt(0, 0, 0)

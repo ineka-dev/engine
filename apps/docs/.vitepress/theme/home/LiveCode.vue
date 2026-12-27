@@ -39,16 +39,16 @@ watch(code, (value, last) => last && runSoon(value))
       <CodeEditor v-if="code" v-model="code" :line="7" />
     </div>
     <div class="order-1 flex min-w-0 flex-col lg:order-2">
-      <iframe v-if="url" ref="frame" :src="url" title="The toy that the code makes" class="block aspect-video w-full bg-[#1c1f2b]" />
-      <div v-else class="aspect-video w-full bg-[#1c1f2b]" />
-      <figcaption class="flex min-h-14 flex-1 items-center justify-between gap-3 border-t border-line px-4 py-2 text-sm text-ink-2">
+      <iframe v-if="url" ref="frame" :src="url" title="The toy that the code makes" class="block aspect-video w-full bg-surface" />
+      <div v-else class="aspect-video w-full bg-surface" />
+      <div class="flex min-h-14 flex-1 items-center justify-between gap-3 border-t border-line px-4 py-2 text-sm text-ink-2">
         <span v-if="error" role="alert" class="font-mono text-xs text-red">{{ error }}</span>
         <a v-else :href="withBase(`/playground.html?name=${name}`)" class="font-medium text-ink underline decoration-line-strong underline-offset-4">Open it in the playground</a>
         <span class="flex shrink-0 gap-2">
           <Button v-if="code !== original" variant="ghost" size="sm" @click="code = original">Undo all</Button>
           <Button variant="outline" size="sm" @click="run(code)">Again</Button>
         </span>
-      </figcaption>
+      </div>
     </div>
   </figure>
 </template>

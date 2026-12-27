@@ -1,6 +1,6 @@
 # @ineka/test
 
-Plays an [Ineka](https://github.com/ineka-dev/engine) game from a test: without a browser, without waiting, and with the same result each time.
+Plays an [Ineka](https://github.com/ineka-dev/engine) game from a test, without a browser and with the same result each time.
 
 ```sh
 npm install -D @ineka/test

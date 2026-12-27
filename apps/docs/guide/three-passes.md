@@ -4,7 +4,7 @@ description: Reflections, glow and motion blur with three.js, simpler copies for
 
 # 3D passes and effects
 
-A reflection, a glow or a shadow of your own draws the scene more than once. Each time is a pass. This page is for a game that already runs with [`@ineka/three`](./three) and three.js code of your own. For models and copies, you do not need it.
+A reflection, a glow or a shadow of your own draws the scene more than once. Each time is a pass. Read this page if you write three.js code of your own next to [`@ineka/three`](./three).
 
 ## Name each pass
 
@@ -32,13 +32,13 @@ engine.use(threePlugin({
 }))
 ```
 
-`measure` gives a name to a pass. The [Performance window](./performance#see-what-a-pass-draws) of the editor then shows how long the graphics card works on it, and which models it draws. When nobody measures, it only draws.
+`measure` names a pass. The [Performance window](./performance#see-what-a-pass-draws) of the editor then shows its time on the graphics card and the models it draws.
 
 `onResize` runs before the first frame, then each time the size changes.
 
 ## Give a pass its own copies
 
-The [levels](./three#make-far-copies-simpler) and `cull` follow the camera of the game. The camera of a mirror or of a light sees other copies. Draw such a pass in `withCopies`:
+[Levels](./three#make-far-copies-simpler) and `cull` follow the camera of the game. The camera of a mirror or of a light sees other copies, so draw that pass in `withCopies`:
 
 ```ts
 render: (delta, { renderer, scene, camera, measure, withCopies }) => {
@@ -56,11 +56,11 @@ render: (delta, { renderer, scene, camera, measure, withCopies }) => {
 | `{ simpler: 1 }` | All the copies, one level simpler than in the scene |
 | `{ level: 1 }` | All the copies, with the second level or a simpler one |
 | `{ level: Infinity }` | All the copies, with the simplest level |
-| `inView: true`, with any of them | Only the copies that the camera of the game sees, with the `margin` of `cull` |
+| `inView: true`, with any of them | The copies that the camera of the game sees |
 
 ## Know where things were one frame ago
 
-Motion blur and temporal smoothing need the movement of each pixel. For the copies, `before: true` gives the last frame to the shader:
+Motion blur needs the movement of each pixel. For copies, `before: true` gives the last frame to the shader:
 
 ```ts
 defineInstances(engine, 'creature', {
@@ -77,9 +77,9 @@ attribute float aPhase;
 attribute float aPhaseBefore;
 ```
 
-Each of your attributes gets a second one with `Before` in its name. A copy that was not there in the last frame gets its present values, so it does not move.
+A copy that was not there in the last frame gets its present values.
 
-A mesh without `before` can use the same material, but its shader then has no last frame to read. Test for it, or the mesh is blurred at random:
+If a mesh without `before` uses the same material, test for it, or the mesh is blurred at random:
 
 ```glsl
 bool hasBefore = instanceMatrixBefore[0].w == 0.0; // 1.0 without `before`
@@ -99,11 +99,11 @@ velocity.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
 }
 ```
 
-Objects can share this material, for example as `scene.overrideMaterial`. three.js only reads `uniformsNeedUpdate` on a `ShaderMaterial`: the materials that it provides cannot get a value for each object this way. `getMatrixBefore` does not know the bones and the morph targets, so an animated character moves as one block. Keep the last matrices of the camera yourself.
+Use a `ShaderMaterial` here: three.js reads `uniformsNeedUpdate` on no other material. `getMatrixBefore` does not know bones and morph targets. Keep the last matrices of the camera yourself.
 
 ## Draw fewer pixels on a slow computer
 
-With `adaptive`, the plugin draws fewer pixels while the graphics card is late, and more again when it has time:
+With `adaptive`, the plugin draws fewer pixels while the graphics card is late, and more when it has time:
 
 ```ts
 import { AdaptiveScale, threePlugin } from '@ineka/three'
@@ -117,16 +117,14 @@ engine.use(threePlugin({
 }))
 ```
 
-The canvas keeps its size on the page, and `maxPixelRatio` stays the most. You can see it work: the edges get softer or sharper from one frame to the next. On a sharp screen the change is small. On a screen with a pixel ratio of 1, you notice it in a scene that stands still.
-
-Two options set the limits, as in `new AdaptiveScale({ least: 0.7, framerate: 120 })`:
+The canvas keeps its size on the page. On a screen with a pixel ratio of 1, players can notice the change in a still scene.
 
 | Option | Default | |
 | --- | --- | --- |
 | `least` | `0.6` | The smallest width and height, as a part of the full size. `0.6` draws 36 % of the pixels |
 | `framerate` | `60` | The aim, in frames per second |
 
-If you draw in several passes, scale the scene alone. Keep the canvas, the texts and the frames that you blend with the new one at the full size, and the change is harder to see:
+If you draw in several passes, scale the scene alone and keep the texts at full size:
 
 ```ts
 const resolution = new AdaptiveScale({ least: 0.5 })
@@ -135,16 +133,14 @@ resolution.watch(engine, (scale) => {
 })
 ```
 
-`resolution.scale` is the current scale, for when the window changes. To let the player choose, write to `engine.context.three!.maxPixelRatio` in your menu.
+To let the player choose, write to `engine.context.three!.maxPixelRatio` in your menu.
 
 ::: details How does it decide?
-It looks at windows of 0.7 seconds:
+It looks at windows of 0.7 seconds.
 
-- **Smaller** after two windows in a row where the frames are late and the graphics card is busy. A blast of half a second changes nothing. If your script is what is slow, a smaller picture does not help: it notices this after a second, and goes back.
-- **Larger**, one size at a time. It waits 4 seconds when the time of the card says that there is room. A card with little to do slows itself down and seems busy, so without this sign it tries after 10 seconds. When a try was wrong, it goes back within about a second, and waits longer before the next one, up to two and a half minutes.
-- **Nothing** in the first two seconds, when a game prepares its shaders, and for 0.4 seconds after each change.
+- **Smaller** after two late windows in a row with a busy graphics card. If your script is what is slow, it notices after a second and goes back.
+- **Larger**, one size at a time: after 4 seconds when the card has room, or after 10 seconds when it cannot tell. After a wrong try, it goes back within about a second and waits longer.
+- **Nothing** in the first two seconds, while a game prepares its shaders.
 
-Firefox and Safari do not tell how long the card works. It then uses the time between two frames, and tries more often.
-
-Source: [`adaptive-scale.ts`](https://github.com/ineka-dev/engine/blob/main/packages/three/src/adaptive-scale.ts).
+Firefox and Safari do not tell how long the card works. There, it uses the time between two frames.
 :::

@@ -1,14 +1,10 @@
 # @ineka/scene
 
-Saves and loads nodes, makes copies of them, and switches between the parts of a game, for [Ineka Engine](https://github.com/ineka-dev/engine).
+Levels, saved games and prefabs for [Ineka](https://github.com/ineka-dev/engine).
 
 ```sh
 npm install @ineka/scene
 ```
-
-There is nothing to add to the engine: these are plain functions.
-
-## Example
 
 ```ts
 import { Transform } from '@ineka/engine'

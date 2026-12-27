@@ -4,7 +4,7 @@ description: The Ineka words for what you know from KAPLAY, Phaser, Godot or Uni
 
 # Coming from another engine
 
-This page gives you the Ineka word for what you already use in another engine.
+Find the Ineka word for what you already use.
 
 ## The words
 
@@ -71,11 +71,9 @@ a Tag                            a trait without data: Enemy
 ```
 :::
 
-## Your code moves out of the object
+## Split data and code
 
-In most engines, an enemy is an object that holds its data and its code. Here you split the two. The data goes in a trait, and one function takes care of all the nodes that have it.
-
-An enemy that walks back and forth looks like this:
+In most engines, an enemy is an object with its data and its code. In Ineka, the data goes in a trait, and one function handles every node that has it:
 
 ```ts
 const Patrol = defineTrait({ from: 0, to: 0, speed: 100 }, { name: 'Patrol' })
@@ -91,40 +89,30 @@ const patrolSystem = defineSystem([Transform, Patrol], (engine, delta, id, trans
 })
 ```
 
-Give `Patrol` to a platform and it patrols too. The two do not need a common parent class.
+Give `Patrol` to a platform and it patrols too.
 
 ## Four habits to change
 
-**Read `x[id]`, not `node.x`.** Ineka keeps one array for each field and the node is the index. Take the arrays out at the top of a system, as `patrolSystem` does, and the rest of your code reads well.
-
-**Look for contacts, don't wait for them.** No callback lives on a node. You ask "which bullets started to touch an enemy?" in a `fixed-step` system. All the rules of your game can then sit in one file, in an order that you choose, and a rule can destroy a node without breaking the physics.
-
-**Count in pixels, seconds and radians.** `y` grows downwards, as in KAPLAY, Phaser and Godot. If you come from Unity, a jump is a negative speed. A quarter turn is `Math.PI / 2`, clockwise. A picture and a collider are centered on their node, where KAPLAY starts from the top left.
-
-**Pass the engine around.** Functions take `engine` as their first argument, and Ineka has no global one. Tests can run several games at the same time because of this.
+- **Read `x[id]` where you wrote `node.x`.** Ineka keeps one array per field, and the node is the index.
+- **Ask for contacts.** In a `fixed-step` system, you ask which bullets started to touch an enemy. Nodes have no callbacks.
+- **Count in pixels, seconds and radians.** `y` grows downwards, so a jump is a negative speed. Pictures and colliders are centered on their node.
+- **Pass `engine` to each function.** Ineka has no global engine, so your tests can run several games at once.
 
 ## Coming from Bevy or another ECS
 
-An entity is a node, a component is a trait, and queries and systems keep their names. Expect these differences:
+An entity is a node and a component is a trait. Queries and systems keep their names.
 
-- Nodes have parents and children from the start, and `Transform` follows them.
-- The list of the nodes that have a trait is a sparse set, and the values sit at the index of the node. You can add and remove traits often at a low cost, and iterating is slower than with archetypes. [Nodes, traits and systems](./concepts#systems) compares the three layouts.
-- You read contacts and input with functions. Ineka has no event queue.
-- Changes to a query apply when the current system ends. You have no command buffer to flush.
-
-::: details Which features of an ECS will you miss?
 | You know | Here |
 | --- | --- |
-| `Without<T>`, `Option<&T>` in a query | A query only asks for traits that are there. Test the others with `hasTrait` in the loop |
-| `Changed<T>`, `Added<T>` | No change detection. `engine.get(T).onAdd` and `onRemove` call you when a trait comes or goes |
-| Systems in parallel | One thread. The systems of a phase run in the order of their `before` and `after` |
-| Run conditions, states | `system.enabled = false`, and [scenes](./scenes) that add and remove their systems |
+| `Without<T>`, `Option<&T>` | Test with `hasTrait` in the loop |
+| `Changed<T>` | No change detection |
+| `Added<T>` | `engine.get(T).onAdd` and `onRemove` |
+| Systems in parallel | One thread, ordered by `before` and `after` |
+| Run conditions, states | `system.enabled = false`, and [scenes](./scenes) |
 | Resources | A variable in your scene, or [`engine.context`](./plugins) |
-| Bundles, required components | A function that returns traits, or `autoAdd` in `defineTrait` |
-| Relations | Parent and child only. For the rest, store a `nodeRef()` in a trait |
-| Generational entity IDs everywhere | A node is a plain index, valid until the end of the system. `getNodeRef` gives the version with a generation |
+| Bundles | A function that returns traits, or `autoAdd` in `defineTrait` |
+| Relations | Parent and child. For the rest, a `nodeRef()` in a trait |
+| Generational IDs | `getNodeRef`. A plain `NodeId` is valid until the system ends |
+| Command buffers | None: queries update when the current system ends |
 
-Watch the last line. A stored `NodeId` can point to another node later, and nothing warns you: see [References to nodes](./advanced-traits#references-to-nodes).
-:::
-
-Continue with [your first game](./tutorial).
+Watch the plain `NodeId`: if you store one, it can point to another node later. Store a [reference](./advanced-traits#references-to-nodes).

@@ -1,16 +1,12 @@
 # @ineka/tween
 
-Changes numbers over time, for [Ineka Engine](https://github.com/ineka-dev/engine): positions, sizes, scores.
+Animates numbers in [Ineka](https://github.com/ineka-dev/engine) games: positions, sizes, scores.
 
 ```sh
 npm install @ineka/tween
 ```
 
-There is nothing to add to the engine: the first tween adds a `tween` system to the `step` phase. Tweens follow `engine.pause()` and `engine.time.scale`.
-
-## Example
-
-A door opens, then the key fades and disappears.
+A door opens, then the key shrinks and disappears:
 
 ```ts
 import { destroyNode, Transform } from '@ineka/engine'

@@ -1,7 +1,6 @@
 # @ineka/collision
 
-Collision detection for [Ineka Engine](https://github.com/ineka-dev/engine): which nodes touch, where, and since when.
-It moves nothing by itself. For gravity and bounces, add [`@ineka/physics`](../physics).
+Tells which nodes touch in an [Ineka](https://github.com/ineka-dev/engine) game, what is around a point, and where a wall stops a character. For gravity and bounces, add [`@ineka/physics`](https://www.npmjs.com/package/@ineka/physics).
 
 ```bash
 npm install @ineka/engine @ineka/collision
@@ -55,4 +54,4 @@ engine.run()
 - `queryPoint`, `queryArea`, `raycast`: find nodes
 - `moveAndSlide`: move a character that walls stop
 
-Read the [guide](https://ineka-dev.github.io/engine/guide/collision).
+[Read the guide](https://ineka-dev.github.io/engine/guide/collision)

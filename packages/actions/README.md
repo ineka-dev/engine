@@ -1,6 +1,6 @@
 # @ineka/actions
 
-Named player actions over any input device, for [Ineka](https://github.com/ineka-dev/engine) games. The player can change the controls.
+Named actions for [Ineka](https://github.com/ineka-dev/engine) games, such as "jump", on any input device. The player can change the controls.
 
 ```bash
 npm install @ineka/actions @ineka/keyboard @ineka/gamepad
@@ -29,9 +29,9 @@ engine.addSystem('fixed-step', (engine, delta) => {
 }, { name: 'player' })
 ```
 
-A control is `device:control`. The names are the ones of the device: a `KeyboardEvent.code` for `keyboard`, a button or a direction of a stick for `gamepad`, a button for `pointer`.
+A control is `device:control`: a `KeyboardEvent.code` for `keyboard`, a button or a direction of a stick for `gamepad`, a button for `pointer`.
 
-## Changing the controls
+## Change the controls
 
 ```ts
 const control = await waitForControl(engine)
@@ -46,3 +46,5 @@ if (control && findConflicts(engine, Gameplay, control).length === 0) {
 ## Menus
 
 Define one set for each situation, and turn them on and off with `setActionsEnabled(engine, Gameplay, false)`.
+
+[Read the guide](https://ineka-dev.github.io/engine/guide/input#actions)

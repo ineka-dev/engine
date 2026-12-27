@@ -1,5 +1,6 @@
 import type { NavGroup } from './nav.ts'
 import tailwindcss from '@tailwindcss/vite'
+import { createCssVariablesTheme } from 'shiki'
 import { defineConfigWithTheme } from 'vitepress'
 import { SITE } from './llms/markdown.ts'
 import { API, GUIDES } from './nav.ts'
@@ -11,6 +12,16 @@ import { notesPlugin } from './plugins/notes.ts'
 const THEME = `(function(){var h=document.documentElement;try{var t=localStorage.getItem("ineka-theme");var d=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;h.classList.toggle("dark",d);h.dataset.theme=d?"dark":"light"}catch(e){}})()`
 
 const BASE = new URL(SITE).pathname
+
+// The colors are in theme/style.css. As in fndn/ui, names and operators stay quiet.
+const codeTheme = createCssVariablesTheme({ name: 'fndn', variablePrefix: '--code-', fontStyle: false })
+codeTheme.tokenColors!.push({
+  scope: ['variable.other.constant', 'variable.other.object', 'variable.other.property', 'variable.language', 'keyword.operator', 'punctuation.separator.key-value', 'support.type.primitive', 'entity.name.type', 'string.unquoted.argument.shell', 'string.unquoted.argument.shell constant'],
+  settings: { foreground: 'var(--code-foreground)' },
+}, {
+  scope: ['keyword.operator.new', 'keyword.operator.expression', 'storage.type.function.arrow'],
+  settings: { foreground: 'var(--code-token-keyword)' },
+})
 
 export default defineConfigWithTheme<{ guides: NavGroup[], api: NavGroup[] }>({
   base: BASE,
@@ -31,7 +42,7 @@ export default defineConfigWithTheme<{ guides: NavGroup[], api: NavGroup[] }>({
   },
   buildEnd: ({ outDir }) => writeLlms(outDir),
   markdown: {
-    theme: { light: 'github-light', dark: 'github-dark' },
+    theme: codeTheme,
     config: md => md.use(examplePlugin).use(notesPlugin),
   },
   // The API reference links to files that are not pages.

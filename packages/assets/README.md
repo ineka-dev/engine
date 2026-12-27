@@ -1,6 +1,6 @@
 # @ineka/assets
 
-Loads the files of an [Ineka](https://github.com/ineka-dev/engine) game: once each, under a name, whatever their kind.
+Loads the images, sounds and levels of an [Ineka](https://github.com/ineka-dev/engine) game, by name.
 
 ```bash
 npm install @ineka/assets
@@ -25,7 +25,7 @@ playSound(engine, 'jump')
 const level = getAsset<Level>(engine, 'level')
 ```
 
-JSON and text files need no loader. The other plugins find the assets by name too, in `engine.context.assets`.
+JSON and text files need no loader. The other packages find the assets by name too.
 
 ## Options
 
@@ -39,6 +39,6 @@ JSON and text files need no loader. The other plugins find the assets by name to
 - `group`: the group of these files, for `unloadAssets(engine, group)`. A file that is in two groups stays until both are unloaded.
 - `onProgress(done, total)`: called at the start, then after each file.
 
-When files fail, the others are loaded anyway, then the promise fails with an `AssetLoadError`. Its `failures` have the name, the URLs and the reason of each. Call `loadAssets` again to try them again.
+When files fail, the others load, then the promise fails with an `AssetLoadError`. Its `failures` have the name, the URLs and the reason of each. Call `loadAssets` again to retry.
 
-The [guide](https://ineka-dev.github.io/engine/guide/assets) has more: levels, errors and your own loaders.
+[Read the guide](https://ineka-dev.github.io/engine/guide/assets)

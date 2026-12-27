@@ -22,7 +22,7 @@ engine.use(editorPlugin())
 - **Performance**: the time of the graphics card and of each system, what each pass draws, and what happened in the longest frames.
 - **Time**: pause, one step, slow motion.
 
-Add the things you do again and again as commands:
+Add your own commands:
 
 ```ts
 import { addCommand } from '@ineka/editor'

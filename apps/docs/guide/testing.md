@@ -4,9 +4,9 @@ description: "Play a game from a test: hold keys, advance steps, read values, wa
 
 # Testing
 
-You change the speed of the player, and three levels later a door no longer opens. A test finds this before your players do. `@ineka/test` plays your game without a browser: one minute of a small game takes less than a second, with the same result each time.
+`@ineka/test` plays your game without a browser. One minute of a small game takes less than a second, with the same result each time.
 
-<Example name="collision" region="player" keys="The arrows move the square" try="set 0.3 to 1, and the mud no longer slows you down" touch="ArrowLeft ArrowRight ArrowUp ArrowDown" />
+<Example name="collision" region="player" keys="Arrows move the square" try="set 0.3 to 1, and the mud no longer slows you down" touch="ArrowLeft ArrowRight ArrowUp ArrowDown" />
 
 ```bash
 npm install -D @ineka/test vitest
@@ -31,7 +31,7 @@ it('takes the coin in the corner', async () => {
 Run it with `npx vitest`.
 
 ::: tip Does TypeScript not find `Disposable`?
-`using` cleans up the game at the end of the test. The template of Vite does not include its types, and only checks `src`. In `tsconfig.json`, add `"ESNext.Disposable"` to `lib`, and the folder of your tests to `include`.
+`using` cleans up the game at the end of the test. In `tsconfig.json`, add `"ESNext.Disposable"` to `lib`, and the folder of your tests to `include`.
 :::
 
 ## Split the setup
@@ -56,22 +56,18 @@ await setup(engine)
 engine.run()
 ```
 
-Your nodes keep their `Shape`, `Sprite` and `Text`. Without the renderer they are data that nobody draws.
-
 If the game fetches its levels, tell where the files are. `fetch('/level-1.json')` then reads `public/level-1.json`:
 
 ```ts
 using game = await createTestGame(setup, { files: 'public' })
 ```
 
-::: details What is different from the real game
-`createTestGame` makes a real `Engine`, with your phases, plugins, collisions and physics. Three things change:
+::: details What is different from the real game?
+- **No renderer**, so no `engine.context.view`. Give your colliders their size in numbers, and not from a picture.
+- **No clock.** Each step is a frame of exactly 1/60 s, so `fixed-step` and `step` both run once.
+- **No player.** `hold` and `press` write to the input devices, as the events of the browser do.
 
-- **No renderer**, so no `engine.context.view` and nothing in the `render` phase. Code that reads the size of a picture has nothing to read: give your colliders their size in numbers.
-- **No clock.** `requestAnimationFrame` never runs. Each step is a frame of exactly 1/60 s, so `fixed-step` and `step` both run once.
-- **No player.** `hold` and `press` write to the input devices, as the events of the browser do. Your systems see `isPressed` once, as usual.
-
-Between two steps, `advance` lets promises and events go on, and waits for a scene that loads. `game.step(3600)` does not wait between the steps, and is faster.
+Between two steps, `advance` lets promises go on and waits for a scene that loads. `game.step(3600)` does not, and is faster.
 :::
 
 ## Play
@@ -84,11 +80,9 @@ Between two steps, `advance` lets promises and events go on, and waits for a sce
 | `await game.restart()` | Starts the current [scene](./scenes) again |
 | `await game.run('win')` | Runs one of [your commands](./editor#your-own-commands) |
 
-`advance` and `until` take these options:
-
-| Option | |
+| Option of `advance` and `until` | |
 | --- | --- |
-| `hold: ['gameplay.move.right']` | What to hold all along: an [action](./input), or a control such as `keyboard:ArrowRight` |
+| `hold: ['gameplay.move.right']` | What to hold all along: an [action](./input#actions), or a control such as `keyboard:ArrowRight` |
 | `press: ['gameplay.jump']` | What to press on the first step and release on the next one |
 | `watch: ['Player.Transform.y']` | Values to follow |
 
@@ -96,13 +90,13 @@ Between two steps, `advance` lets promises and events go on, and waits for a sce
 
 ### Write a condition
 
-A condition is a function, or a short text such as:
+A condition is a short text:
 
 - `Player.Transform.x > 100`
 - `count(Brick) == 0 && scene == "level"`
 - `!Player.isGrounded`
 
-A text finds your typing mistakes: `count(Brik) == 0` fails with `did you mean Brick?`. It has no `||` and no arithmetic. For these, give a function:
+A typing mistake fails with a hint: `did you mean Brick?`. For `||` or arithmetic, give a function:
 
 ```ts
 const { x } = game.engine.get(Transform).data
@@ -133,7 +127,7 @@ const report = await game.advance({
 // }
 ```
 
-It also has `created` and `destroyed`, which count the nodes by their `Name`, `scene` when the scene has changed, and `errors`. Use `min` and `max` to check the height of a jump.
+It also has `created` and `destroyed`, which count the nodes by their `Name`, `scene` when the scene has changed, and `errors`.
 
 ## Read and write values
 
@@ -154,9 +148,9 @@ game.find('Player') // The number of the node, for the functions of the engine
 | `#12`, `Ball#12` | One node, by its number |
 | `"Big boss"` | A name with spaces |
 
-You can leave out the trait when it is the one that finds the node: `Door.isOpen` is `Door.Door.isOpen`. Booleans are `true` and `false` here, and `0` and `1` in the arrays.
+You can leave out the trait when it finds the node: `Door.isOpen` is `Door.Door.isOpen`. Booleans are `true` and `false` here.
 
-Use `set` to put the player where the test begins, in place of playing up to that point:
+Use `set` to put the player where the test begins:
 
 ```ts
 it('walks slowly in the mud', async () => {
@@ -170,28 +164,22 @@ it('walks slowly in the mud', async () => {
 ## Get the same result each time
 
 - `Math.random` starts from a `seed`, which is `1`. Try other games with `createTestGame(setup, { seed: 2 })`.
-- Game time moves by exact steps, whatever the speed of your computer. Timers of the browser do not follow it: use [`wait`](./tween#animate-something-else) and not `setTimeout`.
-- A system that throws makes the test fail. `throwErrors: false` logs the error and goes on, as a real game does.
-- `using` destroys the game at the end of the test. If your tools do not know this keyword, call `game.destroy()`.
+- Timers of the browser do not follow game time. Use [`wait`](./tween#animate-something-else) in place of `setTimeout`.
+- A system that throws makes the test fail. `throwErrors: false` logs the error and goes on.
+- `using` destroys the game at the end of the test. Without this keyword, call `game.destroy()`.
 
-::: details How far can you trust "the same result"?
-The same code, seed and steps give the same numbers, down to the last digit. The result can still change in these cases:
-
-- **You add a system that calls `Math.random`.** Each call moves the generator forward, so everything after it changes. Check a rule, such as "the ball stays in the room", and not the position after 500 steps.
-- **You read `Date.now()` or `performance.now()`.** They follow your computer. Add up `delta` in a trait.
+::: details When can the result still change?
+- **You add a system that calls `Math.random`.** Everything after it changes. Check a rule, such as "the ball stays in the room", and not the position after 500 steps.
+- **You read `Date.now()` or `performance.now()`.** Add up `delta` in a trait.
 - **Another browser runs the test.** JavaScript does not fix the last digit of `Math.sin` and `Math.cos`.
 
 `Math.random` is replaced for the whole process until `game.destroy()`: do not play two games at the same time in one file.
-:::
-
-::: tip What to test first
-Test the rules that you break without seeing it: the last coin opens the door, the player cannot leave the screen, the level can be won.
 :::
 
 `game.findProblems()` lists silent mistakes, such as a `Velocity` in a game without the physics plugin. Expect an empty list in one test.
 
 ## Drive a game in a page
 
-`drive(engine)` gives the same methods for a game that already runs in a browser, for example from Playwright. The first step takes the game off the clock, and `release()` gives it back.
+`drive(engine)` gives the same methods for a game that runs in a browser, for example from Playwright. The first step takes the game off the clock, and `release()` gives it back.
 
-Coding agents play your game with the same steps and the same addresses: see [AI agents](./agents).
+[AI agents](./agents) play your game with the same steps and the same addresses.

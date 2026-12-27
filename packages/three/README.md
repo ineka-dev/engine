@@ -3,12 +3,11 @@
 Draws the nodes of an [Ineka](https://github.com/ineka-dev/engine) game in 3D with [three.js](https://threejs.org).
 
 ```bash
-npm install @ineka/engine @ineka/three @ineka/editor three
+npm install @ineka/engine @ineka/three three
 npm install --save-dev @types/three
 ```
 
 ```ts
-import { editorPlugin } from '@ineka/editor'
 import { addChild, createNode, Engine, Transform } from '@ineka/engine'
 import { Model, threePlugin, Transform3D } from '@ineka/three'
 import * as THREE from 'three'
@@ -17,20 +16,19 @@ const renderer = new THREE.WebGLRenderer({ antialias: true })
 document.body.appendChild(renderer.domElement)
 
 const scene = new THREE.Scene()
-scene.add(new THREE.HemisphereLight('#ffffff', '#444455', 3))
+scene.add(new THREE.HemisphereLight('#ffffff', '#b9bcc3', 3))
 const camera = new THREE.PerspectiveCamera(40, 1, 1, 500)
 camera.position.set(0, 30, 20)
 camera.lookAt(0, 0, 0)
 
 const engine = new Engine()
 engine.use(threePlugin({ renderer, scene, camera, fitTo: window }))
-engine.use(editorPlugin()) // F2 opens it. A release does not contain it.
 
 function createBox(width: number, height: number, depth: number, color: string): THREE.Mesh {
   return new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), new THREE.MeshLambertMaterial({ color }))
 }
-const tank = createNode(engine, [Transform({ x: 4, rotation: 0.5 }), Model({ object: createBox(5, 1.5, 3, '#7780a3') })])
-const turret = createNode(engine, [Transform({ rotation: 0.6 }), Transform3D({ height: 1.2 }), Model({ object: createBox(3, 0.8, 1, '#ff6f61') })])
+const tank = createNode(engine, [Transform({ x: 4, rotation: 0.5 }), Model({ object: createBox(5, 1.5, 3, '#2b90ff') })])
+const turret = createNode(engine, [Transform({ rotation: 0.6 }), Transform3D({ height: 1.2 }), Model({ object: createBox(3, 0.8, 1, '#e9525c') })])
 addChild(engine, tank, turret)
 
 engine.run()

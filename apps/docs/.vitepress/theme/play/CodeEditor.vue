@@ -21,14 +21,13 @@ let view: EditorView | undefined
 
 // The colors of the code in the guides.
 const colors = HighlightStyle.define([
-  { tag: [t.keyword, t.operator, t.modifier, t.definitionKeyword], color: 'var(--code-keyword)' },
-  { tag: [t.string, t.special(t.string)], color: 'var(--code-string)' },
-  { tag: [t.number, t.bool, t.null], color: 'var(--code-number)' },
-  { tag: [t.function(t.variableName), t.function(t.propertyName), t.typeName, t.className], color: 'var(--code-function)' },
-  { tag: [t.comment], color: 'var(--code-comment)' },
+  { tag: [t.keyword, t.modifier, t.definitionKeyword], color: 'var(--code-token-keyword)' },
+  { tag: [t.string, t.special(t.string), t.number, t.bool, t.null], color: 'var(--code-token-string)' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.typeName, t.className], color: 'var(--code-token-function)' },
+  { tag: [t.comment], color: 'var(--code-token-comment)' },
 ])
 const theme = EditorView.theme({
-  '&': { height: '100%', fontSize: '13px', backgroundColor: 'transparent', color: 'var(--fndn-ink)' },
+  '&': { height: '100%', fontSize: '13px', backgroundColor: 'transparent', color: 'var(--code-foreground)' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'var(--font-mono, monospace)', lineHeight: '1.65', overscrollBehavior: 'contain' },
   '.cm-content': { padding: '0.75rem 0', caretColor: 'var(--fndn-ink)' },
@@ -85,8 +84,6 @@ watch(code, (value) => {
 </template>
 
 <style>
-:root { --code-keyword: #d73a49; --code-string: #032f62; --code-number: #005cc5; --code-function: #6f42c1; --code-comment: #6a737d; }
-html.dark { --code-keyword: #f97583; --code-string: #9ecbff; --code-number: #79b8ff; --code-function: #b392f0; --code-comment: #7d8791; }
 html.is-scrubbing, html.is-scrubbing * { cursor: ew-resize !important; user-select: none !important; }
 html.is-scrubbing iframe { pointer-events: none; }
 </style>

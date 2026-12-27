@@ -93,19 +93,19 @@ export function setup(engine: Engine): void {
   createNode(engine, [
     Player(),
     Transform({ x: 60, y: 200 }),
-    Shape({ width: 24, height: 34, cornerRadius: 6, color: '#f3f0e8' }),
+    Shape({ width: 24, height: 34, cornerRadius: 6, color: '#2b90ff' }),
     Collider({ width: 24, height: 34 }),
   ])
 
   // The ground, and a wall at each side of the view.
   for (const [x, y, width, height] of [[320, 340, 640, 40], [-10, 180, 20, 360], [650, 180, 20, 360]])
-    createNode(engine, [Transform({ x, y }), Shape({ width, height, color: '#454c68' }), Collider({ width, height })])
+    createNode(engine, [Transform({ x, y }), Shape({ width, height, color: '#7d808640' }), Collider({ width, height })])
 
   for (const [x, y] of [[180, 250], [330, 180], [500, 230], [480, 110]]) {
     createNode(engine, [
       OneWay(),
       Transform({ x, y }),
-      Shape({ width: 110, height: 12, cornerRadius: 6, color: '#454c68' }),
+      Shape({ width: 110, height: 12, cornerRadius: 6, color: '#7d808640' }),
       Collider({ width: 110, height: 12 }),
     ])
   }
@@ -114,7 +114,7 @@ export function setup(engine: Engine): void {
     createNode(engine, [
       Enemy(),
       Transform({ x, y: 307 }),
-      Shape({ width: 28, height: 26, cornerRadius: 8, color: '#ff6f61' }),
+      Shape({ width: 28, height: 26, cornerRadius: 8, color: '#e9525c' }),
       // A sensor: the player goes through it, and the rule above decides who wins.
       Collider({ width: 28, height: 26, isSensor: true }),
     ])

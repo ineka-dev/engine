@@ -140,6 +140,9 @@ importers:
       pixi.js:
         specifier: ^8.1.1
         version: 8.19.0
+      shiki:
+        specifier: ^2.5.0
+        version: 2.5.0
       sucrase:
         specifier: ^3.35.1
         version: 3.35.1
