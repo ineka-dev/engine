@@ -28,8 +28,16 @@ export class Grid {
   private _cellY!: Int32Array
   /** The size of the cells of the first grid. */
   private readonly _cellSize: number
-  /** How many shapes each grid holds. */
-  private readonly _counts = new Int32Array(MAX_LEVEL + 1)
+  /** The shapes of each grid, and where each shape is in that list. */
+  private readonly _members: NodeId[][] = Array.from({ length: MAX_LEVEL + 1 }, () => [])
+  private _member!: Int32Array
+
+  /** The line of the current search, and how far a box around it reaches to its sides, times its length. */
+  private _fromX: number = 0
+  private _fromY: number = 0
+  private _lineX: number = 0
+  private _lineY: number = 0
+  private _lineReach: number = 0
 
   constructor(private readonly _shapes: Shapes) {
     this._cellSize = CELL_SIZE * _shapes.unitsPerMeter
@@ -47,8 +55,10 @@ export class Grid {
     this._previous = new Int32Array(capacity)
     this._cellX = new Int32Array(capacity)
     this._cellY = new Int32Array(capacity)
+    this._member = new Int32Array(capacity)
     this._heads = new Int32Array(2 ** Math.ceil(Math.log2(capacity * 2))).fill(NO_NODE)
-    this._counts.fill(0)
+    for (const members of this._members)
+      members.length = 0
     for (let id = 0; id < (levels?.length ?? 0); id++) {
       if (levels[id] !== OUTSIDE)
         this.update(id)
@@ -77,7 +87,7 @@ export class Grid {
     this._level[id] = level
     this._cellX[id] = cellX
     this._cellY[id] = cellY
-    this._counts[level]++
+    this._member[id] = this._members[level].push(id) - 1
     const bucket = this._bucket(level, cellX, cellY)
     const head = this._heads[bucket]
     this._next[id] = head
@@ -105,7 +115,13 @@ export class Grid {
     if (next !== NO_NODE)
       this._previous[next] = previous
     this._level[id] = OUTSIDE
-    this._counts[level]--
+    // The last one takes its place in the list.
+    const members = this._members[level]
+    const last = members.pop()!
+    if (last !== id) {
+      members[this._member[id]] = last
+      this._member[last] = this._member[id]
+    }
   }
 
   /**
@@ -123,10 +139,15 @@ export class Grid {
     const top = Math.min(fromY, toY) - halfHeight
     const bottom = Math.max(fromY, toY) + halfHeight
     const slope = toX === fromX ? 0 : (toY - fromY) / (toX - fromX)
+    this._fromX = fromX
+    this._fromY = fromY
+    this._lineX = toX - fromX
+    this._lineY = toY - fromY
+    this._lineReach = halfWidth * Math.abs(this._lineY) + halfHeight * Math.abs(this._lineX)
 
     for (let level = 0; level <= MAX_LEVEL; level++) {
-      const count = this._counts[level]
-      if (count === 0)
+      const members = this._members[level]
+      if (members.length === 0)
         continue
       const size = this._cellSize * 2 ** level
       const reach = size / 2
@@ -134,8 +155,10 @@ export class Grid {
       const lastX = Math.floor((right + reach) / size)
       const firstY = Math.floor((top - reach) / size)
       const lastY = Math.floor((bottom + reach) / size)
-      if ((lastX - firstX + 1) * (lastY - firstY + 1) > count * 2 + 16) {
-        this._scan(level, left, right, top, bottom)
+      // Looks at every shape of the grid, when there are fewer of them than cells to visit.
+      if ((lastX - firstX + 1) * (lastY - firstY + 1) > members.length) {
+        for (let i = 0; i < members.length; i++)
+          this._keep(members[i], left, right, top, bottom)
         continue
       }
 
@@ -167,17 +190,17 @@ export class Grid {
     }
   }
 
-  /** Looks at every shape of a grid, when there are fewer of them than cells to visit. */
-  private _scan(level: number, left: number, right: number, top: number, bottom: number): void {
-    for (let id = 0; id < this._level.length; id++) {
-      if (this._level[id] === level)
-        this._keep(id, left, right, top, bottom)
-    }
-  }
-
   private _keep(id: NodeId, left: number, right: number, top: number, bottom: number): void {
     const { x, y, boundsX, boundsY } = this._shapes
-    if (x[id] - boundsX[id] <= right && x[id] + boundsX[id] >= left && y[id] - boundsY[id] <= bottom && y[id] + boundsY[id] >= top)
+    if (x[id] - boundsX[id] > right || x[id] + boundsX[id] < left || y[id] - boundsY[id] > bottom || y[id] + boundsY[id] < top)
+      return
+    // On a diagonal, most of the shapes between the two ends are away from the line.
+    if (this._lineX === 0 || this._lineY === 0) {
+      this.found.push(id)
+      return
+    }
+    const away = Math.abs((x[id] - this._fromX) * this._lineY - (y[id] - this._fromY) * this._lineX)
+    if (away <= this._lineReach + boundsX[id] * Math.abs(this._lineY) + boundsY[id] * Math.abs(this._lineX))
       this.found.push(id)
   }
 

@@ -138,6 +138,20 @@ it('finds every shape near a line, whatever their sizes', () => {
   }
 })
 
+it('leaves out what is far from a diagonal line, whatever the size of the graph', () => {
+  for (const initialCapacity of [100, 5000]) {
+    const engine = new Engine({ initialCapacity })
+    const shapes = new Shapes(engine)
+    const grid = new Grid(shapes)
+    for (let id = 0; id < 100; id++) {
+      shapes.set(id, id % 10 * 100, Math.floor(id / 10) * 100, 10, 10, 0, 0)
+      grid.update(id)
+    }
+    grid.search(0, 0, 900, 900, 5, 5)
+    expect([...grid.found].sort((a, b) => a - b)).toEqual([0, 11, 22, 33, 44, 55, 66, 77, 88, 99])
+  }
+})
+
 it('survives places that are not numbers', () => {
   const engine = new Engine({ initialCapacity: 10 })
   const shapes = new Shapes(engine)

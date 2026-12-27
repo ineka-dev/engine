@@ -31,7 +31,6 @@ export class Shapes {
 
   /** What each shape was computed from. */
   private _inputs!: Float64Array
-  private readonly _next = new Float64Array(INPUTS)
   private readonly _chain: NodeId[] = []
   private readonly _transform: TraitInstance<typeof Transform.schema>
   private readonly _collider: TraitInstance<typeof Collider.schema>
@@ -124,45 +123,42 @@ export class Shapes {
 
   private _update(nodeId: NodeId, worldX: number, worldY: number, rotation: number, scaleX: number, scaleY: number): boolean {
     const { width, height, radius, offsetX, offsetY, layer, mask, isSensor } = this._collider.data
-    const next = this._next
-    next[0] = worldX
-    next[1] = worldY
-    next[2] = rotation
-    next[3] = scaleX
-    next[4] = scaleY
-    next[5] = width[nodeId]
-    next[6] = height[nodeId]
-    next[7] = radius[nodeId]
-    next[8] = offsetX[nodeId]
-    next[9] = offsetY[nodeId]
-    next[10] = layer[nodeId]
-    next[11] = mask[nodeId]
-    next[12] = isSensor[nodeId]
-
     const inputs = this._inputs
     const start = nodeId * INPUTS
-    let isSame = true
-    for (let i = 0; i < INPUTS; i++) {
-      if (inputs[start + i] !== next[i]) {
-        inputs[start + i] = next[i]
-        isSame = false
-      }
-    }
-    if (isSame)
+    // Written out, because every shape of the world comes here at each step, also those that never move.
+    if (inputs[start] === worldX && inputs[start + 1] === worldY && inputs[start + 2] === rotation
+      && inputs[start + 3] === scaleX && inputs[start + 4] === scaleY
+      && inputs[start + 5] === width[nodeId] && inputs[start + 6] === height[nodeId] && inputs[start + 7] === radius[nodeId]
+      && inputs[start + 8] === offsetX[nodeId] && inputs[start + 9] === offsetY[nodeId]
+      && inputs[start + 10] === layer[nodeId] && inputs[start + 11] === mask[nodeId] && inputs[start + 12] === isSensor[nodeId]) {
       return false
+    }
+    inputs[start] = worldX
+    inputs[start + 1] = worldY
+    inputs[start + 2] = rotation
+    inputs[start + 3] = scaleX
+    inputs[start + 4] = scaleY
+    inputs[start + 5] = width[nodeId]
+    inputs[start + 6] = height[nodeId]
+    inputs[start + 7] = radius[nodeId]
+    inputs[start + 8] = offsetX[nodeId]
+    inputs[start + 9] = offsetY[nodeId]
+    inputs[start + 10] = layer[nodeId]
+    inputs[start + 11] = mask[nodeId]
+    inputs[start + 12] = isSensor[nodeId]
 
-    const x = next[8] * scaleX
-    const y = next[9] * scaleY
+    const x = offsetX[nodeId] * scaleX
+    const y = offsetY[nodeId] * scaleY
     const cos = Math.cos(rotation)
     const sin = Math.sin(rotation)
     this.set(
       nodeId,
       worldX + x * cos - y * sin,
       worldY + x * sin + y * cos,
-      Math.abs(next[5] * scaleX) / 2,
-      Math.abs(next[6] * scaleY) / 2,
+      Math.abs(width[nodeId] * scaleX) / 2,
+      Math.abs(height[nodeId] * scaleY) / 2,
       // An ellipse is not supported: the circle around it is.
-      next[7] > 0 ? next[7] * Math.max(Math.abs(scaleX), Math.abs(scaleY)) : 0,
+      radius[nodeId] > 0 ? radius[nodeId] * Math.max(Math.abs(scaleX), Math.abs(scaleY)) : 0,
       rotation,
     )
     return true
