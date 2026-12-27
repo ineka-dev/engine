@@ -2,7 +2,8 @@ import type { Engine, NodeId } from '@ineka/engine'
 import type { CollisionWorld } from './CollisionWorld'
 import { Collider } from './Collider'
 import { getWorld } from './contacts'
-import { collide, createManifold } from './narrow'
+import { createManifold } from './manifold'
+import { collide } from './narrow'
 
 /** What a search can find. */
 export interface FindOptions {

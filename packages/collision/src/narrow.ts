@@ -1,4 +1,6 @@
+import type { Hit, Manifold, Touched } from './manifold'
 import type { Shapes } from './Shapes'
+import { collideBoxOutline, collideCircleOutline, sweepBoxOutline, sweepCircleOutline } from './narrow-outline'
 
 /** The small distances that decide what touches, in the unit of the game. */
 export interface Depths {
@@ -29,46 +31,17 @@ export function createDepths(unitsPerMeter: number): Depths {
   return { rest: 0.05 * scale, min: 0.001 * scale, corner: 0.08 * scale, hit: 0.1 * scale, margin: 0.1 * scale, side: 0.01 * scale }
 }
 
-/** A place where two shapes touch. */
-export interface ManifoldPoint {
-  x: number
-  y: number
-  /** Negative when it does not touch yet. */
-  depth: number
-  /** Which corner it is, to recognize it in the next step. */
-  id: number
-}
-
-/** How two shapes touch. */
-export interface Manifold {
-  /** The direction that moves the first shape out of the second one. */
-  normalX: number
-  normalY: number
-  depth: number
-  pointCount: number
-  readonly points: readonly [ManifoldPoint, ManifoldPoint]
-}
-
-/** Where a moving shape hits another one. */
-export interface Hit {
-  /** When, from 0 to 1. */
-  time: number
-  normalX: number
-  normalY: number
-}
-
-export function createManifold(): Manifold {
-  return {
-    normalX: 0,
-    normalY: 0,
-    depth: 0,
-    pointCount: 0,
-    points: [{ x: 0, y: 0, depth: 0, id: 0 }, { x: 0, y: 0, depth: 0, id: 0 }],
-  }
-}
-
 /** Tells whether two shapes touch, and how in `out`. */
 export function collide(shapes: Shapes, a: number, b: number, out: Manifold): boolean {
+  const { radius } = shapes
+  if (radius[a] < 0 || radius[b] < 0) {
+    // Outlines are for what stands still: they do not touch each other.
+    if (radius[a] < 0 && radius[b] < 0)
+      return false
+    const [outline, other, sign] = radius[a] < 0 ? [shapes.outlines[a]!, b, -1] : [shapes.outlines[b]!, a, 1]
+    return radius[other] > 0 ? collideCircleOutline(shapes, other, outline, sign, out) : collideBoxOutline(shapes, other, outline, sign, out)
+  }
+  out.otherCount = 0
   if (shapes.radius[a] > 0)
     return shapes.radius[b] > 0 ? collideCircles(shapes, a, b, out) : collideCircleBox(shapes, a, b, 1, out)
   if (shapes.radius[b] > 0)
@@ -86,8 +59,24 @@ export function collide(shapes: Shapes, a: number, b: number, out: Manifold): bo
  * @param b The shape that does not move.
  * @param depth How deep it goes before that counts as a hit.
  * @param out The result.
+ * @param touched For an outline: the sides that are already touched. They only count for a movement that goes
+ * against them by more than `least`.
+ * @param least See `touched`.
  */
-export function sweep(shapes: Shapes, a: number, dx: number, dy: number, b: number, depth: number, out: Hit): boolean {
+export function sweep(shapes: Shapes, a: number, dx: number, dy: number, b: number, depth: number, out: Hit, touched: Touched | null = null, least: number = 0): boolean {
+  const { radius } = shapes
+  if (radius[a] < 0 || radius[b] < 0) {
+    if (radius[a] < 0 && radius[b] < 0)
+      return false
+    if (radius[b] < 0)
+      return (radius[a] > 0 ? sweepCircleOutline : sweepBoxOutline)(shapes, a, dx, dy, shapes.outlines[b]!, depth, touched, least, out)
+    // Seen from the outline, it is the other one that moves.
+    if (!(radius[b] > 0 ? sweepCircleOutline : sweepBoxOutline)(shapes, b, -dx, -dy, shapes.outlines[a]!, depth, touched, least, out))
+      return false
+    out.normalX = -out.normalX
+    out.normalY = -out.normalY
+    return true
+  }
   if (shapes.radius[a] > 0)
     return shapes.radius[b] > 0 ? sweepCircles(shapes, a, dx, dy, b, depth, out) : sweepCircleBox(shapes, a, dx, dy, b, depth, 1, out)
   // Seen from the box, it is the circle that moves the other way.

@@ -1,10 +1,11 @@
 import type { Engine, NodeId, TraitInstance } from '@ineka/engine'
-import type { Hit } from './narrow'
+import type { Hit } from './manifold'
 import { getTransformParent, NO_NODE, Transform } from '@ineka/engine'
 import { Collider } from './Collider'
 import { ContactPair } from './ContactPair'
 import { Grid } from './Grid'
-import { collide, createManifold, sweep } from './narrow'
+import { createManifold } from './manifold'
+import { collide, sweep } from './narrow'
 import { Shapes } from './Shapes'
 
 /**
@@ -131,8 +132,8 @@ export class CollisionWorld {
   }
 
   /** Whether a shape that moves hits another one that does not. The details are in `hit`. */
-  public sweep(index: number, dx: number, dy: number, other: NodeId, depth: number = this.shapes.depths.hit): boolean {
-    return sweep(this.shapes, index, dx, dy, other, depth, this.hit)
+  public sweep(index: number, dx: number, dy: number, other: NodeId, depth: number = this.shapes.depths.hit, touched: ContactPair | null = null, least: number = 0): boolean {
+    return sweep(this.shapes, index, dx, dy, other, depth, this.hit, touched, least)
   }
 
   /** Reads where a node is now, when a system has just moved it. */

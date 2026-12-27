@@ -1,7 +1,8 @@
+import type { Outline } from './outline'
 import { defineTrait, i32, Transform } from '@ineka/engine'
 
 /**
- * The shape of a node, centered on it: a box (`width` and `height`), or a circle (`radius`).
+ * The shape of a node, centered on it: a box (`width` and `height`), a circle (`radius`), or an `outline`.
  * It follows the world transform of the node: position, rotation and scale, parents included.
  *
  * `layer` says what the node is, and `mask` what it can touch, as bits. Two nodes touch only when
@@ -13,6 +14,7 @@ import { defineTrait, i32, Transform } from '@ineka/engine'
  * ```ts
  * Collider({ width: 60, height: 20 })
  * Collider({ radius: 8 })
+ * Collider({ outline: [{ x: -40, y: 20 }, { x: 0, y: -20 }, { x: 40, y: 20 }] })
  *
  * const PLAYER = 1 << 1
  * const ENEMY = 1 << 2
@@ -25,6 +27,14 @@ export const Collider = defineTrait({
   height: 0,
   /** Makes it a circle when it is more than 0. `width` and `height` are then ignored. */
   radius: 0,
+  /**
+   * The corners of a rock, a cave or a wall, from the node. `width`, `height` and `radius` are then ignored.
+   * It can bend inwards, and with several loops, one that is inside of another one is a hole.
+   *
+   * It is for what stands still or moves by itself: two outlines do not touch each other. To change it,
+   * give a new array.
+   */
+  outline: null as Outline | null,
   /** Where the center of the shape is, from the node. */
   offsetX: 0,
   offsetY: 0,

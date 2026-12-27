@@ -26,7 +26,7 @@ The plugin expects a game in pixels, with about 100 pixels in a meter. If 1 is o
 
 ## Give a node a shape
 
-Add a `Collider`: a box or a circle, centered on the node.
+Add a `Collider`: a box or a circle, centered on the node, or an [outline](#follow-a-rock-or-a-cave).
 
 ```ts
 import { Collider } from '@ineka/collision'
@@ -39,6 +39,38 @@ The shape follows the position, the rotation and the scale of the node, and the 
 
 ::: tip See the shapes
 Open the [editor](./editor) and turn on the `Colliders` layer. It draws each shape over the game, so you see at once when one is too big.
+:::
+
+## Follow a rock or a cave
+
+A box around a rock stops the player in the air next to it. Give the corners of the rock instead, from the node and in order:
+
+```ts
+createNode(engine, [
+  Transform({ x: 300, y: 200 }),
+  Collider({ outline: [{ x: -50, y: 20 }, { x: -20, y: -25 }, { x: 10, y: -10 }, { x: 45, y: 20 }] }),
+])
+```
+
+The line closes by itself, its inside is solid, and it can bend inwards. For a hole, give several loops: one that is inside of another one is a hole. This is a wall around a room:
+
+```ts
+Collider({ outline: [outerWall, innerWall] })
+```
+
+Characters, bodies, rays and searches all see the outline. Two things to know:
+
+- **It is for scenery.** Two outlines do not touch each other. A `Body` with an outline can be `static` or `kinematic`. What falls and rolls needs a box or a circle.
+- **To change it, give a new array.** The engine does not notice a point that you move in the old one.
+
+Use one node per rock rather than one for the whole level. The engine then only looks at the ones that are close.
+
+::: details How the engine uses an outline
+It cuts the outline in convex pieces, once per array: nodes that share the same array share the result. A circle is compared with the edges and the corners, and a box with the pieces. The cuts between two pieces are inside of the rock, so nothing can catch on them.
+
+When a crate stands in the corner of a room, it touches the floor and the wall of the same outline. This is one contact for your systems, with the deeper side in `normalX` and `normalY`. Physics uses both sides.
+
+Measured on a map with 120 rocks and wrecks and 2400 edges, on a desktop computer: 4 µs for a `moveAndSlide`, and 4 µs for a ray of 12 meters.
 :::
 
 ## React to a contact

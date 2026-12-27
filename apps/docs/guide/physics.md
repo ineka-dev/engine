@@ -175,7 +175,7 @@ A pile at rest costs as much as a pile that falls. When crates have landed for g
 - Thin walls stop a `dynamic` body at any speed. Three things can still pass through: a body that turns fast, a sensor, and a `kinematic` node that moves more than its size in one step.
 - Stacks of about ten boxes stand still. In our tests, a stack of 15 stood for 30 seconds and a stack of 20 fell.
 - Each body has one `Collider`. A shape on a child node blocks the others, but does not push its parent.
-- Shapes are boxes and circles. There are no joints, polygons or soft bodies.
+- Bodies are boxes and circles. They can hit an [outline](./collision#follow-a-rock-or-a-cave), such as a cave. There are no joints or soft bodies.
 
 To see where nodes go, turn on the `Velocities` layer in the [editor](./editor).
 

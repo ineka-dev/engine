@@ -1,7 +1,8 @@
 import { Engine } from '@ineka/engine'
 import { expect, it } from 'vitest'
 import { Grid } from '../src/Grid'
-import { collide, createManifold, sweep } from '../src/narrow'
+import { createManifold } from '../src/manifold'
+import { collide, sweep } from '../src/narrow'
 import { Shapes } from '../src/Shapes'
 
 /** The same numbers at each run. */

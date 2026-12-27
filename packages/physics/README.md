@@ -47,6 +47,6 @@ engine.run()
 | `damping` | `0` | How fast it slows down by itself |
 | `lockRotation` | `false` | Never turns |
 
-`applyImpulse` and `applyForce` push a body. Joints, polygons, soft bodies and 3D are not supported.
+`applyImpulse` and `applyForce` push a body. Bodies are boxes and circles, and they can hit an `outline`. Joints, soft bodies and 3D are not supported.
 
 Read the [guide](https://ineka-dev.github.io/engine/guide/physics).

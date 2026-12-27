@@ -55,7 +55,7 @@ The cost is a longer `main.ts`: you install and plug in each part yourself.
 | 2D games in a browser, and [3D ones](./three) that play on flat ground | 3D games with jumps, slopes or flight: try [Godot](https://godotengine.org) |
 | You like to write code and use npm packages | You want to draw levels in a visual tool: Godot has one |
 | Small teams, game jams, learning how engines work | A commercial release next month: [Phaser](https://phaser.io) has ten years of answers online |
-| Hundreds or a few thousands of moving things | Joints, polygon shapes or soft bodies |
+| Hundreds or a few thousands of moving things | Joints or soft bodies |
 
 ::: warning A young project
 Ineka has one main author. Names and options can still change between versions, so pin the version you use and read the changelog before you update.

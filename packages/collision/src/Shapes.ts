@@ -1,8 +1,10 @@
 import type { Engine, NodeId, TraitInstance } from '@ineka/engine'
 import type { Depths } from './narrow'
+import type { Outline, Placement } from './outline'
 import { NO_NODE, Transform } from '@ineka/engine'
 import { Collider } from './Collider'
 import { createDepths } from './narrow'
+import { cutOutline, PlacedOutline } from './outline'
 
 /** The number of values that decide where a shape is. */
 const INPUTS = 13
@@ -15,13 +17,16 @@ export class Shapes {
   /** Half of the size of a box, before its rotation. The radius, for a circle. */
   public halfWidth!: Float64Array
   public halfHeight!: Float64Array
-  /** 0 for a box. */
+  /** 0 for a box, and less than 0 for an outline. */
   public radius!: Float64Array
   public cos!: Float64Array
   public sin!: Float64Array
   /** Half of the size of the upright box around the shape. */
   public boundsX!: Float64Array
   public boundsY!: Float64Array
+
+  /** The outlines, by node ID. */
+  public readonly outlines: (PlacedOutline | null)[] = []
 
   /** How deep they go in each other. */
   public readonly depths: Depths
@@ -31,6 +36,9 @@ export class Shapes {
 
   /** What each shape was computed from. */
   private _inputs!: Float64Array
+  private readonly _outlines: (Outline | null)[] = []
+  /** The outlines that cannot work, to only say it once. */
+  private readonly _warned = new WeakSet<Outline>()
   private readonly _chain: NodeId[] = []
   private readonly _transform: TraitInstance<typeof Transform.schema>
   private readonly _collider: TraitInstance<typeof Collider.schema>
@@ -100,6 +108,7 @@ export class Shapes {
   /** Forgets a node, so that the next one with its ID starts from nothing. */
   public forget(nodeId: NodeId): void {
     this._inputs[nodeId * INPUTS] = Number.NaN
+    this._outlines[nodeId] = this.outlines[nodeId] = null
   }
 
   /** Sets the shape at an index. */
@@ -122,7 +131,7 @@ export class Shapes {
   }
 
   private _update(nodeId: NodeId, worldX: number, worldY: number, rotation: number, scaleX: number, scaleY: number): boolean {
-    const { width, height, radius, offsetX, offsetY, layer, mask, isSensor } = this._collider.data
+    const { width, height, radius, offsetX, offsetY, layer, mask, isSensor, outline } = this._collider.data
     const inputs = this._inputs
     const start = nodeId * INPUTS
     // Written out, because every shape of the world comes here at each step, also those that never move.
@@ -130,7 +139,8 @@ export class Shapes {
       && inputs[start + 3] === scaleX && inputs[start + 4] === scaleY
       && inputs[start + 5] === width[nodeId] && inputs[start + 6] === height[nodeId] && inputs[start + 7] === radius[nodeId]
       && inputs[start + 8] === offsetX[nodeId] && inputs[start + 9] === offsetY[nodeId]
-      && inputs[start + 10] === layer[nodeId] && inputs[start + 11] === mask[nodeId] && inputs[start + 12] === isSensor[nodeId]) {
+      && inputs[start + 10] === layer[nodeId] && inputs[start + 11] === mask[nodeId] && inputs[start + 12] === isSensor[nodeId]
+      && (this._outlines[nodeId] ?? null) === outline[nodeId]) {
       return false
     }
     inputs[start] = worldX
@@ -146,11 +156,17 @@ export class Shapes {
     inputs[start + 10] = layer[nodeId]
     inputs[start + 11] = mask[nodeId]
     inputs[start + 12] = isSensor[nodeId]
+    this._outlines[nodeId] = outline[nodeId]
 
     const x = offsetX[nodeId] * scaleX
     const y = offsetY[nodeId] * scaleY
     const cos = Math.cos(rotation)
     const sin = Math.sin(rotation)
+    if (outline[nodeId] !== null) {
+      this._setOutline(nodeId, outline[nodeId], { x: worldX, y: worldY, cos, sin, scaleX, scaleY, offsetX: offsetX[nodeId], offsetY: offsetY[nodeId] })
+      return true
+    }
+    this.outlines[nodeId] = null
     this.set(
       nodeId,
       worldX + x * cos - y * sin,
@@ -162,5 +178,24 @@ export class Shapes {
       rotation,
     )
     return true
+  }
+
+  private _setOutline(nodeId: NodeId, outline: Outline, placement: Placement): void {
+    const cut = cutOutline(outline)
+    if (!cut) {
+      this.outlines[nodeId] = null
+      this.set(nodeId, placement.x, placement.y, 0, 0, 0, 0)
+      if (!this._warned.has(outline)) {
+        this._warned.add(outline)
+        console.warn(`The outline of node ${nodeId} has no area, so nothing can touch it. Give at least three points that are not on one line`)
+      }
+      return
+    }
+    let placed = this.outlines[nodeId]
+    if (placed?.cut !== cut)
+      placed = this.outlines[nodeId] = new PlacedOutline(cut)
+    placed.place(placement)
+    this.set(nodeId, (placed.left + placed.right) / 2, (placed.top + placed.bottom) / 2, (placed.right - placed.left) / 2, (placed.bottom - placed.top) / 2, 0, 0)
+    this.radius[nodeId] = -1
   }
 }

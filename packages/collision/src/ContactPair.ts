@@ -1,5 +1,5 @@
 import type { Engine, NodeId } from '@ineka/engine'
-import type { Manifold, ManifoldPoint } from './narrow'
+import type { Manifold, ManifoldPoint, Surface } from './manifold'
 
 /**
  * How two nodes touch. The values change at each step: use them inside of the callback that receives them.
@@ -17,10 +17,19 @@ export interface Contact {
   readonly isSensor: boolean
 }
 
+/** Two sides are the same in the next step when their directions are this close: about 25 degrees. */
+const SAME_SIDE = 0.9
+const NO_SURFACES: readonly ContactSurface[] = []
+
 /** A corner of a contact, with what physics has to remember about it. */
 export interface ContactPoint extends ManifoldPoint {
   normalImpulse: number
   tangentImpulse: number
+}
+
+/** One side on which two nodes touch, with what physics has to remember about it. */
+export interface ContactSurface extends Surface {
+  readonly points: readonly [ContactPoint, ContactPoint]
 }
 
 /** The contact, seen by the second node. */
@@ -36,7 +45,7 @@ class ReversedContact implements Contact {
 }
 
 /** Two nodes that touch, from the first step they do until the one after the last. */
-export class ContactPair implements Contact {
+export class ContactPair implements Contact, ContactSurface {
   public normalX: number = 0
   public normalY: number = 0
   public depth: number = 0
@@ -46,6 +55,8 @@ export class ContactPair implements Contact {
   public isBDestroyed: boolean = false
   public pointCount: number = 0
   public readonly points: readonly [ContactPoint, ContactPoint] = [createPoint(), createPoint()]
+  /** The other sides on which they touch, for an outline. */
+  public others: readonly ContactSurface[] = NO_SURFACES
 
   private _reversed: ReversedContact | null = null
   /** The traits that a destroyed node had. */
@@ -60,6 +71,11 @@ export class ContactPair implements Contact {
   public get reversed(): Contact { return this._reversed ??= new ReversedContact(this) }
 
   public update(manifold: Manifold, isSensor: boolean): void {
+    if (manifold.otherCount > 0 || this.others.length > 0) {
+      this._updateAll(manifold)
+      this.isSensor = isSensor
+      return
+    }
     this.normalX = manifold.normalX
     this.normalY = manifold.normalY
     this.depth = manifold.depth
@@ -83,6 +99,28 @@ export class ContactPair implements Contact {
       point.normalImpulse = isFirst ? firstNormal : isSecond ? secondNormal : 0
       point.tangentImpulse = isFirst ? firstTangent : isSecond ? secondTangent : 0
     }
+  }
+
+  /** Same as `update`, when they touch on several sides: which one is the first can change. */
+  private _updateAll(manifold: Manifold): void {
+    const before = [this as ContactSurface, ...this.others].map(copySurface)
+    const now = [manifold as Surface, ...manifold.others.slice(0, manifold.otherCount)].map(copySurface)
+    for (const surface of now) {
+      for (const point of surface.points.slice(0, surface.pointCount)) {
+        for (const old of before) {
+          const same = old.points.find((other, i) => i < old.pointCount && other.id === point.id)
+          if (same && old.normalX * surface.normalX + old.normalY * surface.normalY > SAME_SIDE)
+            [point.normalImpulse, point.tangentImpulse] = [same.normalImpulse, same.tangentImpulse]
+        }
+      }
+    }
+    const [first, ...others] = now
+    this.normalX = first.normalX
+    this.normalY = first.normalY
+    this.depth = first.depth
+    this.pointCount = first.pointCount
+    first.points.forEach((point, i) => Object.assign(this.points[i], point))
+    this.others = others.length > 0 ? others : NO_SURFACES
   }
 
   /** Remembers a node that is being destroyed, while its traits are still there. */
@@ -110,6 +148,10 @@ export class ContactPair implements Contact {
     const [first, second] = this.points
     return this.pointCount > 1 ? (first[key] + second[key]) / 2 : first[key]
   }
+}
+
+function copySurface({ normalX, normalY, depth, pointCount, points }: Surface | ContactSurface): ContactSurface {
+  return { normalX, normalY, depth, pointCount, points: [{ ...createPoint(), ...points[0] }, { ...createPoint(), ...points[1] }] }
 }
 
 function createPoint(): ContactPoint {

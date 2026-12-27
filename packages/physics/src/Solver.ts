@@ -1,4 +1,4 @@
-import type { CollisionWorld, ContactPair, ContactPoint } from '@ineka/collision'
+import type { CollisionWorld, ContactPair, ContactPoint, ContactSurface } from '@ineka/collision'
 import type { Engine, NodeId, Point, Query, TraitInstance } from '@ineka/engine'
 import { Transform } from '@ineka/engine'
 import { getInverseInertia, getInverseMass } from './mass'
@@ -74,6 +74,7 @@ export class Solver {
   /** Used again at each step. */
   private readonly _constraints: Constraint[] = []
   private _count = 0
+  private _hasWarned = false
 
   /** How deep things at rest stay in each other, so that their contact goes on. */
   private readonly _restDepth: number
@@ -130,6 +131,10 @@ export class Solver {
       this._angular[id] = velocity.angular[id]
       if (!isBody || type[id] !== 'dynamic')
         continue
+      if (this._collision.shapes.radius[id] < 0) {
+        this._warn(id)
+        continue
+      }
 
       const slow = 1 / (1 + delta * Math.max(0, damping[id]))
       this._fallX[id] = this._gravity.x * gravityScale[id] * delta * slow
@@ -151,17 +156,23 @@ export class Solver {
       if (this._isSeam(pair, a) || this._isSeam(pair, b))
         continue
 
-      const constraint = this._constraints[this._count++] ??= createConstraint()
-      constraint.a = a
-      constraint.b = b
-      constraint.normalX = pair.normalX
-      constraint.normalY = pair.normalY
-      constraint.friction = this._mixFriction(a, b)
-      constraint.count = pair.pointCount
-      const bounce = this._mixBounce(a, b)
-      for (let i = 0; i < pair.pointCount; i++)
-        this._preparePoint(constraint, constraint.points[i], pair.points[i], bounce)
+      this._addConstraint(a, b, pair)
+      for (let i = 0; i < pair.others.length; i++)
+        this._addConstraint(a, b, pair.others[i])
     }
+  }
+
+  private _addConstraint(a: NodeId, b: NodeId, surface: ContactSurface): void {
+    const constraint = this._constraints[this._count++] ??= createConstraint()
+    constraint.a = a
+    constraint.b = b
+    constraint.normalX = surface.normalX
+    constraint.normalY = surface.normalY
+    constraint.friction = this._mixFriction(a, b)
+    constraint.count = surface.pointCount
+    const bounce = this._mixBounce(a, b)
+    for (let i = 0; i < surface.pointCount; i++)
+      this._preparePoint(constraint, constraint.points[i], surface.points[i], bounce)
   }
 
   private _preparePoint(constraint: Constraint, target: PointConstraint, point: ContactPoint, bounce: number): void {
@@ -192,6 +203,14 @@ export class Solver {
     target.bounce = isHit ? Math.max(0, fall / SUBSTEPS - bounce * speed) : 0
     if (target.bounce === 0)
       this._isHeld[a] = this._isHeld[b] = 1
+  }
+
+  /** Outlines do not touch each other: one that falls would go through a floor that is one too. */
+  private _warn(id: NodeId): void {
+    if (this._hasWarned)
+      return
+    this._hasWarned = true
+    console.warn(`Node ${id} has a dynamic Body and an outline, so nothing pushes it. Give it a box or a circle, or the type 'static' or 'kinematic'`)
   }
 
   private _fall(): void {
@@ -390,10 +409,12 @@ export class Solver {
       const x = moveX - this._moveX[other]
       const y = moveY - this._moveY[other]
       const contact = collision.findContact(id, other)
+      const isOutline = shapes.radius[other] < 0
       // The speeds already take care of the ones it touches, unless it rolls over them very fast.
-      if (contact && (x * contact.normalX + y * contact.normalY) * (contact.a === id ? -1 : 1) < size / 4)
+      if (contact && !isOutline && (x * contact.normalX + y * contact.normalY) * (contact.a === id ? -1 : 1) < size / 4)
         continue
-      if (!collision.sweep(id, x, y, other) || collision.hit.time >= time)
+      // An outline can have another side in the way: a ball rolls on the floor of a cave, towards its wall.
+      if (!collision.sweep(id, x, y, other, undefined, contact ?? null, size / 4) || collision.hit.time >= time)
         continue
       time = collision.hit.time
       // When both move, each one does half of the way back. All of it twice would end the contact.

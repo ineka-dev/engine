@@ -314,6 +314,8 @@ describe('the plugin', () => {
       createNode(engine, shape(0, 300, 20, 400))
       createNode(engine, shape(640, 300, 20, 400))
       createNode(engine, shape(450, 330, 200, 10, 0.4))
+      const rock = [[-90, 60], [-70, -10], [-30, 25], [0, -30], [40, 20], [90, 60]].map(([px, py]) => ({ x: px * size, y: py * size }))
+      createNode(engine, [Transform({ x: 200 * size, y: 340 * size }), Collider({ outline: rock })])
       for (let i = 0; i < 30; i++) {
         const [x, y] = [60 + i * 97 % 520, 300 - i * 25]
         createNode(engine, [...(i % 3 ? shape(x, y, 12 + i, 20, i % 2) : ball(x, y, 4 + i / 3)), Velocity({ x: (i * 53 % 200 - 100) * size }), Body({ bounce: i % 4 / 5 })])
@@ -401,5 +403,80 @@ describe('the plugin', () => {
     expect(line).toHaveBeenCalledTimes(2)
     const [x1, y1, x2, y2] = line.mock.calls[1]
     expect([x2 - x1, y2 - y1]).toEqual([25, 0])
+  })
+})
+
+describe('an outline', () => {
+  const room = [{ x: 0, y: 0 }, { x: 0, y: 300 }, { x: 400, y: 300 }, { x: 400, y: 0 }, { x: 420, y: 0 }, { x: 420, y: 320 }, { x: -20, y: 320 }, { x: -20, y: 0 }]
+  const outline = (points: { x: number, y: number }[], ...traits: TraitInitializer[]): NodeId => create(0, 0, Collider({ outline: points }), ...traits)
+
+  it('holds a stack in its corner, against its wall', () => {
+    outline(room)
+    const boxes = Array.from({ length: 5 }, (_, i) => create(20, 280 - i * 40, Collider({ width: 40, height: 40 }), Body()))
+    engine.addSystem('fixed-step', () => boxes.forEach(box => applyForce(engine, box, -300, 0)), { before: 'physics' })
+    run(3)
+    const before = boxes.map(at)
+    run(5)
+    boxes.forEach((box, i) => {
+      expect(Math.hypot(at(box).x - before[i].x, at(box).y - before[i].y)).toBeLessThan(0.02)
+      expect(at(box).x).toBeCloseTo(20, 0)
+      expect(Math.abs(at(box).y - (280 - i * 40))).toBeLessThan(2)
+      expect(Math.abs(at(box).rotation)).toBeLessThan(0.01)
+    })
+  })
+
+  it('stops balls at any speed, also those that roll in it', () => {
+    outline(room)
+    for (const speed of [300, 3000, 30000]) {
+      const ball = create(100, 290, Collider({ radius: 10 }), Velocity({ x: speed }), Body({ bounce: 0.5, friction: 0 }))
+      run(2, () => expect(at(ball).x).toBeLessThan(391))
+      expect(at(ball).x).toBeGreaterThan(9)
+      expect(at(ball).y).toBeCloseTo(290, 0)
+      destroyNode(engine, ball)
+    }
+  })
+
+  it('stops a ball between two walls that are close', () => {
+    start(0)
+    outline([{ x: -30, y: -50 }, { x: 60, y: -50 }, { x: 60, y: 50 }, { x: 22, y: 50 }, { x: 22, y: -30 }, { x: 0, y: -30 }, { x: 0, y: 50 }, { x: -30, y: 50 }])
+    const ball = create(10, 20, Collider({ radius: 10 }), Velocity({ x: 200 }), Body({ bounce: 1, friction: 0 }))
+    run(5, () => {
+      expect(at(ball).x).toBeGreaterThan(9.8)
+      expect(at(ball).x).toBeLessThan(12.2)
+    })
+  })
+
+  it('lets a ball roll down a curve of many edges and up again', () => {
+    const half = Array.from({ length: 65 }, (_, i) => ({ x: Math.cos(i / 64 * Math.PI) * 200, y: Math.sin(i / 64 * Math.PI) * 200 }))
+    outline([...half, { x: -230, y: 0 }, { x: -230, y: 230 }, { x: 230, y: 230 }, { x: 230, y: 0 }])
+    const ball = create(-189, 0, Collider({ radius: 10 }), Body({ friction: 0, bounce: 0 }))
+    let [right, highest] = [-200, 200]
+    run(3, () => {
+      const { x, y } = at(ball)
+      expect(Math.hypot(x, y)).toBeLessThan(192)
+      right = Math.max(right, x)
+      if (x > 100)
+        highest = Math.min(highest, y)
+    })
+    // It loses a bit of speed at each corner.
+    expect(right).toBeGreaterThan(170)
+    expect(highest).toBeLessThan(80)
+  })
+
+  it('can move by itself, and does not fall', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const lift = outline([{ x: -100, y: 0 }, { x: 0, y: 10 }, { x: 100, y: 0 }, { x: 100, y: 30 }, { x: -100, y: 30 }], Velocity({ y: -30 }), Body({ type: 'kinematic' }))
+    const box = create(0, -10, Collider({ width: 20, height: 20 }), Body())
+    run(2)
+    expect(at(lift).y).toBeCloseTo(-60, 2)
+    expect(at(box).y).toBeLessThan(-55)
+    expect(isTouching(engine, box, lift)).toBe(true)
+    expect(warn).not.toHaveBeenCalled()
+
+    const rock = create(500, 0, Collider({ outline: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }] }), Body())
+    run(1)
+    expect(at(rock).y).toBe(0)
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
   })
 })

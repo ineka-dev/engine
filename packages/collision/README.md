@@ -42,6 +42,7 @@ engine.run()
 | --- | --- | --- |
 | `width`, `height` | `0` | A box, centered on the node |
 | `radius` | `0` | A circle when it is more than 0 |
+| `outline` | `null` | The corners of a rock or a cave, from the node. With several loops, one inside of another one is a hole |
 | `offsetX`, `offsetY` | `0` | Where the center of the shape is, from the node |
 | `layer` | `1` | What the node is, as bits |
 | `mask` | `-1` | The layers it can touch, as bits. `-1` is all of them |

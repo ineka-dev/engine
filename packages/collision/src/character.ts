@@ -3,7 +3,8 @@ import type { CollisionWorld } from './CollisionWorld'
 import { EngineError, Transform } from '@ineka/engine'
 import { Collider } from './Collider'
 import { getWorld } from './contacts'
-import { collide, createManifold } from './narrow'
+import { createManifold } from './manifold'
+import { collide } from './narrow'
 
 /** How many times a movement can change direction. */
 const MAX_SLIDES = 4
