@@ -183,7 +183,7 @@ const canSeePlayer = hit?.node === player
 
 `raycast` returns the `node`, the place of the hit, the `normalX` and `normalY` of the surface and the `distance`, or `null`. It skips a shape that contains the start of the line.
 
-All three take a `mask` and a node to `ignore`. They leave out sensors, unless you add `includeSensors: true`.
+All three take a `mask`, and leave out sensors unless you add `includeSensors: true`. With `ignore`, you leave out a node, a list of nodes, or what a function chooses: `{ ignore: node => owner[node] === tank }`.
 
 ::: details How does the engine find neighbors, and what does it cost?
 It keeps one grid per size of shape. The cells of the first grid are 16 pixels wide, and they double from one grid to the next. A shape goes in the first grid whose cells are at least as big as it is. You have no cell size to configure, and the world has no limits.

@@ -16,6 +16,8 @@ export interface TraitTemplate {
 
 /** A node to create, after its parent. */
 export interface NodeTemplate {
+  /** The ID that it has in the saved data. */
+  id?: number
   /** Its index in the list, or -1 when it is at the top. */
   parent: number
   /** In the order to add them. */
@@ -46,7 +48,7 @@ export function readScene(data: SceneData): NodeTemplate[] {
     }
     const index = templates.length
     const traits = Object.entries(node.traits ?? {}).map(([name, values]) => readTrait(name, values, problems, ignored)).filter(trait => trait !== null)
-    templates.push({ parent, traits: sortTraits(traits), factories: [] })
+    templates.push({ id: node.id, parent, traits: sortTraits(traits), factories: [] })
     if (node.id !== undefined) {
       if (indexById.has(node.id))
         problems.add(`Two nodes have the ID ${node.id}`)
@@ -160,7 +162,7 @@ function sortTraits(traits: TraitTemplate[]): TraitTemplate[] {
 
 // Creating nodes
 
-/** Creates all the nodes, or none when something fails. Returns the ones at the top. */
+/** Creates all the nodes, or none when something fails. Returns them in the order of the templates. */
 export function createFromTemplates(engine: Engine, templates: readonly NodeTemplate[], parent: NodeId, overrides: readonly TraitInitializer[] = []): NodeId[] {
   const { graph } = engine
   if (!graph.isValid(parent))
@@ -190,7 +192,7 @@ export function createFromTemplates(engine: Engine, templates: readonly NodeTemp
       throw error
     }
   })
-  return ids.filter((_, index) => templates[index].parent === -1)
+  return ids
 }
 
 function destroyQuietly(engine: Engine, nodeId: NodeId): void {

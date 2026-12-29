@@ -134,6 +134,22 @@ describe('switchScene', () => {
     expect(engine.graph.activeNodeCount).toBe(2)
   })
 
+  it('gives the same IDs to a level that is built again', async () => {
+    const engine = new Engine()
+    const built: number[][] = []
+    const level = defineScene({
+      name: 'level',
+      enter: engine => void built.push(Array.from({ length: 5 }, () => createNode(engine))),
+    })
+    await switchScene(engine, level)
+    // A game in between: nodes come and go in any order.
+    for (const node of [built[0][3], built[0][0], built[0][4]])
+      engine.graph.destroyNode(node)
+    createNode(engine)
+    await restartScene(engine)
+    expect(built[1]).toEqual(built[0])
+  })
+
   it('keeps the current scene when the next one cannot load', async () => {
     const { engine, menu } = setup()
     await switchScene(engine, menu)

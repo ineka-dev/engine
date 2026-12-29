@@ -25,7 +25,7 @@ export interface Scene<Data = any, Loaded = any> {
   readonly load?: (engine: Engine, data: Data) => Promise<Loaded> | Loaded
   /**
    * Creates the scene. Systems, `engine.on` listeners and trait hooks added here are removed when the scene ends.
-   * All the nodes created until then are destroyed.
+   * All the nodes created until then are destroyed. A plugin installed here stays: the next scene can use it too.
    *
    * Return a function to undo the rest: timers, sounds, elements of the page. It runs first, while the nodes are still there.
    */
@@ -206,4 +206,6 @@ function endScene(engine: Engine, state: SceneState): void {
     if (engine.graph.isValid(id) && !others.has(getNodeRef(engine, id)))
       engine.graph.destroyNode(id)
   }
+  // The next scene gets the same IDs each time, whatever has happened in this one.
+  engine.graph.sortFreeIds()
 }

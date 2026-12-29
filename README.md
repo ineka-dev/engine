@@ -58,7 +58,7 @@ Install the ones that your game needs. Sizes are compressed.
 | [`@ineka/pixi`](./packages/pixi) | Shapes, sprites, texts and animations, with PixiJS | 5.1 kB |
 | [`@ineka/three`](./packages/three) | Models and thousands of copies in 3D, with three.js | 11.4 kB |
 | [`@ineka/collision`](./packages/collision) | What touches what, rays, and characters that slide along walls | 15.0 kB |
-| [`@ineka/scene`](./packages/scene) | Levels, prefabs and saved games | 4.2 kB |
+| [`@ineka/scene`](./packages/scene) | Levels, prefabs and saved games | 4.3 kB |
 | [`@ineka/physics`](./packages/physics) | Speed, gravity, pushes and bounces | 3.7 kB |
 | [`@ineka/tween`](./packages/tween) | Any number, animated over time | 3.1 kB |
 | [`@ineka/actions`](./packages/actions) | Jump instead of Space, on keys that players can change | 2.5 kB |

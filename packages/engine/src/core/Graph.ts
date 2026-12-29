@@ -98,6 +98,16 @@ export class Graph {
     return id
   }
 
+  /**
+   * Makes the next nodes take the lowest free IDs first. Without it, they take the ones that were freed last,
+   * and a level that is built twice gets other IDs the second time.
+   *
+   * Call it between two frames: a system still holds the IDs of the nodes that it destroys.
+   */
+  public sortFreeIds(): void {
+    this._freeIds.sort((a, b) => b - a)
+  }
+
   /** A reference that stays safe after the node is destroyed. */
   public getRef(nodeId: NodeId): NodeRef {
     return this.isValid(nodeId) ? this._generation[nodeId] * MAX_NODES + nodeId : NO_NODE

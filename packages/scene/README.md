@@ -30,8 +30,8 @@ switchScene(engine, level, { number: 1 })
 
 | Function | |
 | --- | --- |
-| `saveScene(engine, root?, { onWarnings })` | Copies a node and its descendants as plain JSON, or the whole game |
-| `loadScene(engine, data, { parent })` | Creates the saved nodes, and returns the ones at the top |
+| `saveScene(engine, root?, { keepIds, onWarnings })` | Copies a node and its descendants as plain JSON, or the whole game |
+| `loadScene(engine, data, { parent, onNode })` | Creates the saved nodes, and returns the ones at the top |
 | `definePrefab({ from, traits, children })` | Describes a node to create many times, from code, a saved node or another prefab |
 | `spawnPrefab(engine, prefab, traits?, { parent })` | Creates one, with some changes |
 | `defineScene({ name, load, enter })` | Describes a part of the game |

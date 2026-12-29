@@ -61,7 +61,7 @@ const level = defineScene({
 })
 ```
 
-What was there before the scene stays. Install your plugins before the first `switchScene`.
+What was there before the scene stays. A plugin that you install in `enter` stays too, so install your plugins before the first `switchScene`.
 
 ::: warning A system from the last scene still runs
 You added it after an `await`, or in a callback. Get your data in `load`, then add your systems while `enter` runs.
@@ -154,6 +154,17 @@ The console lists what could not be saved, or your `onWarnings` option receives 
 
 Nodes get new numbers when you load them. Keep a node in a [`nodeRef()` field](./advanced-traits#references-to-nodes), which follows the change.
 
+For nodes in a list or a map of your own, save with `keepIds` and translate the numbers with `onNode`:
+
+```ts
+const save = { scene: saveScene(engine, engine.rootNode, { keepIds: true }), squad }
+
+// Later:
+const nodes = new Map<number, NodeId>()
+loadScene(engine, save.scene, { onNode: (node, savedId) => nodes.set(savedId, node) })
+squad = save.squad.map(id => nodes.get(id)!)
+```
+
 ### Load files from an older version
 
 You can add and remove fields: a missing one gets its default value, and the console warns about an unknown one.
@@ -162,7 +173,7 @@ An unknown trait is an error: `Unknown trait Turret: import the package or the f
 
 ::: details What does the file leave out?
 - **Default values.** If you change a default, the nodes of old files change too.
-- **IDs that nobody uses.** A node gets an `id` when a reference points to it.
+- **IDs that nobody uses.** A node gets an `id` when a reference points to it, or with `keepIds`.
 
 `"Velocity": null` means that you removed this trait. A `Body` adds a `Velocity`, and loading would bring it back.
 

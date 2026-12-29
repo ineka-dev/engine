@@ -11,8 +11,11 @@ export interface FindOptions {
   mask?: number
   /** Finds sensors too. They are left out by default. */
   includeSensors?: boolean
-  /** A node to leave out, such as the one that looks. */
-  ignore?: NodeId
+  /**
+   * What to leave out: the node that looks, a list of nodes, or a function that returns `true` for them.
+   * The function must not search in its turn.
+   */
+  ignore?: NodeId | readonly NodeId[] | ((nodeId: NodeId) => boolean)
 }
 
 /** A box or a circle, by its center. */
@@ -38,7 +41,12 @@ const manifold = createManifold()
 /** @internal */
 export function isFindable(engine: Engine, nodeId: NodeId, options: FindOptions): boolean {
   const { layer, isSensor } = engine.get(Collider).data
-  return nodeId !== options.ignore && (layer[nodeId] & (options.mask ?? -1)) !== 0 && (options.includeSensors === true || isSensor[nodeId] === 0)
+  if ((layer[nodeId] & (options.mask ?? -1)) === 0 || (options.includeSensors !== true && isSensor[nodeId] === 1))
+    return false
+  const { ignore } = options
+  if (typeof ignore === 'function')
+    return !ignore(nodeId)
+  return typeof ignore === 'object' ? !ignore.includes(nodeId) : nodeId !== ignore
 }
 
 /**

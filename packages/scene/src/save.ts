@@ -4,6 +4,11 @@ import { EngineError, findTrait, forEachChild, NO_NODE } from '@ineka/engine'
 import { isSame, toJson, VERSION } from './data'
 
 export interface SaveOptions {
+  /**
+   * Writes the ID that each node has now, for a game that also keeps nodes in its own lists and maps.
+   * The `onNode` option of `loadScene` then gives the new node of each one.
+   */
+  keepIds?: boolean
   /** Receives what could not be saved. By default, it is shown in the console. */
   onWarnings?: (warnings: string[]) => void
 }
@@ -51,7 +56,7 @@ export function saveScene(engine: Engine, root: NodeId = engine.rootNode, option
   const refs: PendingRef[] = []
 
   const saveNode = (nodeId: NodeId): NodeData => {
-    const node: NodeData = {}
+    const node: NodeData = options.keepIds ? { id: nodeId } : {}
     const traits = saveTraits(engine, nodeId, writers, refs, warnings)
     if (traits)
       node.traits = traits

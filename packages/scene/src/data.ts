@@ -8,7 +8,7 @@ export type TraitData = Record<string, unknown>
 
 /** A saved node, with its children in order. */
 export interface NodeData {
-  /** Only there when another node refers to this one. */
+  /** Only there when another node refers to this one, or with the `keepIds` option of `saveScene`. */
   id?: number
   /** By trait name. `null` is for a trait that another one adds, but that was removed from the node. */
   traits?: Record<string, TraitData | null>

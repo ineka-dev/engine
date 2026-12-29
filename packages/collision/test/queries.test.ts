@@ -34,6 +34,7 @@ describe('searches', () => {
     expect(queryArea(engine, { x: 60, y: 15, radius: 14 })).toEqual([])
     expect(queryArea(engine, { x: 60, y: 15, radius: 15 })).toEqual([wide])
     expect(queryArea(engine, { x: 0, y: 0, width: 1000, height: 1000 }, { ignore: wide })).toEqual([tilted])
+    expect(queryArea(engine, { x: 0, y: 0, width: 1000, height: 1000 }, { ignore: [wide, tilted] })).toEqual([])
     destroyNode(engine, wide)
     expect(queryPoint(engine, 45, 4)).toEqual([])
   })
@@ -45,6 +46,12 @@ describe('searches', () => {
     const start = box(0, 0, 10, 10)
     expect(raycast(engine, 0, 0, 1000, 0)).toEqual({ node: ball, x: 40, y: 0, normalX: -1, normalY: 0, distance: 40 })
     expect(raycast(engine, 0, 0, 1000, 0, { ignore: ball })).toMatchObject({ node: wall, distance: 90 })
+    expect(raycast(engine, 0, 0, 1000, 0, { ignore: [ball, wall] })).toBeNull()
+    expect(raycast(engine, 0, 0, 1000, 0, { ignore: node => node === ball })).toMatchObject({ node: wall })
+    // Called only for what the other options let through.
+    const asked: number[] = []
+    raycast(engine, 0, 0, 1000, 0, { ignore: node => asked.push(node) > 0 })
+    expect(asked.toSorted()).toEqual([wall, ball, start].toSorted())
     expect(raycast(engine, 50, 50, 50, -50)).toMatchObject({ node: ball, y: 10, normalY: 1 })
     expect(raycast(engine, 0, 0, 39, 0)).toBeNull()
     expect(raycast(engine, 0, 0, 0, 0)).toBeNull()

@@ -76,7 +76,7 @@ export const PACKAGES: Package[] = [
   { name: 'pixi', guide: 'rendering', size: '5.1', text: 'Shapes, sprites, texts and animations, with PixiJS' },
   { name: 'three', guide: 'three', size: '11.4', text: 'Models and thousands of copies in 3D, with three.js' },
   { name: 'collision', guide: 'collision', size: '15.0', text: 'What touches what, rays, and characters that slide along walls' },
-  { name: 'scene', guide: 'scenes', size: '4.2', text: 'Levels, prefabs and saved games' },
+  { name: 'scene', guide: 'scenes', size: '4.3', text: 'Levels, prefabs and saved games' },
   { name: 'physics', guide: 'physics', size: '3.7', text: 'Speed, gravity, pushes and bounces' },
   { name: 'tween', guide: 'tween', size: '3.1', text: 'Any number, animated over time' },
   { name: 'actions', guide: 'input#actions', size: '2.5', text: 'Jump instead of Space, on keys that players can change' },

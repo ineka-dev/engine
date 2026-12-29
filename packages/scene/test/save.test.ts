@@ -131,6 +131,32 @@ describe('saveScene and loadScene', () => {
     expect([target[copy], target[getChildren(engine, copy)[0]]]).toEqual([NO_NODE, NO_NODE])
   })
 
+  it('gives back the nodes that a game keeps outside of its traits', () => {
+    const engine = new Engine()
+    const [base, turret, target] = [createNode(engine, [Transform()]), createNode(engine, [Homing()]), createNode(engine, [Transform({ x: 7 })])]
+    addChild(engine, base, turret)
+    engine.get(Homing).data.target[turret] = getNodeRef(engine, target)
+    const data = toFile(saveScene(engine, engine.rootNode, { keepIds: true }))
+    const squad = [target, turret]
+    for (const node of [base, target])
+      destroyNode(engine, node)
+    // Takes one of the old IDs.
+    createNode(engine)
+
+    const nodes = new Map<number, NodeId>()
+    const top = loadScene(engine, data, { onNode: (node, savedId) => nodes.set(savedId, node) })
+    const [newTarget, newTurret] = squad.map(id => nodes.get(id)!)
+    expect(nodes.size).toBe(3)
+    expect(top).toEqual([nodes.get(base), newTarget])
+    expect(engine.graph.parent[newTurret]).toBe(nodes.get(base))
+    expect(engine.get(Transform).data.x[newTarget]).toBe(7)
+    expect(resolveNodeRef(engine, engine.get(Homing).data.target[newTurret])).toBe(newTarget)
+    // Without the option, only what a reference needs has an ID.
+    const seen: number[] = []
+    loadScene(engine, saveScene(engine, newTurret), { onNode: (_, savedId) => seen.push(savedId) })
+    expect(seen).toEqual([])
+  })
+
   it('does not change the game', () => {
     const engine = new Engine()
     const node = createNode(engine, [Transform({ x: 3 }), Stats(), Homing()])

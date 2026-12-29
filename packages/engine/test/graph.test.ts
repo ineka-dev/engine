@@ -183,6 +183,19 @@ describe('destruction', () => {
   })
 })
 
+describe('free IDs', () => {
+  it('are used again from the lowest one after they are sorted', () => {
+    const graph = new Graph(4)
+    const build = (): number[] => Array.from({ length: 6 }, () => graph.createNode())
+    const first = build()
+    for (const node of [3, 0, 5, 1, 4, 2])
+      graph.destroyNode(node)
+    graph.sortFreeIds()
+    expect(build()).toEqual(first)
+    expect(graph.createNode()).toBe(6)
+  })
+})
+
 describe('references', () => {
   it('stop resolving when the ID is used by another node', () => {
     const engine = new Engine()
