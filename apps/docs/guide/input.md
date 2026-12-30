@@ -253,6 +253,8 @@ async function changeJump(previous: Control) {
 }
 ```
 
+To accept some devices only, add `{ devices: ['keyboard', 'pointer'] }`. Escape still cancels, unless you choose another control with `cancel`.
+
 Restore the choices when the game starts:
 
 ```ts
